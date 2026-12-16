@@ -11,116 +11,48 @@
     <Grid x:Name="RootGrid" Background="Transparent" UseLayoutRounding="True">
         <Border
             x:Name="BarCapsule"
-            Background="#F0061611"
-            BorderBrush="#78F3D2AF"
-            BorderThickness="1.2"
-            CornerRadius="12"
-            Padding="6,0">
+            Width="30"
+            Height="30"
+            CornerRadius="15"
+            BorderThickness="1.2">
+            <Border.Background>
+                <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.85" RadiusY="0.85">
+                    <GradientStop Color="#44FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#CC091B15" Offset="0.55" />
+                    <GradientStop Color="#E8061410" Offset="1.0" />
+                </RadialGradientBrush>
+            </Border.Background>
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#88FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#22FFFFFF" Offset="1.0" />
+                </LinearGradientBrush>
+            </Border.BorderBrush>
 
-            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <!-- Quick Theme Mode Flip (Dark Forest <-> Light Ivory) -->
+            <Grid>
+                <!-- Specular water-drop highlight glint -->
+                <Ellipse
+                    Width="5"
+                    Height="3"
+                    Fill="#70FFFFFF"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="6,5,0,0" />
+
                 <Button
-                    x:Name="ThemeToggleBtn"
-                    Width="28"
-                    Height="26"
+                    x:Name="OverviewBtn"
+                    Width="30"
+                    Height="30"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="15"
+                    Background="Transparent"
                     BorderThickness="0"
-                    ToolTipService.ToolTip="Switch Dark / Light Theme"
-                    AutomationProperties.Name="Switch Dark or Light Theme"
-                    Click="ThemeToggleBtn_Click">
-                    <FontIcon x:Name="ThemeToggleIcon" Glyph="&#xE706;" FontSize="12" />
-                </Button>
-
-                <!-- Bluetooth -->
-                <Button
-                    x:Name="BtBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Bluetooth Devices"
-                    AutomationProperties.Name="Bluetooth Devices"
-                    Click="BtBtn_Click">
-                    <FontIcon Glyph="&#xE702;" FontSize="12" />
-                </Button>
-
-                <!-- Wi-Fi / Network -->
-                <Button
-                    x:Name="WifiBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Wi-Fi &amp; Network"
-                    AutomationProperties.Name="Wi-Fi and Network"
-                    Click="WifiBtn_Click">
-                    <FontIcon Glyph="&#xE701;" FontSize="12" />
-                </Button>
-
-                <!-- Battery & Power Plan -->
-                <Button
-                    x:Name="BatteryBtn"
-                    Height="26"
-                    Padding="8,0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Battery &amp; Power Profile"
-                    AutomationProperties.Name="Battery and Power Profile"
-                    Click="BatteryBtn_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <FontIcon x:Name="BatteryGlyph" Glyph="&#xE83F;" FontSize="11.5" />
-                        <TextBlock x:Name="BatteryLabel" Text="AC" FontSize="11" FontWeight="SemiBold" />
-                    </StackPanel>
-                </Button>
-
-                <!-- Volume Mixer -->
-                <Button
-                    x:Name="VolumeBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Per-App Volume Mixer"
-                    AutomationProperties.Name="Per-App Volume Mixer"
-                    Click="VolumeBtn_Click">
-                    <FontIcon Glyph="&#xE767;" FontSize="12" />
-                </Button>
-
-                <Border x:Name="DividerBar1" Width="1" Height="16" Background="#36F3D2AF" Margin="2,0" />
-
-                <!-- Date + Time Pill -> Calendar & Weather Popup -->
-                <Button
-                    x:Name="ClockBtn"
-                    Height="26"
-                    Padding="9,0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Calendar &amp; Day Overview"
-                    AutomationProperties.Name="Calendar and Day Overview"
-                    Click="ClockBtn_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                        <FontIcon x:Name="ClockGlyph" Glyph="&#xE823;" FontSize="11" />
-                        <TextBlock x:Name="ClockLabel" Text="2:25 PM" FontSize="11.5" FontWeight="SemiBold" />
-                    </StackPanel>
-                </Button>
-
-                <!-- Notification Center -->
-                <Button
-                    x:Name="NotifyBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Notification Center"
-                    AutomationProperties.Name="Notification Center"
-                    Click="NotifyBtn_Click">
-                    <Grid>
-                        <FontIcon Glyph="&#xEA8F;" FontSize="12" />
+                    ToolTipService.ToolTip="Control Center (Right-click: Notifications)"
+                    AutomationProperties.Name="Control Center"
+                    Click="OverviewBtn_Click"
+                    RightTapped="Orb_RightTapped">
+                    <Grid Width="30" Height="30">
+                        <FontIcon x:Name="OrbGlyph" Glyph="&#xE712;" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Ellipse
                             x:Name="NotifyUnreadDot"
                             Width="6"
@@ -128,24 +60,11 @@
                             Fill="#E87D1E"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
-                            Margin="0,3,4,0"
+                            Margin="0,5,5,0"
                             Visibility="Collapsed" />
                     </Grid>
                 </Button>
-
-                <!-- Bento Overview Hub -->
-                <Button
-                    x:Name="OverviewBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Open Desktop Bento Hub"
-                    Click="OverviewBtn_Click">
-                    <FontIcon Glyph="&#xE80A;" FontSize="12" />
-                </Button>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

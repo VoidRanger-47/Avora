@@ -11,85 +11,49 @@
     <Grid x:Name="RootGrid" Background="Transparent" UseLayoutRounding="True">
         <Border
             x:Name="BarCapsule"
-            Background="#F0061611"
-            BorderBrush="#78F3D2AF"
-            BorderThickness="1.2"
-            CornerRadius="12"
-            Padding="6,0">
+            Width="30"
+            Height="30"
+            CornerRadius="15"
+            BorderThickness="1.2">
+            <Border.Background>
+                <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.85" RadiusY="0.85">
+                    <GradientStop Color="#44FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#CC091B15" Offset="0.55" />
+                    <GradientStop Color="#E8061410" Offset="1.0" />
+                </RadialGradientBrush>
+            </Border.Background>
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#88FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#22FFFFFF" Offset="1.0" />
+                </LinearGradientBrush>
+            </Border.BorderBrush>
 
-            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <!-- Power Button -->
-                <Button
-                    x:Name="PowerBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Power Menu"
-                    AutomationProperties.Name="Power Menu"
-                    Click="PowerBtn_Click">
-                    <FontIcon Glyph="&#xE7E8;" FontSize="12" />
-                </Button>
+            <Grid>
+                <!-- Specular water-drop highlight glint -->
+                <Ellipse
+                    Width="5"
+                    Height="3"
+                    Fill="#70FFFFFF"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="6,5,0,0" />
 
-                <!-- App Launcher Button -->
                 <Button
                     x:Name="AppsBtn"
-                    Width="28"
-                    Height="26"
+                    Width="30"
+                    Height="30"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="15"
                     Background="Transparent"
                     BorderThickness="0"
-                    ToolTipService.ToolTip="Installed Apps"
-                    AutomationProperties.Name="Installed Apps"
-                    Click="AppsBtn_Click">
-                    <FontIcon Glyph="&#xE721;" FontSize="12" />
+                    ToolTipService.ToolTip="Apps &amp; Launcher (Right-click: Tasks &amp; Timer)"
+                    AutomationProperties.Name="Apps and Launcher"
+                    Click="AppsBtn_Click"
+                    RightTapped="Orb_RightTapped">
+                    <FontIcon x:Name="OrbGlyph" Glyph="&#xE71D;" FontSize="11" />
                 </Button>
-
-                <!-- Clipboard Button -->
-                <Button
-                    x:Name="ClipboardBtn"
-                    Width="28"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="8"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Clipboard History"
-                    AutomationProperties.Name="Clipboard History"
-                    Click="ClipboardBtn_Click">
-                    <FontIcon Glyph="&#xE77F;" FontSize="12" />
-                </Button>
-
-                <Border x:Name="DividerBar1" Width="1" Height="16" Background="#36F3D2AF" Margin="2,0" />
-
-                <!-- Virtual Desktop / Workspace Dots -->
-                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
-                    <Button x:Name="WsBtn1" Content="1" MinWidth="24" Height="24" Padding="6,0" FontSize="11" FontWeight="SemiBold" CornerRadius="7" BorderThickness="0" ToolTipService.ToolTip="Desktop 1" AutomationProperties.Name="Desktop 1" Click="WsBtn_Click" Tag="1" />
-                    <Button x:Name="WsBtn2" Content="2" MinWidth="24" Height="24" Padding="6,0" FontSize="11" FontWeight="SemiBold" CornerRadius="7" BorderThickness="0" ToolTipService.ToolTip="Desktop 2" AutomationProperties.Name="Desktop 2" Click="WsBtn_Click" Tag="2" />
-                    <Button x:Name="WsBtn3" Content="3" MinWidth="24" Height="24" Padding="6,0" FontSize="11" FontWeight="SemiBold" CornerRadius="7" BorderThickness="0" ToolTipService.ToolTip="Desktop 3" AutomationProperties.Name="Desktop 3" Click="WsBtn_Click" Tag="3" />
-                </StackPanel>
-
-                <Border x:Name="DividerBar2" Width="1" Height="16" Background="#36F3D2AF" Margin="2,0" />
-
-                <!-- Tasks & Focus Timer Trigger -->
-                <Button
-                    x:Name="TasksBtn"
-                    Height="26"
-                    Padding="9,0"
-                    CornerRadius="8"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Tasks &amp; Focus Timer"
-                    AutomationProperties.Name="Tasks and Focus Timer"
-                    Click="TasksBtn_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                        <FontIcon x:Name="TasksBtnIcon" Glyph="&#xE762;" FontSize="11.5" />
-                        <TextBlock x:Name="TasksBtnLabel" Text="Tasks" FontSize="11.5" FontWeight="SemiBold" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>
