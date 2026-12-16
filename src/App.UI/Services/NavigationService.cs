@@ -35,7 +35,7 @@ public sealed class NavigationService : INavigationService
             return true;
         }
 
-        var transition = new EntranceNavigationTransitionInfo();
+        var transition = new SuppressNavigationTransitionInfo();
         var result = _frame.Navigate(pageType, parameter, transition);
         if (result)
         {
@@ -44,6 +44,7 @@ public sealed class NavigationService : INavigationService
                 _frame.BackStack.Clear();
             }
 
+            Helpers.IslandMotionHelper.AnimateTabReveal(_frame, App.Services.DynamicIslandService.GetEffectiveConfig().ExpansionSpeed);
             CurrentTag = pageTag;
             Navigated?.Invoke(this, pageTag);
         }

@@ -106,12 +106,11 @@ public sealed partial class ShellPopupWindow : Window
         var speed = _islandService.GetEffectiveConfig().ExpansionSpeed;
         var isCentered = IsCenteredPopup(kind);
         var isBottomAnchored = _currentKind == ShellPopupKind.Apps && _anchorBounds.Y > 400;
-        IslandMotionHelper.AnimatePopIn(
+        IslandMotionHelper.AnimateMacWindowOpen(
             PopupCapsule,
             speed,
-            startScale: isCentered ? 0.90f : 0.92f,
-            offsetY: isBottomAnchored ? 10f : (isCentered ? 8f : -8f),
-            centerTop: !isCentered && !isBottomAnchored);
+            fromTop: !isCentered && !isBottomAnchored,
+            fromBottom: isBottomAnchored);
     }
 
     public void HidePopup()

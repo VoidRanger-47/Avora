@@ -31,11 +31,22 @@ internal static class IslandMotionHelper
                 _ => 1.0
             };
 
+    public static void AnimateMacWindowOpen(
+        UIElement element,
+        IslandExpansionSpeed speed,
+        bool fromTop = false,
+        bool fromBottom = false)
+    {
+        var startScale = fromTop || fromBottom ? 0.68f : 0.78f;
+        var offsetY = fromTop ? -14f : (fromBottom ? 18f : 14f);
+        AnimatePopIn(element, speed, startScale: startScale, offsetY: offsetY, centerTop: fromTop);
+    }
+
     public static void AnimatePopIn(
         UIElement element,
         IslandExpansionSpeed speed,
-        float startScale = 0.84f,
-        float offsetY = -6f,
+        float startScale = 0.80f,
+        float offsetY = -8f,
         bool centerTop = false)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
@@ -54,15 +65,15 @@ internal static class IslandMotionHelper
 
         var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.InsertKeyFrame(0f, 0f);
-        fade.InsertKeyFrame(1f, 1f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f)));
-        fade.Duration = TimeSpan.FromMilliseconds(Math.Round(160 * mult));
+        fade.InsertKeyFrame(1f, 1f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1f), new Vector2(0.36f, 1f)));
+        fade.Duration = TimeSpan.FromMilliseconds(Math.Round(190 * mult));
         visual.StartAnimation("Opacity", fade);
 
         var spring = compositor.CreateSpringVector3Animation();
         spring.InitialValue = new Vector3(startScale, startScale, 1f);
         spring.FinalValue = Vector3.One;
-        spring.DampingRatio = 0.68f;
-        spring.Period = TimeSpan.FromMilliseconds(Math.Max(28, Math.Round(54 * mult)));
+        spring.DampingRatio = 0.64f;
+        spring.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(66 * mult)));
         visual.StartAnimation("Scale", spring);
 
         if (Math.Abs(offsetY) > 0.1f)
@@ -70,8 +81,8 @@ internal static class IslandMotionHelper
             var slide = compositor.CreateSpringVector3Animation();
             slide.InitialValue = new Vector3(0f, offsetY, 0f);
             slide.FinalValue = Vector3.Zero;
-            slide.DampingRatio = 0.78f;
-            slide.Period = TimeSpan.FromMilliseconds(Math.Max(28, Math.Round(52 * mult)));
+            slide.DampingRatio = 0.70f;
+            slide.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(64 * mult)));
             visual.StartAnimation("Translation", slide);
         }
     }
@@ -98,20 +109,20 @@ internal static class IslandMotionHelper
 
         var scaleSpring = compositor.CreateSpringVector3Animation();
         scaleSpring.InitialValue = expanding
-            ? new Vector3(0.86f, 0.72f, 1f)
-            : new Vector3(1.10f, 1.14f, 1f);
+            ? new Vector3(0.76f, 0.56f, 1f)
+            : new Vector3(1.12f, 1.16f, 1f);
         scaleSpring.FinalValue = Vector3.One;
-        scaleSpring.DampingRatio = expanding ? 0.66f : 0.70f;
-        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(28, Math.Round(56 * mult)));
+        scaleSpring.DampingRatio = expanding ? 0.63f : 0.68f;
+        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(66 * mult)));
         visual.StartAnimation("Scale", scaleSpring);
 
         var translateSpring = compositor.CreateSpringVector3Animation();
         translateSpring.InitialValue = expanding
-            ? new Vector3(0f, anchorBottom ? 6f : -6f, 0f)
-            : new Vector3(0f, anchorBottom ? -3f : 3f, 0f);
+            ? new Vector3(0f, anchorBottom ? 10f : -10f, 0f)
+            : new Vector3(0f, anchorBottom ? -4f : 4f, 0f);
         translateSpring.FinalValue = Vector3.Zero;
-        translateSpring.DampingRatio = 0.75f;
-        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(28, Math.Round(54 * mult)));
+        translateSpring.DampingRatio = 0.70f;
+        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(62 * mult)));
         visual.StartAnimation("Translation", translateSpring);
     }
 
@@ -166,13 +177,21 @@ internal static class IslandMotionHelper
         var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.InsertKeyFrame(0f, 0f);
         fade.InsertKeyFrame(1f, 1f, easing);
-        fade.Duration = TimeSpan.FromMilliseconds(Math.Round(150 * mult));
+        fade.Duration = TimeSpan.FromMilliseconds(Math.Round(175 * mult));
         visual.StartAnimation("Opacity", fade);
 
-        var slide = compositor.CreateVector3KeyFrameAnimation();
-        slide.InsertKeyFrame(0f, new Vector3(0f, 8f, 0f));
-        slide.InsertKeyFrame(1f, Vector3.Zero, easing);
-        slide.Duration = TimeSpan.FromMilliseconds(Math.Round(170 * mult));
+        var scaleSpring = compositor.CreateSpringVector3Animation();
+        scaleSpring.InitialValue = new Vector3(0.95f, 0.95f, 1f);
+        scaleSpring.FinalValue = Vector3.One;
+        scaleSpring.DampingRatio = 0.68f;
+        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(28, Math.Round(58 * mult)));
+        visual.StartAnimation("Scale", scaleSpring);
+
+        var slide = compositor.CreateSpringVector3Animation();
+        slide.InitialValue = new Vector3(0f, 10f, 0f);
+        slide.FinalValue = Vector3.Zero;
+        slide.DampingRatio = 0.72f;
+        slide.Period = TimeSpan.FromMilliseconds(Math.Max(28, Math.Round(56 * mult)));
         visual.StartAnimation("Translation", slide);
     }
 
