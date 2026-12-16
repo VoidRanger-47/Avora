@@ -111,14 +111,22 @@ public sealed partial class TopLeftBarWindow : Window
     public void PositionWindow()
     {
         BarCapsule.Measure(new Windows.Foundation.Size(900, 60));
-        var widthDip = Math.Max(240, Math.Ceiling(BarCapsule.DesiredSize.Width));
+        var widthDip = Math.Max(216, Math.Ceiling(BarCapsule.DesiredSize.Width));
         var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
         var pxWidth = (int)Math.Round(widthDip * scale);
-        var pxHeight = (int)Math.Round(36 * scale);
+        var pxHeight = (int)Math.Round(34 * scale);
         var areas = WindowChromeUtility.GetOrderedDisplayAreas();
         var work = areas.Count > 0 ? areas[0].WorkArea : DisplayArea.Primary.WorkArea;
-        var x = work.X + (int)Math.Round(12 * scale);
-        var y = work.Y + (int)Math.Round(12 * scale);
+        var gapPx = (int)Math.Round(10 * scale);
+        var fallbackCenter = work.X + (work.Width / 2);
+        var fallbackHalfIsland = (int)Math.Round(90 * scale);
+        var islandLeft = _controller.TryGetIslandBoundsPx(out var leftPx, out _, out var topPx, out _)
+            ? leftPx
+            : fallbackCenter - fallbackHalfIsland;
+        var x = Math.Max(work.X + (int)Math.Round(8 * scale), islandLeft - pxWidth - gapPx);
+        var y = _controller.TryGetIslandBoundsPx(out _, out _, out topPx, out _)
+            ? Math.Max(work.Y + (int)Math.Round(6 * scale), topPx)
+            : work.Y + (int)Math.Round(8 * scale);
         AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
     }
 

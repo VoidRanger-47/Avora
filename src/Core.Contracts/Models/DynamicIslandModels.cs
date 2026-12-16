@@ -131,10 +131,10 @@ public sealed class DynamicIslandConfig
     public IslandVisualStyle VisualStyle { get; set; } = IslandVisualStyle.FluentPill;
 
     // Dimensions & Geometry
-    public double CompactWidth { get; set; } = 224;
-    public double CompactHeight { get; set; } = 34;
-    public double ExpandedWidth { get; set; } = 468;
-    public double ExpandedHeight { get; set; } = 252;
+    public double CompactWidth { get; set; } = 178;
+    public double CompactHeight { get; set; } = 30;
+    public double ExpandedWidth { get; set; } = 392;
+    public double ExpandedHeight { get; set; } = 222;
     public double CornerRadius { get; set; } = 17;
 
     // Positioning & Monitors

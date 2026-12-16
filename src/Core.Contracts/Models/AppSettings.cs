@@ -119,7 +119,7 @@ public sealed class AccessibilitySettings
 public sealed class DesktopShellSettings
 {
     public bool EnableTopShellBars { get; set; } = true;
-    public bool EnableBottomDockOnLaunch { get; set; } = true;
+    public bool EnableBottomDockOnLaunch { get; set; } = false;
     public bool ShowOnAppLaunch { get; set; } = true;
     public bool ShowWorkspacesOnLeftBar { get; set; } = true;
     public bool Use24HourClock { get; set; }

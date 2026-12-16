@@ -548,8 +548,8 @@ public sealed partial class DynamicIslandWindow : Window
         var widthDip = _isExpanded ? cfg.ExpandedWidth : cfg.CompactWidth;
         var heightDip = _isExpanded ? cfg.ExpandedHeight : cfg.CompactHeight;
 
-        var pxWidth = Math.Max(160, (int)Math.Round(widthDip * scale));
-        var pxHeight = Math.Max(28, (int)Math.Round(heightDip * scale));
+        var pxWidth = Math.Max(140, (int)Math.Round(widthDip * scale));
+        var pxHeight = Math.Max(26, (int)Math.Round(heightDip * scale));
 
         var areas = Helpers.WindowChromeUtility.GetOrderedDisplayAreas();
         var targetArea = areas.Count > 0
@@ -585,6 +585,7 @@ public sealed partial class DynamicIslandWindow : Window
         y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - pxHeight));
 
         AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
+        App.Services.DesktopShell?.RepositionTopBarsAroundIsland(x, x + pxWidth, y, scale);
     }
 
     private void EvaluateSuppression()

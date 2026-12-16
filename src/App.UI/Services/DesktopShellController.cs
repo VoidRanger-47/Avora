@@ -46,6 +46,35 @@ public sealed class DesktopShellController : IDisposable
     private bool _isInitialized;
     private bool _use24HourClock;
     private Window? _studioWindow;
+    private bool _hasIslandBounds;
+    private int _islandLeftPx;
+    private int _islandRightPx;
+    private int _islandTopPx;
+    private double _islandScale = 1.0;
+
+    public void RepositionTopBarsAroundIsland(int leftPx, int rightPx, int topPx, double scale)
+    {
+        _hasIslandBounds = true;
+        _islandLeftPx = leftPx;
+        _islandRightPx = rightPx;
+        _islandTopPx = topPx;
+        _islandScale = scale > 0.1 ? scale : 1.0;
+
+        if (_areBarsVisible)
+        {
+            _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.PositionWindow());
+            _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.PositionWindow());
+        }
+    }
+
+    public bool TryGetIslandBoundsPx(out int leftPx, out int rightPx, out int topPx, out double scale)
+    {
+        leftPx = _islandLeftPx;
+        rightPx = _islandRightPx;
+        topPx = _islandTopPx;
+        scale = _islandScale;
+        return _hasIslandBounds;
+    }
 
     public DesktopShellController(
         IThemeEngine themeEngine,
@@ -126,7 +155,8 @@ public sealed class DesktopShellController : IDisposable
             _topRightWindow?.HideBar();
         }
 
-        await SyncBottomDockAsync(visible && settings.DesktopShell.EnableBottomDockOnLaunch);
+        // Bottom taskbar dock removed from default launch per UX spec.
+        await SyncBottomDockAsync(false);
     }
 
     public async Task SyncBottomDockAsync(bool showDock)
