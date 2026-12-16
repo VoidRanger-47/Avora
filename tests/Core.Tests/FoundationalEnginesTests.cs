@@ -41,9 +41,13 @@ public sealed class FoundationalEnginesTests : IDisposable
         });
 
         engine.CompleteActivity("agent-run-1", true, "All tests green");
-        await Task.Delay(150);
-
         var history = await engine.GetHistoryAsync();
+        for (var attempt = 0; attempt < 20 && !history.Any(h => h.ActivityId == "agent-run-1" && h.FinalState == ActivityLifecycleState.Completed); attempt++)
+        {
+            await Task.Delay(75);
+            history = await engine.GetHistoryAsync();
+        }
+
         Assert.Contains(history, h => h.ActivityId == "agent-run-1" && h.FinalState == ActivityLifecycleState.Completed);
     }
 

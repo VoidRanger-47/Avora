@@ -199,9 +199,9 @@
                                 Visibility="Collapsed">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#CC183A4E" Offset="0.0" />
-                                        <GradientStop Color="#D6122138" Offset="0.55" />
-                                        <GradientStop Color="#DF0B1528" Offset="1.0" />
+                                        <GradientStop Color="#E608080A" Offset="0.0" />
+                                        <GradientStop Color="#EE121216" Offset="0.55" />
+                                        <GradientStop Color="#F5060608" Offset="1.0" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <Border.BorderBrush>
@@ -234,7 +234,7 @@
                                                 <Grid>
                                                     <Ellipse Width="56" Height="56" Stroke="#24FFFFFF" StrokeThickness="1" />
                                                     <Ellipse Width="42" Height="42" Stroke="#1CFFFFFF" StrokeThickness="1" />
-                                                    <Ellipse x:Name="VinylCenterLabel" Width="24" Height="24" Fill="#4CA5FF" />
+                                                    <Ellipse x:Name="VinylCenterLabel" Width="24" Height="24" Fill="#D71920" />
                                                     <Ellipse Width="7" Height="7" Fill="#121419" />
                                                 </Grid>
                                             </Border>

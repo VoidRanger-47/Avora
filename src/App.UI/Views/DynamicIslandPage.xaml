@@ -67,7 +67,7 @@
                                 <Border Width="48" Height="28" CornerRadius="14" Background="#080808" BorderBrush="#3A3A3A" BorderThickness="1">
                                     <Ellipse Width="10" Height="10" Fill="#D71921" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="Nothing" FontSize="11" HorizontalAlignment="Center" />
+                                <TextBlock Text="Monochrome" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button Tag="WabiSabi" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">

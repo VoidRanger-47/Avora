@@ -1468,7 +1468,7 @@ public sealed partial class ShellPopupWindow : Window
             ("Wabi-sabi Paper", "#ECEAE2", "#C74B37", ShellStylePreset.WabiSabi, true),
             ("Matte Obsidian", "#1C1D20", "#E06D53", ShellStylePreset.Matte, false),
             ("Liquid Glass", "#12233C", "#38B6FF", ShellStylePreset.Glass, false),
-            ("Nothing Dot", "#0A0A0A", "#D71921", ShellStylePreset.Nothing, false),
+            ("Monochrome", "#0A0A0A", "#D71921", ShellStylePreset.Nothing, false),
             ("Neo Lavender", "#181724", "#B8B3FF", ShellStylePreset.Neo, false),
             ("Windows 11", "#202124", "#60CDFF", ShellStylePreset.Windows11, false),
             ("Forest Amber", "#09251C", "#A55704", ShellStylePreset.ForestAmber, false),

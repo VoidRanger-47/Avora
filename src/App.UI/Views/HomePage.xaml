@@ -45,7 +45,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <TextBlock
                                 x:Name="ActiveThemeTitleText"
-                                Text="Obsidian Linear"
+                                Text="Monochrome Signal"
                                 Style="{StaticResource StudioSectionTitleStyle}"
                                 VerticalAlignment="Center" />
                             <Border
@@ -143,20 +143,20 @@
                             <StackPanel Spacing="8">
                                 <TextBlock Text="Accent Color" Style="{StaticResource StudioCaptionStyle}" />
                                 <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Tag="#D71920" ToolTipService.ToolTip="Signal Red" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#D71920" />
+                                    </Button>
+                                    <Button Tag="#F4F4F6" ToolTipService.ToolTip="Pure White" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#F4F4F6" />
+                                    </Button>
                                     <Button Tag="#5CAEFF" ToolTipService.ToolTip="Sky Blue" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
                                         <Ellipse Width="20" Height="20" Fill="#5CAEFF" />
                                     </Button>
                                     <Button Tag="#34D399" ToolTipService.ToolTip="Mint" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
                                         <Ellipse Width="20" Height="20" Fill="#34D399" />
                                     </Button>
-                                    <Button Tag="#F59E0B" ToolTipService.ToolTip="Warm Amber" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                    <Button Tag="#F59E0B" ToolTipService.ToolTip="Amber" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
                                         <Ellipse Width="20" Height="20" Fill="#F59E0B" />
-                                    </Button>
-                                    <Button Tag="#FB7185" ToolTipService.ToolTip="Coral Rose" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
-                                        <Ellipse Width="20" Height="20" Fill="#FB7185" />
-                                    </Button>
-                                    <Button Tag="#E2E8F0" ToolTipService.ToolTip="Pearl" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
-                                        <Ellipse Width="20" Height="20" Fill="#E2E8F0" />
                                     </Button>
                                 </StackPanel>
                             </StackPanel>

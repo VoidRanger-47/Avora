@@ -12,8 +12,8 @@ public static class BuiltInThemes
             new ThemeManifest
             {
                 Id = "obsidian-linear",
-                Name = "Forest Amber",
-                Description = "Signature deep emerald (#09251C) workspace with burnished amber (#A55704) highlights and warm ivory (#F8EADC) ink.",
+                Name = "Monochrome Signal",
+                Description = "Stark OLED black canvas (#08080A) with crisp monochrome cards, subtle hairline borders, and Signal Red (#D71920) highlights.",
                 Author = "Built-in Starter",
                 Version = "1.0.0",
                 Category = "Minimal",
@@ -23,20 +23,20 @@ public static class BuiltInThemes
                 ModifiedUtc = now,
                 Colors = new ThemeColorPalette
                 {
-                    Primary = "#0E3126",
-                    Secondary = "#164435",
-                    Accent = "#A55704",
-                    Background = "#09251C",
-                    Surface = "#0D2D23",
-                    Text = "#F8EADC"
+                    Primary = "#141418",
+                    Secondary = "#202026",
+                    Accent = "#D71920",
+                    Background = "#08080A",
+                    Surface = "#101014",
+                    Text = "#F6F6F8"
                 },
                 WindowAppearance = new WindowAppearanceSettings
                 {
                     CornerRadius = 10,
                     BorderThickness = 1,
-                    BorderColor = "#255846",
-                    BackdropStyle = BackdropStyle.Mica,
-                    Transparency = new TransparencySettings { WindowOpacity = 0.94, TaskbarOpacity = 0.84, BlurIntensity = 0.68 },
+                    BorderColor = "#2E2E36",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.90, BlurIntensity = 0.25 },
                     Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.40 }
                 },
                 Typography = new TypographySettings
@@ -49,9 +49,9 @@ public static class BuiltInThemes
                 Wallpaper = new WallpaperSettings
                 {
                     Kind = WallpaperKind.Gradient,
-                    PrimaryColor = "#09251C",
-                    SecondaryColor = "#144233",
-                    AccentGlowColor = "#A55704",
+                    PrimaryColor = "#060608",
+                    SecondaryColor = "#141418",
+                    AccentGlowColor = "#D71920",
                     FitMode = "Fill"
                 },
                 IconPack = new PackReference { PackId = "fluent-monoline", Name = "Fluent Monoline", StyleHint = "Minimal" },
@@ -228,7 +228,7 @@ public static class BuiltInThemes
                 },
                 WindowAppearance = new WindowAppearanceSettings
                 {
-                    CornerRadius = 14,
+                    CornerRadius = 10,
                     BorderThickness = 1,
                     BorderColor = "#CFCBC0",
                     BackdropStyle = BackdropStyle.Mica,
@@ -268,7 +268,7 @@ public static class BuiltInThemes
                 },
                 WindowAppearance = new WindowAppearanceSettings
                 {
-                    CornerRadius = 14,
+                    CornerRadius = 10,
                     BorderThickness = 1,
                     BorderColor = "#423E36",
                     BackdropStyle = BackdropStyle.Mica,
@@ -408,8 +408,8 @@ public static class BuiltInThemes
             new ThemeManifest
             {
                 Id = "look-nothing-dark",
-                Name = "Nothing Monochrome",
-                Description = "Stark OLED monochrome canvas (#080808) punctuated by signature Nothing Red (#D71921) status dots and crisp typographic contrast.",
+                Name = "Dot Matrix Noir",
+                Description = "Ultra-stark OLED black canvas (#060608) punctuated by crisp Signal Red (#D71921) status dots and typographic contrast.",
                 Author = "Built-in Look Style",
                 Version = "1.0.0",
                 Category = "Look Style",
@@ -450,7 +450,7 @@ public static class BuiltInThemes
                     AccentGlowColor = "#D71921",
                     FitMode = "Fill"
                 },
-                Widgets = new WidgetLayoutSettings { PresetName = "Nothing Dot", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 16 }
+                Widgets = new WidgetLayoutSettings { PresetName = "Signal Dot", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 16 }
             },
             new ThemeManifest
             {

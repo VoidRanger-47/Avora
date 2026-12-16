@@ -4,47 +4,47 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#0C0F14" />
-            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#C812161F" />
-            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#E0181D29" />
+            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#060608" />
+            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#E6101014" />
+            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#F218181D" />
             <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#14FFFFFF" />
-            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#1EFFFFFF" />
-            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#3AFFFFFF" />
-            <SolidColorBrush x:Key="StudioDividerBrush" Color="#16FFFFFF" />
-            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#F4F6FB" />
-            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#A8B3C7" />
-            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#77839A" />
-            <SolidColorBrush x:Key="StudioAccentBrush" Color="#5CAEFF" />
-            <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#265CAEFF" />
-            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#4ADE80" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#244ADE80" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#CCFCE0" />
-            <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#2A5CAEFF" />
-            <SolidColorBrush x:Key="StudioBadgeRegistryFgBrush" Color="#DCEEFF" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#1CFFFFFF" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#C4CDE0" />
+            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#48FFFFFF" />
+            <SolidColorBrush x:Key="StudioDividerBrush" Color="#18FFFFFF" />
+            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#F6F6F8" />
+            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#A4A4AE" />
+            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#6E6E78" />
+            <SolidColorBrush x:Key="StudioAccentBrush" Color="#D71920" />
+            <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#2CD71920" />
+            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#D71920" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#22FFFFFF" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#F6F6F8" />
+            <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#2ED71920" />
+            <SolidColorBrush x:Key="StudioBadgeRegistryFgBrush" Color="#FFE4E6" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#18FFFFFF" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#B8B8C2" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#F4F6FA" />
-            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#E8FFFFFF" />
-            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#FFF9FAFD" />
-            <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#0D0F172A" />
-            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#1A0F172A" />
-            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#360F172A" />
-            <SolidColorBrush x:Key="StudioDividerBrush" Color="#140F172A" />
-            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#0F172A" />
-            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#475569" />
-            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#64748B" />
-            <SolidColorBrush x:Key="StudioAccentBrush" Color="#2563EB" />
-            <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#1A2563EB" />
-            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#16A34A" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#1C16A34A" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#14532D" />
-            <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#1A2563EB" />
-            <SolidColorBrush x:Key="StudioBadgeRegistryFgBrush" Color="#1E3A8A" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#140F172A" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#334155" />
+            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#F5F5F7" />
+            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#F2FFFFFF" />
+            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#FFF9F9FB" />
+            <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#0D000000" />
+            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#1C000000" />
+            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#3C000000" />
+            <SolidColorBrush x:Key="StudioDividerBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#0C0C0E" />
+            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#52525A" />
+            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#787882" />
+            <SolidColorBrush x:Key="StudioAccentBrush" Color="#D71920" />
+            <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#1ED71920" />
+            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#D71920" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#0C0C0E" />
+            <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#1ED71920" />
+            <SolidColorBrush x:Key="StudioBadgeRegistryFgBrush" Color="#9E1117" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#3A3A42" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

@@ -104,7 +104,8 @@ internal static class ShellThemePalette
         if (id.Contains("wabisabi", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.WabiSabi;
         if (id.Contains("matte", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Matte;
         if (id.Contains("glass", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Glass;
-        if (id.Contains("nothing", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Nothing;
+        if (id.Contains("nothing", StringComparison.OrdinalIgnoreCase) ||
+            id.Equals("obsidian-linear", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Nothing;
         if (id.Contains("neo", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Neo;
         if (id.Contains("win11", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Windows11;
         return ShellStylePreset.ForestAmber;
