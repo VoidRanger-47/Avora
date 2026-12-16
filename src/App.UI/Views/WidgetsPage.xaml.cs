@@ -168,6 +168,7 @@ public sealed partial class WidgetsPage : Page
             EnabledToggle.IsEnabled = hasSelection;
             AlwaysOnTopToggle.IsEnabled = hasSelection;
             FollowThemeToggle.IsEnabled = hasSelection;
+            ShareWidgetButton.IsEnabled = hasSelection;
             PosXSlider.IsEnabled = hasSelection;
             PosYSlider.IsEnabled = hasSelection;
             WidthSlider.IsEnabled = hasSelection;
@@ -534,6 +535,40 @@ public sealed partial class WidgetsPage : Page
         BuiltInWidgetType.QuickNotes or BuiltInWidgetType.Clipboard => (272, 168),
         _ => (276, 156)
     };
+
+    private async void ShareWidget_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is null || XamlRoot is null) return;
+        var json = AvoraShareHelper.SerializeWidget(_selected);
+        var slug = new string(_selected.Title.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(slug)) slug = "widget";
+        await AvoraShareHelper.ShowShareDialogAsync(
+            XamlRoot,
+            $"Share Widget: {_selected.Title}",
+            json,
+            $"avora-widget-{slug}");
+        StatusFooterText.Text = $"Shared '{_selected.Title}' to clipboard.";
+    }
+
+    private async void ImportWidget_Click(object sender, RoutedEventArgs e)
+    {
+        if (_widgetManager is null || XamlRoot is null) return;
+        var raw = await AvoraShareHelper.PromptImportJsonAsync(
+            XamlRoot,
+            "Import Shared Widget",
+            "Add a widget shared by another Avora user via .json file or share code.");
+        if (raw is null) return;
+
+        if (!AvoraShareHelper.TryDeserializeWidget(raw, out var imported, out var error) || imported is null)
+        {
+            StatusFooterText.Text = error;
+            return;
+        }
+
+        await _widgetManager.SaveWidgetAsync(imported);
+        RefreshList(imported.Id);
+        StatusFooterText.Text = $"Imported widget '{imported.Title}'!";
+    }
 
     private static DesktopWidgetConfig CloneConfig(DesktopWidgetConfig w) => new()
     {

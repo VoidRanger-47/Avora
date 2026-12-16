@@ -27,6 +27,10 @@
                         Content="Launch Enabled Widgets"
                         Click="LaunchEnabledButton_Click" />
                     <Button
+                        x:Name="ImportWidgetButton"
+                        Content="Import Widget"
+                        Click="ImportWidget_Click" />
+                    <Button
                         x:Name="CloseAllLiveButton"
                         Content="Close All Live"
                         Click="CloseAllLiveButton_Click" />
@@ -126,6 +130,10 @@
                                     Style="{StaticResource AccentButtonStyle}"
                                     Content="Launch Live Widget"
                                     Click="LaunchToggleButton_Click" />
+                                <Button
+                                    x:Name="ShareWidgetButton"
+                                    Content="Share"
+                                    Click="ShareWidget_Click" />
                                 <Button
                                     x:Name="DeleteWidgetButton"
                                     Content="Delete"

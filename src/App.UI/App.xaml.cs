@@ -20,6 +20,7 @@ public partial class App : Application
     }
 
     public static AppServices Services { get; private set; } = null!;
+    public static IntPtr MainHwnd { get; private set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -31,6 +32,7 @@ public partial class App : Application
         }
 
         _mainWindow = new MainWindow(Services);
+        MainHwnd = WinRT.Interop.WindowNative.GetWindowHandle(_mainWindow);
         _mainWindow.Activate();
     }
 

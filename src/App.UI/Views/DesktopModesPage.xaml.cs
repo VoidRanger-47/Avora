@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using WinPersonalization.App.Helpers;
 using WinPersonalization.Core.Interfaces;
 using WinPersonalization.Core.Models;
 
@@ -468,6 +469,43 @@ public sealed partial class DesktopModesPage : Page
         {
             ShowStatus("Built-in desktop modes cannot be deleted.", InfoBarSeverity.Warning);
         }
+    }
+
+    private async void ShareMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null || sender is not Button { Tag: string modeId }) return;
+        var mode = _modes.FirstOrDefault(m => string.Equals(m.Id, modeId, StringComparison.OrdinalIgnoreCase));
+        if (mode is null) return;
+
+        var json = AvoraShareHelper.SerializeMode(mode);
+        var slug = new string(mode.Name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(slug)) slug = "mode";
+        await AvoraShareHelper.ShowShareDialogAsync(
+            XamlRoot,
+            $"Share Mode: {mode.Name}",
+            json,
+            $"avora-mode-{slug}");
+        ShowStatus($"Copied share code for '{mode.Name}' to your clipboard.", InfoBarSeverity.Success);
+    }
+
+    private async void ImportMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modeEngine is null || XamlRoot is null) return;
+        var raw = await AvoraShareHelper.PromptImportJsonAsync(
+            XamlRoot,
+            "Import Shared Mode",
+            "Add a custom mode shared by another Avora user via .json file or share code.");
+        if (raw is null) return;
+
+        if (!AvoraShareHelper.TryDeserializeMode(raw, out var imported, out var error) || imported is null)
+        {
+            ShowStatus(error, InfoBarSeverity.Error);
+            return;
+        }
+
+        await _modeEngine.SaveModeAsync(imported);
+        await RefreshAllAsync();
+        ShowStatus($"Imported mode '{imported.Name}'! Click Activate anytime.", InfoBarSeverity.Success);
     }
 
     private void NewMode_Click(object sender, RoutedEventArgs e)

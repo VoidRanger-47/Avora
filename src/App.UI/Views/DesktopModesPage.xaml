@@ -33,6 +33,7 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Button Content="Refresh All" Click="RefreshAll_Click" />
+                    <Button Content="Import Mode" Click="ImportMode_Click" />
                     <Button Content="Evaluate Time Trigger" Click="EvaluateTimeTrigger_Click" />
                     <Button Style="{StaticResource AccentButtonStyle}" Content="Quick Snapshot" Click="QuickSnapshot_Click" />
                 </StackPanel>
@@ -164,6 +165,10 @@
                                                     Content="Duplicate"
                                                     Tag="{x:Bind Id}"
                                                     Click="DuplicateMode_Click" />
+                                                <Button
+                                                    Content="Share"
+                                                    Tag="{x:Bind Id}"
+                                                    Click="ShareMode_Click" />
                                                 <Button
                                                     Content="Delete"
                                                     Tag="{x:Bind Id}"
