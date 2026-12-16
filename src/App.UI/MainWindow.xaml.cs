@@ -300,8 +300,11 @@ public sealed partial class MainWindow : Window
         _isSyncingSelection = true;
         try
         {
-            foreach (var item in RootNavigationView.MenuItems.OfType<NavigationViewItem>()
-                         .Concat(RootNavigationView.FooterMenuItems.OfType<NavigationViewItem>()))
+            var allItems = RootNavigationView.MenuItems.OfType<NavigationViewItem>()
+                .SelectMany(i => i.MenuItems.OfType<NavigationViewItem>().Prepend(i))
+                .Concat(RootNavigationView.FooterMenuItems.OfType<NavigationViewItem>());
+
+            foreach (var item in allItems)
             {
                 if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
                 {

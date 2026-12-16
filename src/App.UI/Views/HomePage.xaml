@@ -11,137 +11,84 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="20" MaxWidth="1360">
+        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="22" MaxWidth="1220">
 
-            <!-- Header -->
+            <!-- Simple Friendly Header -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="Home" Style="{StaticResource StudioPageTitleStyle}" />
-                        <Border
-                            Padding="10,4"
-                            CornerRadius="6"
-                            Background="{ThemeResource StudioAccentSubtleBrush}"
-                            VerticalAlignment="Center">
-                            <TextBlock
-                                x:Name="HomeActiveModeText"
-                                Text="Mode: Standard"
-                                FontSize="11.5"
-                                FontWeight="SemiBold"
-                                Foreground="{ThemeResource StudioAccentBrush}" />
-                        </Border>
-                    </StackPanel>
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="Home" Style="{StaticResource StudioPageTitleStyle}" />
                     <TextBlock
-                        Text="Inspect your active workspace theme, launch desktop surfaces instantly, and monitor live Windows 11 capabilities."
+                        Text="Pick a theme, change colors, or turn on your Dynamic Island."
                         Style="{StaticResource StudioBodySecondaryStyle}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button x:Name="HomeIslandToggleButton" Style="{StaticResource AccentButtonStyle}" CornerRadius="10" Padding="14,7" Content="Show Dynamic Island" Click="ToggleDynamicIsland_Click" />
-                    <Button CornerRadius="10" Padding="14,7" Content="Theme Studio" Click="OpenStudioButton_Click" />
-                    <Button CornerRadius="10" Padding="14,7" Content="Settings" Click="OpenSettingsButton_Click" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Button
+                        x:Name="HomeIslandToggleButton"
+                        Style="{StaticResource AccentButtonStyle}"
+                        CornerRadius="12"
+                        Padding="16,8"
+                        Content="Show Dynamic Island"
+                        Click="ToggleDynamicIsland_Click" />
+                    <Button
+                        CornerRadius="12"
+                        Padding="16,8"
+                        Content="Customize"
+                        Click="OpenStudioButton_Click" />
                 </StackPanel>
             </Grid>
 
-            <!-- Quick Ecosystem Bar -->
-            <Border Style="{StaticResource StudioElevatedCardStyle}" Padding="14,10">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                    <TextBlock
-                        Text="Quick Jump"
-                        Style="{StaticResource StudioCaptionStyle}"
-                        FontWeight="SemiBold"
-                        VerticalAlignment="Center" />
-                    <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
-                            <Button Padding="10,5" Click="QuickJump_Click" Tag="DesktopModes">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE7F4;" FontSize="12.5" />
-                                    <TextBlock Text="Desktop Modes" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                            <Button Padding="10,5" Click="QuickJump_Click" Tag="Widgets">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE74C;" FontSize="12.5" />
-                                    <TextBlock Text="Widgets" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                            <Button Padding="12,6" CornerRadius="10" Click="QuickJump_Click" Tag="Productivity">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE8FD;" FontSize="12.5" />
-                                    <TextBlock Text="Productivity" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                            <Button Padding="10,5" Click="QuickJump_Click" Tag="Gaming">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE7FC;" FontSize="12.5" />
-                                    <TextBlock Text="Gaming HUD" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                            <Button Padding="10,5" Click="QuickJump_Click" Tag="Developer">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE943;" FontSize="12.5" />
-                                    <TextBlock Text="Developer" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
-
-            <!-- Primary Element: Live Desktop Appearance Preview -->
+            <!-- Hero: Live Desktop Preview -->
             <Border Style="{StaticResource StudioSurfaceCardStyle}">
                 <StackPanel Spacing="14">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock
-                                    x:Name="ActiveThemeTitleText"
-                                    Text="Obsidian Linear"
-                                    Style="{StaticResource StudioSectionTitleStyle}" />
-                                <Border
-                                    Padding="8,2"
-                                    CornerRadius="4"
-                                    Background="{ThemeResource StudioAccentSubtleBrush}">
-                                    <TextBlock
-                                        x:Name="ActiveThemeCategoryText"
-                                        Text="Minimal"
-                                        FontSize="11"
-                                        FontWeight="SemiBold"
-                                        Foreground="{ThemeResource StudioAccentBrush}" />
-                                </Border>
-                            </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <TextBlock
-                                x:Name="ActiveThemeDescText"
-                                Style="{StaticResource StudioBodySecondaryStyle}" />
+                                x:Name="ActiveThemeTitleText"
+                                Text="Obsidian Linear"
+                                Style="{StaticResource StudioSectionTitleStyle}"
+                                VerticalAlignment="Center" />
+                            <Border
+                                Padding="9,3"
+                                CornerRadius="10"
+                                Background="{ThemeResource StudioAccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Name="ActiveThemeCategoryText"
+                                    Text="Minimal"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource StudioAccentBrush}" />
+                            </Border>
                         </StackPanel>
 
-                        <ToggleSwitch
-                            x:Name="CapabilityToggleSwitch"
+                        <TextBlock
                             Grid.Column="1"
-                            Header="Show API Scope Tags"
-                            Toggled="CapabilityToggleSwitch_Toggled" />
+                            Text="Live Preview"
+                            Style="{StaticResource StudioCaptionStyle}"
+                            VerticalAlignment="Center" />
                     </Grid>
 
                     <controls:DesktopPreviewControl x:Name="HomePreviewControl" />
                 </StackPanel>
             </Border>
 
-            <!-- Two-Column Lower Section: Starter Themes + Quick Controls & Windows Telemetry -->
-            <Grid ColumnSpacing="16">
+            <!-- Simple 2-Column Controls: Pick a Look | Appearance & Shortcuts -->
+            <Grid ColumnSpacing="18">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.25*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Starter & Recent Themes -->
+                <!-- Left: Pick a Look -->
                 <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="Workspace Themes" Style="{StaticResource StudioSectionTitleStyle}" />
-                                <TextBlock Text="Select a starter or saved theme to update the desktop preview." Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock Text="Pick a Look" Style="{StaticResource StudioSectionTitleStyle}" />
+                                <TextBlock Text="Click any theme below to try it right away." Style="{StaticResource StudioCaptionStyle}" />
                             </StackPanel>
-                            <HyperlinkButton Content="View All" Grid.Column="1" Click="ViewAllThemes_Click" />
+                            <HyperlinkButton Content="See all" Grid.Column="1" Click="ViewAllThemes_Click" />
                         </Grid>
 
                         <ListView
@@ -150,39 +97,27 @@
                             SelectionChanged="StarterThemesList_SelectionChanged">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="models:ThemeManifest">
-                                    <Grid Padding="6,10" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Grid Padding="6,10" ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                         <Border
-                                            Width="28"
-                                            Height="28"
-                                            CornerRadius="6"
+                                            Width="30"
+                                            Height="30"
+                                            CornerRadius="8"
                                             Background="{x:Bind Colors.Background, Converter={StaticResource HexToBrushConverter}}"
                                             BorderBrush="{ThemeResource StudioCardBorderBrush}"
                                             BorderThickness="1">
                                             <Border
                                                 Width="12"
                                                 Height="12"
-                                                CornerRadius="3"
+                                                CornerRadius="4"
                                                 Background="{x:Bind Colors.Accent, Converter={StaticResource HexToBrushConverter}}"
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center" />
                                         </Border>
 
-                                        <StackPanel Grid.Column="1" Spacing="2">
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{x:Bind Name}" Style="{StaticResource StudioBodyStrongStyle}" />
                                             <TextBlock Text="{x:Bind Description}" Style="{StaticResource StudioCaptionStyle}" MaxLines="1" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-
-                                        <Border
-                                            Grid.Column="2"
-                                            Padding="8,3"
-                                            CornerRadius="4"
-                                            Background="{ThemeResource StudioSurfaceSubtleBrush}"
-                                            VerticalAlignment="Center">
-                                            <TextBlock
-                                                Text="{x:Bind PreferredMode}"
-                                                FontSize="11"
-                                                Foreground="{ThemeResource StudioTextSecondaryBrush}" />
-                                        </Border>
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
@@ -190,80 +125,79 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Quick Controls + Real Windows State -->
-                <StackPanel Grid.Column="1" Spacing="16">
+                <!-- Right: Appearance & Shortcuts -->
+                <StackPanel Grid.Column="1" Spacing="18">
                     <Border Style="{StaticResource StudioSurfaceCardStyle}">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="Quick Shell Controls" Style="{StaticResource StudioSectionTitleStyle}" />
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Style &amp; Colors" Style="{StaticResource StudioSectionTitleStyle}" />
 
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="Application Appearance" Style="{StaticResource StudioCaptionStyle}" />
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Mode" Style="{StaticResource StudioCaptionStyle}" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="DarkModeButton" Content="Dark" Click="SetDarkMode_Click" />
-                                    <Button x:Name="LightModeButton" Content="Light" Click="SetLightMode_Click" />
-                                    <Button x:Name="SystemModeButton" Content="Follow Windows" Click="SetSystemMode_Click" />
+                                    <Button x:Name="DarkModeButton" Content="Dark" CornerRadius="10" Padding="14,6" Click="SetDarkMode_Click" />
+                                    <Button x:Name="LightModeButton" Content="Light" CornerRadius="10" Padding="14,6" Click="SetLightMode_Click" />
+                                    <Button x:Name="SystemModeButton" Content="Auto" CornerRadius="10" Padding="14,6" Click="SetSystemMode_Click" />
                                 </StackPanel>
                             </StackPanel>
 
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="Quick Preview Accent Tint" Style="{StaticResource StudioCaptionStyle}" />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Tag="#A55704" ToolTipService.ToolTip="Burnished Amber" Width="32" Height="28" Padding="0" Click="QuickAccent_Click">
-                                        <Border Width="18" Height="18" CornerRadius="4" Background="#A55704" />
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Accent Color" Style="{StaticResource StudioCaptionStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Tag="#5CAEFF" ToolTipService.ToolTip="Sky Blue" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#5CAEFF" />
                                     </Button>
-                                    <Button Tag="#D67A19" ToolTipService.ToolTip="Warm Ochre" Width="32" Height="28" Padding="0" Click="QuickAccent_Click">
-                                        <Border Width="18" Height="18" CornerRadius="4" Background="#D67A19" />
+                                    <Button Tag="#34D399" ToolTipService.ToolTip="Mint" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#34D399" />
                                     </Button>
-                                    <Button Tag="#F3D2AF" ToolTipService.ToolTip="Apricot Sand" Width="32" Height="28" Padding="0" Click="QuickAccent_Click">
-                                        <Border Width="18" Height="18" CornerRadius="4" Background="#F3D2AF" />
+                                    <Button Tag="#F59E0B" ToolTipService.ToolTip="Warm Amber" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#F59E0B" />
                                     </Button>
-                                    <Button Tag="#195E47" ToolTipService.ToolTip="Deep Emerald" Width="32" Height="28" Padding="0" Click="QuickAccent_Click">
-                                        <Border Width="18" Height="18" CornerRadius="4" Background="#195E47" />
+                                    <Button Tag="#FB7185" ToolTipService.ToolTip="Coral Rose" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#FB7185" />
                                     </Button>
-                                    <Button Tag="#F8EADC" ToolTipService.ToolTip="Ivory Cream" Width="32" Height="28" Padding="0" Click="QuickAccent_Click">
-                                        <Border Width="18" Height="18" CornerRadius="4" Background="#F8EADC" />
+                                    <Button Tag="#E2E8F0" ToolTipService.ToolTip="Pearl" Width="34" Height="34" Padding="0" CornerRadius="17" Click="QuickAccent_Click">
+                                        <Ellipse Width="20" Height="20" Fill="#E2E8F0" />
                                     </Button>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
                     </Border>
 
+                    <!-- Simple 2x2 Feature Shortcuts -->
                     <Border Style="{StaticResource StudioSurfaceCardStyle}">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="Detected Windows Environment" Style="{StaticResource StudioSectionTitleStyle}" />
-                                <controls:CapabilityBadge Grid.Column="1" Tier="OfficialApi" CustomText="Read-Only" />
-                            </Grid>
-
-                            <Grid ColumnDefinitions="120,*" RowSpacing="6">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="OS Build" Style="{StaticResource StudioCaptionStyle}" />
-                                <TextBlock x:Name="EnvOsText" Grid.Row="0" Grid.Column="1" Style="{StaticResource StudioMonoValueStyle}" />
-
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Windows Theme" Style="{StaticResource StudioCaptionStyle}" />
-                                <TextBlock x:Name="EnvThemeModeText" Grid.Row="1" Grid.Column="1" Style="{StaticResource StudioMonoValueStyle}" />
-
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="System Accent" Style="{StaticResource StudioCaptionStyle}" />
-                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                    <Border x:Name="EnvAccentSwatch" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="EnvAccentText" Style="{StaticResource StudioMonoValueStyle}" VerticalAlignment="Center" />
-                                </StackPanel>
-
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Wallpaper" Style="{StaticResource StudioCaptionStyle}" />
-                                <TextBlock x:Name="EnvWallpaperText" Grid.Row="3" Grid.Column="1" Style="{StaticResource StudioMonoValueStyle}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Shortcuts" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                <Button Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" CornerRadius="12" Padding="12,10" Click="QuickJump_Click" Tag="Wallpapers">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xEB9F;" FontSize="14" />
+                                        <TextBlock Text="Wallpapers" FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="12" Padding="12,10" Click="QuickJump_Click" Tag="DynamicIsland">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE9D9;" FontSize="14" />
+                                        <TextBlock Text="Island" FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch" CornerRadius="12" Padding="12,10" Click="QuickJump_Click" Tag="Widgets">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE74C;" FontSize="14" />
+                                        <TextBlock Text="Widgets" FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="12" Padding="12,10" Click="QuickJump_Click" Tag="DesktopModes">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE7F4;" FontSize="14" />
+                                        <TextBlock Text="Modes" FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
                             </Grid>
                         </StackPanel>
                     </Border>
                 </StackPanel>
             </Grid>
 
-            <TextBlock x:Name="StatusFooterText" Style="{StaticResource StudioCaptionStyle}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

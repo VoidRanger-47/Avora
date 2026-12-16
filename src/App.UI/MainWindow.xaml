@@ -129,7 +129,6 @@
             SelectionChanged="RootNavigationView_SelectionChanged">
 
             <NavigationView.MenuItems>
-                <NavigationViewItemHeader Content="Core &amp; Appearance" />
                 <NavigationViewItem Content="Home" Tag="Home">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE80F;" />
@@ -140,31 +139,19 @@
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Activity Hub" Tag="ActivityHub">
+                <NavigationViewItem Content="Wallpapers" Tag="Wallpapers">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEA8F;" />
+                        <FontIcon Glyph="&#xEB9F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Theme Studio" Tag="ThemeStudio">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE70F;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="My Themes" Tag="MyThemes">
+                <NavigationViewItem Content="Themes" Tag="MyThemes">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE790;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Component Composer" Tag="Customize">
+                <NavigationViewItem Content="Customize" Tag="ThemeStudio">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE90F;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-
-                <NavigationViewItemHeader Content="Desktop &amp; Productivity" />
-                <NavigationViewItem Content="Desktop Modes" Tag="DesktopModes">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE7F4;" />
+                        <FontIcon Glyph="&#xE70F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="Widgets" Tag="Widgets">
@@ -172,47 +159,63 @@
                         <FontIcon Glyph="&#xE74C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Wallpapers" Tag="Wallpapers">
+                <NavigationViewItem Content="Modes" Tag="DesktopModes">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEB9F;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Productivity" Tag="Productivity">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8FD;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Automation" Tag="Automation">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE945;" />
+                        <FontIcon Glyph="&#xE7F4;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItemHeader Content="Ecosystem" />
-                <NavigationViewItem Content="Gaming" Tag="Gaming">
+                <NavigationViewItem Content="More Tools" SelectsOnInvoked="False">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE7FC;" />
+                        <FontIcon Glyph="&#xE712;" />
                     </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Developer" Tag="Developer">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE943;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Device Hub" Tag="DeviceHub">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE702;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Extensions &amp; Plugins" Tag="Plugins">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEA86;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Marketplace" Tag="Marketplace">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE719;" />
-                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem Content="Activity Feed" Tag="ActivityHub">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xEA8F;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Notes &amp; Search" Tag="Productivity">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE8FD;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Mix Themes" Tag="Customize">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE90F;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Auto Rules" Tag="Automation">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE945;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Gaming" Tag="Gaming">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE7FC;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Developer" Tag="Developer">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE943;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Devices" Tag="DeviceHub">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE702;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Add-ons" Tag="Plugins">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xEA86;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem Content="Discover" Tag="Marketplace">
+                            <NavigationViewItem.Icon>
+                                <FontIcon Glyph="&#xE719;" />
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
