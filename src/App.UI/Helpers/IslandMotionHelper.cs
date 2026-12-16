@@ -123,8 +123,8 @@ internal static class IslandMotionHelper
         var spring = compositor.CreateSpringVector3Animation();
         spring.InitialValue = new Vector3(startScale, startScale, 1f);
         spring.FinalValue = Vector3.One;
-        spring.DampingRatio = 0.80f;
-        spring.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(92 * mult)));
+        spring.DampingRatio = 0.92f;
+        spring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(96 * mult)));
         visual.StartAnimation("Scale", spring);
 
         if (Math.Abs(offsetY) > 0.1f)
@@ -132,8 +132,8 @@ internal static class IslandMotionHelper
             var slide = compositor.CreateSpringVector3Animation();
             slide.InitialValue = new Vector3(0f, offsetY, 0f);
             slide.FinalValue = Vector3.Zero;
-            slide.DampingRatio = 0.82f;
-            slide.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(88 * mult)));
+            slide.DampingRatio = 0.92f;
+            slide.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(92 * mult)));
             visual.StartAnimation("Translation", slide);
         }
     }
@@ -162,20 +162,20 @@ internal static class IslandMotionHelper
 
         var scaleSpring = compositor.CreateSpringVector3Animation();
         scaleSpring.InitialValue = expanding
-            ? new Vector3(0.80f, 0.64f, 1f)
-            : new Vector3(1.08f, 1.12f, 1f);
+            ? new Vector3(0.84f, 0.72f, 1f)
+            : new Vector3(1.04f, 1.06f, 1f);
         scaleSpring.FinalValue = Vector3.One;
-        scaleSpring.DampingRatio = expanding ? 0.78f : 0.82f;
-        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(94 * mult)));
+        scaleSpring.DampingRatio = 0.92f;
+        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(96 * mult)));
         visual.StartAnimation("Scale", scaleSpring);
 
         var translateSpring = compositor.CreateSpringVector3Animation();
         translateSpring.InitialValue = expanding
-            ? new Vector3(0f, anchorBottom ? 8f : -8f, 0f)
-            : new Vector3(0f, anchorBottom ? -3f : 3f, 0f);
+            ? new Vector3(0f, anchorBottom ? 6f : -6f, 0f)
+            : new Vector3(0f, anchorBottom ? -2f : 2f, 0f);
         translateSpring.FinalValue = Vector3.Zero;
-        translateSpring.DampingRatio = 0.82f;
-        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(90 * mult)));
+        translateSpring.DampingRatio = 0.92f;
+        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(92 * mult)));
         visual.StartAnimation("Translation", translateSpring);
     }
 

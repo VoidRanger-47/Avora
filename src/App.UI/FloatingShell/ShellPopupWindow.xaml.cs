@@ -105,7 +105,7 @@ public sealed partial class ShellPopupWindow : Window
         var startScale = (!isCentered && !isBottomAnchored) || isBottomAnchored ? 0.74f : 0.84f;
 
         // Prepare Composition origin & 0 opacity BEFORE Show() so there is zero first-frame flash at 340Hz.
-        IslandMotionHelper.PrepareMacWindowOpen(PopupCapsule, speed, widthDip, heightDip, originXDip, originYDip, startScale);
+        IslandMotionHelper.PrepareMacWindowOpen(PopupCapsule, speed, widthDip, heightDip, originXDip, originYDip, startScale: 0.88f);
 
         AppWindow.Show(true);
         Activate();
@@ -177,8 +177,10 @@ public sealed partial class ShellPopupWindow : Window
     private (double OriginXDip, double OriginYDip) PositionPopup(ShellPopupKind kind, RectInt32 anchorBounds, double widthDip, double heightDip)
     {
         var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
-        var pxW = (int)Math.Round(widthDip * scale);
-        var pxH = (int)Math.Round(heightDip * scale);
+        const double bufferDip = 16.0; // Matches 8px PopupCapsule margin on each side so springs never clip.
+        var padPx = (int)Math.Round(8.0 * scale);
+        var pxW = (int)Math.Round((widthDip + bufferDip) * scale);
+        var pxH = (int)Math.Round((heightDip + bufferDip) * scale);
 
         var areas = WindowChromeUtility.GetOrderedDisplayAreas();
         var work = areas.Count > 0 ? areas[0].WorkArea : DisplayArea.Primary.WorkArea;
@@ -192,38 +194,34 @@ public sealed partial class ShellPopupWindow : Window
             x = work.X + (work.Width - pxW) / 2;
             y = work.Y + (work.Height - pxH) / 2;
         }
-        else if (kind == ShellPopupKind.Apps)
+        else if (kind is ShellPopupKind.Apps or ShellPopupKind.TasksTimer)
         {
             if (anchorBounds.Y > work.Y + (work.Height / 2))
             {
-                // Docked directly centered above the bottom App Dock.
                 x = anchorBounds.X + (anchorBounds.Width - pxW) / 2;
-                y = anchorBounds.Y - pxH - gap;
+                y = anchorBounds.Y - pxH - gap + padPx;
             }
             else
             {
-                x = anchorBounds.X;
-                y = anchorBounds.Y + anchorBounds.Height + gap;
+                // Left droplet orb: extend leftwards cleanly without covering the Dynamic Island.
+                x = anchorBounds.X + anchorBounds.Width - pxW + padPx;
+                y = anchorBounds.Y + anchorBounds.Height + gap - padPx;
             }
         }
         else if (kind == ShellPopupKind.Updates)
         {
             x = anchorBounds.X + (anchorBounds.Width - pxW) / 2;
-            y = anchorBounds.Y + anchorBounds.Height + gap;
-        }
-        else if (kind == ShellPopupKind.TasksTimer)
-        {
-            x = anchorBounds.X;
-            y = anchorBounds.Y + anchorBounds.Height + gap;
+            y = anchorBounds.Y + anchorBounds.Height + gap - padPx;
         }
         else
         {
-            x = anchorBounds.X + anchorBounds.Width - pxW;
-            y = anchorBounds.Y + anchorBounds.Height + gap;
+            // Right droplet orb: extend rightwards cleanly without covering the Dynamic Island.
+            x = anchorBounds.X - padPx;
+            y = anchorBounds.Y + anchorBounds.Height + gap - padPx;
         }
 
-        x = Math.Clamp(x, work.X + margin, Math.Max(work.X + margin, work.X + work.Width - pxW - margin));
-        y = Math.Clamp(y, work.Y + margin, Math.Max(work.Y + margin, work.Y + work.Height - pxH - margin));
+        x = Math.Clamp(x, work.X + margin - padPx, Math.Max(work.X + margin - padPx, work.X + work.Width - pxW - margin + padPx));
+        y = Math.Clamp(y, work.Y + margin - padPx, Math.Max(work.Y + margin - padPx, work.Y + work.Height - pxH - margin + padPx));
         AppWindow.MoveAndResize(new RectInt32(x, y, pxW, pxH));
 
         if (IsCenteredPopup(kind))
@@ -233,7 +231,7 @@ public sealed partial class ShellPopupWindow : Window
 
         var safeScale = scale > 0.1 ? scale : 1.0;
         var anchorCenterX = anchorBounds.X + (anchorBounds.Width / 2.0);
-        var originX = Math.Clamp((anchorCenterX - x) / safeScale, 16.0, Math.Max(16.0, widthDip - 16.0));
+        var originX = Math.Clamp(((anchorCenterX - x) / safeScale) - 8.0, 14.0, Math.Max(14.0, widthDip - 14.0));
         var originY = (kind == ShellPopupKind.Apps && anchorBounds.Y > work.Y + (work.Height / 2)) ? heightDip : 0.0;
         return (originX, originY);
     }

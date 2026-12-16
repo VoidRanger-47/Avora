@@ -11,6 +11,7 @@
     <Grid x:Name="RootGrid" Background="Transparent" UseLayoutRounding="True">
         <Border
             x:Name="PopupCapsule"
+            Margin="8"
             Background="#F2061611"
             BorderBrush="#88F3D2AF"
             BorderThickness="1.2"
