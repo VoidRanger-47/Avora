@@ -86,6 +86,11 @@ public sealed partial class MainWindow : Window
 
         if (AppWindow is not null)
         {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Avora.ico");
+            if (File.Exists(iconPath))
+            {
+                AppWindow.SetIcon(iconPath);
+            }
             var hwnd = WindowNative.GetWindowHandle(this);
             var scale = Helpers.WindowChromeUtility.GetScaleForWindow(hwnd, null);
             var areas = Helpers.WindowChromeUtility.GetOrderedDisplayAreas();

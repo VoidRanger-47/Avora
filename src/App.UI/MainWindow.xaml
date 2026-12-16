@@ -33,38 +33,23 @@
                     Width="24"
                     Height="24"
                     CornerRadius="7"
-                    Background="{ThemeResource StudioAccentSubtleBrush}"
                     BorderBrush="{ThemeResource StudioCardBorderBrush}"
                     BorderThickness="1">
-                    <FontIcon
-                        Glyph="&#xE790;"
-                        FontSize="12.5"
-                        Foreground="{ThemeResource StudioAccentBrush}" />
+                    <Image Source="ms-appx:///Assets/AvoraLogo.png" Stretch="UniformToFill" />
                 </Border>
                 <TextBlock
                     x:Name="TitleBarAppName"
-                    FontSize="13"
+                    FontSize="13.5"
                     FontWeight="SemiBold"
                     Foreground="{ThemeResource StudioTextPrimaryBrush}"
                     VerticalAlignment="Center" />
-                <Border
-                    Padding="7,2"
-                    CornerRadius="4"
-                    Background="{ThemeResource StudioSurfaceSubtleBrush}"
-                    VerticalAlignment="Center">
-                    <TextBlock
-                        Text="ECOSYSTEM"
-                        FontSize="10"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource StudioTextSecondaryBrush}" />
-                </Border>
             </StackPanel>
 
             <Button
                 x:Name="CommandPaletteTitleButton"
                 Grid.Column="1"
                 Padding="12,5"
-                CornerRadius="6"
+                CornerRadius="14"
                 Background="{ThemeResource StudioSurfaceSubtleBrush}"
                 BorderBrush="{ThemeResource StudioCardBorderBrush}"
                 BorderThickness="1"
@@ -73,9 +58,9 @@
                 ToolTipService.ToolTip="Open Command Palette (Ctrl+K or Alt+Space)"
                 Click="OpenCommandPalette_Click">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE721;" FontSize="12" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
-                    <TextBlock Text="Quick Search..." FontSize="12" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
-                    <Border Padding="5,1" CornerRadius="3" Background="{ThemeResource StudioSurfacePrimaryBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                    <FontIcon Glyph="&#xE721;" FontSize="11.5" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                    <TextBlock Text="Search Avora..." FontSize="12" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                    <Border Padding="6,1" CornerRadius="6" Background="{ThemeResource StudioSurfacePrimaryBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
                         <TextBlock Text="Ctrl+K" FontSize="10" Foreground="{ThemeResource StudioTextMutedBrush}" />
                     </Border>
                 </StackPanel>
@@ -87,8 +72,8 @@
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button
                     x:Name="TitleBarIslandToggleBtn"
-                    Padding="10,4"
-                    CornerRadius="6"
+                    Padding="11,5"
+                    CornerRadius="14"
                     Background="{ThemeResource StudioSurfaceSubtleBrush}"
                     BorderBrush="{ThemeResource StudioCardBorderBrush}"
                     BorderThickness="1"
@@ -107,8 +92,8 @@
                 </Button>
 
                 <Border
-                    Padding="10,4"
-                    CornerRadius="6"
+                    Padding="11,5"
+                    CornerRadius="14"
                     Background="{ThemeResource StudioSurfaceSubtleBrush}"
                     BorderBrush="{ThemeResource StudioCardBorderBrush}"
                     BorderThickness="1"
@@ -127,6 +112,9 @@
             </StackPanel>
         </Grid>
 
+        <!-- Hairline divider separating title bar & studio workspace -->
+        <Border Grid.Row="1" Height="1" VerticalAlignment="Top" Background="{ThemeResource StudioDividerBrush}" />
+
         <!-- Collapsible Main Navigation Shell -->
         <NavigationView
             x:Name="RootNavigationView"
@@ -135,7 +123,7 @@
             IsSettingsVisible="False"
             PaneDisplayMode="Left"
             CompactPaneLength="48"
-            OpenPaneLength="228"
+            OpenPaneLength="216"
             CompactModeThresholdWidth="680"
             ExpandedModeThresholdWidth="980"
             SelectionChanged="RootNavigationView_SelectionChanged">

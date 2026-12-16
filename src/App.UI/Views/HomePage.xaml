@@ -37,9 +37,9 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button x:Name="HomeIslandToggleButton" Style="{StaticResource AccentButtonStyle}" Content="Show Dynamic Island" Click="ToggleDynamicIsland_Click" />
-                    <Button Content="Open Theme Studio" Click="OpenStudioButton_Click" />
-                    <Button Content="Settings" Click="OpenSettingsButton_Click" />
+                    <Button x:Name="HomeIslandToggleButton" Style="{StaticResource AccentButtonStyle}" CornerRadius="10" Padding="14,7" Content="Show Dynamic Island" Click="ToggleDynamicIsland_Click" />
+                    <Button CornerRadius="10" Padding="14,7" Content="Theme Studio" Click="OpenStudioButton_Click" />
+                    <Button CornerRadius="10" Padding="14,7" Content="Settings" Click="OpenSettingsButton_Click" />
                 </StackPanel>
             </Grid>
 
@@ -65,10 +65,10 @@
                                     <TextBlock Text="Widgets" FontSize="12" />
                                 </StackPanel>
                             </Button>
-                            <Button Padding="10,5" Click="QuickJump_Click" Tag="Productivity">
+                            <Button Padding="12,6" CornerRadius="10" Click="QuickJump_Click" Tag="Productivity">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE8FD;" FontSize="12.5" />
-                                    <TextBlock Text="Notes &amp; Dock" FontSize="12" />
+                                    <TextBlock Text="Productivity" FontSize="12" />
                                 </StackPanel>
                             </Button>
                             <Button Padding="10,5" Click="QuickJump_Click" Tag="Gaming">

@@ -6,6 +6,7 @@
     <RootNamespace>WinPersonalization.App</RootNamespace>
     <AssemblyName>WinPersonalization.App</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Avora.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
@@ -36,5 +37,10 @@
     <ProjectReference Include="..\Engine.Theme\Engine.Theme.csproj" />
     <ProjectReference Include="..\Infrastructure.Storage\Infrastructure.Storage.csproj" />
     <ProjectReference Include="..\Platform.Windows\Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\AvoraLogo.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Avora.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
