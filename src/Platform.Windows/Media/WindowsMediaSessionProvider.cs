@@ -12,6 +12,8 @@ public sealed class WindowsMediaSessionProvider : IMediaSessionProvider
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _currentSession;
     private MediaSessionSnapshot _current = CreateEmptySnapshot();
+    private string _cachedTrackKey = string.Empty;
+    private byte[]? _cachedThumbnailBytes;
     private bool _disposed;
 
     public WindowsMediaSessionProvider(IDiagnosticLogger logger)
@@ -64,6 +66,22 @@ public sealed class WindowsMediaSessionProvider : IMediaSessionProvider
         }
     }
 
+    public async Task SeekToAsync(TimeSpan position)
+    {
+        if (_currentSession is not null)
+        {
+            try
+            {
+                var clamped = position < TimeSpan.Zero ? TimeSpan.Zero : position;
+                await _currentSession.TryChangePlaybackPositionAsync(clamped.Ticks);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning(nameof(WindowsMediaSessionProvider), $"SeekTo failed: {ex.Message}");
+            }
+        }
+    }
+
     private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
     {
         if (!_disposed)
@@ -76,7 +94,8 @@ public sealed class WindowsMediaSessionProvider : IMediaSessionProvider
     {
         if (!_disposed)
         {
-            _ = RefreshSnapshotAsync();
+            var forceFull = args is MediaPropertiesChangedEventArgs;
+            _ = RefreshSnapshotAsync(forceFullMetadata: forceFull);
         }
     }
 
@@ -105,10 +124,10 @@ public sealed class WindowsMediaSessionProvider : IMediaSessionProvider
             _sync.Release();
         }
 
-        await RefreshSnapshotAsync().ConfigureAwait(false);
+        await RefreshSnapshotAsync(forceFullMetadata: true).ConfigureAwait(false);
     }
 
-    private async Task RefreshSnapshotAsync()
+    private async Task RefreshSnapshotAsync(bool forceFullMetadata = false)
     {
         if (_disposed)
         {
@@ -118,6 +137,8 @@ public sealed class WindowsMediaSessionProvider : IMediaSessionProvider
         var session = _currentSession;
         if (session is null)
         {
+            _cachedTrackKey = string.Empty;
+            _cachedThumbnailBytes = null;
             _current = CreateEmptySnapshot();
             MediaChanged?.Invoke(this, _current);
             return;
@@ -127,32 +148,57 @@ public sealed class WindowsMediaSessionProvider : IMediaSessionProvider
         {
             var playback = session.GetPlaybackInfo();
             var timeline = session.GetTimelineProperties();
-            var mediaProps = await session.TryGetMediaPropertiesAsync();
+            var isPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
-            byte[]? thumbnailBytes = null;
-            if (mediaProps?.Thumbnail is not null)
+            // Fast path: playback/timeline events fire frequently and don't need slow thumbnail stream re-reads.
+            if (!forceFullMetadata && _current.HasActiveSession &&
+                string.Equals(_current.SourceAppId, session.SourceAppUserModelId ?? string.Empty, StringComparison.Ordinal))
             {
-                try
+                _current = _current with
                 {
-                    using var stream = await mediaProps.Thumbnail.OpenReadAsync();
-                    using var netStream = stream.AsStreamForRead();
-                    using var ms = new MemoryStream();
-                    await netStream.CopyToAsync(ms).ConfigureAwait(false);
-                    thumbnailBytes = ms.ToArray();
-                }
-                catch
-                {
-                    thumbnailBytes = null;
-                }
+                    IsPlaying = isPlaying,
+                    Position = timeline?.Position ?? _current.Position,
+                    Duration = timeline?.EndTime ?? _current.Duration
+                };
+                MediaChanged?.Invoke(this, _current);
+                return;
             }
 
-            var isPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var mediaProps = await session.TryGetMediaPropertiesAsync();
+            var title = string.IsNullOrWhiteSpace(mediaProps?.Title) ? "Media Active" : mediaProps.Title;
+            var artist = mediaProps?.Artist ?? string.Empty;
+            var appId = session.SourceAppUserModelId ?? string.Empty;
+            var trackKey = $"{appId}|{title}|{artist}";
+
+            byte[]? thumbnailBytes = _cachedThumbnailBytes;
+            if (!string.Equals(trackKey, _cachedTrackKey, StringComparison.Ordinal) || thumbnailBytes is null)
+            {
+                thumbnailBytes = null;
+                if (mediaProps?.Thumbnail is not null)
+                {
+                    try
+                    {
+                        using var stream = await mediaProps.Thumbnail.OpenReadAsync();
+                        using var netStream = stream.AsStreamForRead();
+                        using var ms = new MemoryStream();
+                        await netStream.CopyToAsync(ms).ConfigureAwait(false);
+                        thumbnailBytes = ms.ToArray();
+                    }
+                    catch
+                    {
+                        thumbnailBytes = null;
+                    }
+                }
+                _cachedTrackKey = trackKey;
+                _cachedThumbnailBytes = thumbnailBytes;
+            }
+
             _current = new MediaSessionSnapshot(
                 HasActiveSession: !string.IsNullOrWhiteSpace(mediaProps?.Title),
                 IsPlaying: isPlaying,
-                SourceAppId: session.SourceAppUserModelId ?? string.Empty,
-                Title: string.IsNullOrWhiteSpace(mediaProps?.Title) ? "Media Active" : mediaProps.Title,
-                Artist: mediaProps?.Artist ?? string.Empty,
+                SourceAppId: appId,
+                Title: title,
+                Artist: artist,
                 AlbumTitle: mediaProps?.AlbumTitle ?? string.Empty,
                 Position: timeline?.Position ?? TimeSpan.Zero,
                 Duration: timeline?.EndTime ?? TimeSpan.Zero,

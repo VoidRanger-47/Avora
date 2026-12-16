@@ -253,7 +253,7 @@ public sealed class SharedSystemMonitorService : ISharedSystemMonitorService
             if (_subscribers == 1)
             {
                 _latest = _provider.Sample();
-                _timer.Change(TimeSpan.FromMilliseconds(1500), TimeSpan.FromMilliseconds(1500));
+                _timer.Change(TimeSpan.FromMilliseconds(750), TimeSpan.FromMilliseconds(750));
             }
         }
 

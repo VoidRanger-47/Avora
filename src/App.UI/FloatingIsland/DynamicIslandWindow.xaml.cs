@@ -65,6 +65,10 @@ public sealed partial class DynamicIslandWindow : Window
     private bool _wasExtraBadgeVisible;
     private bool _wasPrivacyDotVisible;
     private string? _lastPrimaryActivityId;
+    private string? _lastThumbSignature;
+    private BitmapImage? _cachedThumbBitmap;
+    private DateTimeOffset _mediaAnchorUtc = DateTimeOffset.UtcNow;
+    private TimeSpan _mediaAnchorPosition = TimeSpan.Zero;
     private readonly Random _rng = new();
 
     public DynamicIslandWindow(DynamicIslandService service, IDiagnosticLogger logger)
@@ -78,12 +82,12 @@ public sealed partial class DynamicIslandWindow : Window
         ConfigureBorderlessTransparentWindow();
 
         _visualizerTimer = DispatcherQueue.CreateTimer();
-        _visualizerTimer.Interval = TimeSpan.FromMilliseconds(75);
+        _visualizerTimer.Interval = TimeSpan.FromMilliseconds(33);
         _visualizerTimer.Tick += (_, _) => UpdateVisualizerBars();
 
         _hoverExpandTimer = DispatcherQueue.CreateTimer();
         _hoverExpandTimer.IsRepeating = false;
-        _hoverExpandTimer.Interval = TimeSpan.FromMilliseconds(460);
+        _hoverExpandTimer.Interval = TimeSpan.FromMilliseconds(170);
         _hoverExpandTimer.Tick += (_, _) =>
         {
             if (_isShowing && !_isExpanded && _isPointerHovering && _effectiveConfig.ExpandOnHover && !_isCompactDragging)
@@ -101,12 +105,19 @@ public sealed partial class DynamicIslandWindow : Window
         _autoCollapseTimer.Tick += (_, _) => SetExpanded(false);
 
         _idleClockTimer = DispatcherQueue.CreateTimer();
-        _idleClockTimer.Interval = TimeSpan.FromSeconds(15);
+        _idleClockTimer.Interval = TimeSpan.FromSeconds(1);
         _idleClockTimer.Tick += (_, _) =>
         {
-            if (_isShowing && !_isExpanded && _service.ActivityEngine.PrimaryActivity is null)
+            if (!_isShowing) return;
+            if (!_isExpanded && _service.ActivityEngine.PrimaryActivity is null)
             {
                 RefreshCompactIdleLabel();
+            }
+            else if (_isExpanded && IdleCommandDeck.Visibility == Visibility.Visible)
+            {
+                IdleClockLargeText.Text = App.Services.DesktopShell?.Use24HourClock == true
+                    ? DateTime.Now.ToString("HH:mm")
+                    : DateTime.Now.ToString("h:mm tt");
             }
         };
 
@@ -413,6 +424,21 @@ public sealed partial class DynamicIslandWindow : Window
 
         MediaArtContainer.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.25));
         MediaArtFallbackIcon.Foreground = secondaryBrush;
+        var media = _service.MediaProvider.Current;
+        if (media.HasActiveSession && media.Duration.TotalSeconds > 1 && IsModuleEnabled(IslandModuleId.MusicPlayer))
+        {
+            var livePos = GetLiveMediaPosition(media);
+            var frac = Math.Clamp(livePos.TotalSeconds / media.Duration.TotalSeconds, 0, 1);
+            var usableW = Math.Max(80, _effectiveConfig.CompactWidth - 16);
+            CompactMediaProgressFill.Background = new SolidColorBrush(ResolvePalette(_effectiveConfig).ReadableAccent);
+            CompactMediaProgressFill.Width = Math.Round(usableW * frac, 1);
+            CompactMediaProgressFill.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            CompactMediaProgressFill.Visibility = Visibility.Collapsed;
+        }
+
         VinylCenterLabel.Fill = readableAccentBrush;
         MediaProgressFill.Background = readableAccentBrush;
         foreach (var bar in new[] { ExpVisBar1, ExpVisBar2, ExpVisBar3, ExpVisBar4, ExpVisBar5 })
@@ -576,7 +602,12 @@ public sealed partial class DynamicIslandWindow : Window
     }
 
     private void OnActivitiesChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshAllContent);
-    private void OnMediaChanged(object? sender, MediaSessionSnapshot e) => DispatcherQueue.TryEnqueue(RefreshAllContent);
+    private void OnMediaChanged(object? sender, MediaSessionSnapshot e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        _mediaAnchorUtc = DateTimeOffset.UtcNow;
+        _mediaAnchorPosition = e.Position;
+        RefreshAllContent();
+    });
     private void OnClipboardChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshClipboardUi);
     private void OnDropZoneChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
@@ -713,24 +744,9 @@ public sealed partial class DynamicIslandWindow : Window
             MediaSourceText.Text = FormatMediaSourceLabel(media.SourceAppId);
             PlayPauseGlyph.Glyph = media.IsPlaying ? "\uE769" : "\uE768";
 
-            var frac = media.Duration.TotalSeconds > 1
-                ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
-                : 0.35;
-            MediaElapsedText.Text = FormatShortTime(media.Position);
-            if (media.Duration.TotalSeconds > 1)
-            {
-                var remaining = media.Duration - media.Position;
-                if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
-                MediaDurationText.Text = $"-{FormatShortTime(remaining)}";
-            }
-            else
-            {
-                MediaDurationText.Text = "--:--";
-            }
-
-            UpdateMediaProgressWidth(frac);
+            UpdateMediaTimelineVisuals(media);
             LrcLyricsHelper.TryAutoLoadLocalSidecar(media.Title, media.Artist);
-            RenderInlineLyrics(media.Position);
+            RenderInlineLyrics(GetLiveMediaPosition(media));
             _ = UpdateExpandedAlbumArtAsync(media.ThumbnailBytes);
         }
         else
@@ -1093,22 +1109,62 @@ public sealed partial class DynamicIslandWindow : Window
         }
 
         _visTickCount++;
-        if (_isExpanded && _activeTab == "Live" && MediaCard.Visibility == Visibility.Visible)
+        var media = _service.MediaProvider.Current;
+        if (media.HasActiveSession && media.IsPlaying)
         {
-            var media = _service.MediaProvider.Current;
-            if (media.IsPlaying)
+            if (_isExpanded && _activeTab == "Live" && MediaCard.Visibility == Visibility.Visible)
             {
-                VinylSpinTransform.Angle = (VinylSpinTransform.Angle + 1.8) % 360.0;
-                if ((_visTickCount % 4) == 0)
+                VinylSpinTransform.Angle = (VinylSpinTransform.Angle + 1.0) % 360.0;
+                if ((_visTickCount % 5) == 0)
                 {
-                    var frac = media.Duration.TotalSeconds > 1
-                        ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
-                        : 0.35;
-                    UpdateMediaProgressWidth(frac);
-                    RenderInlineLyrics(media.Position);
+                    var livePos = GetLiveMediaPosition(media);
+                    UpdateMediaTimelineVisuals(media, livePos);
+                    RenderInlineLyrics(livePos);
                 }
             }
+            else if (!_isExpanded && (_visTickCount % 8) == 0 && media.Duration.TotalSeconds > 1)
+            {
+                var livePos = GetLiveMediaPosition(media);
+                var frac = Math.Clamp(livePos.TotalSeconds / media.Duration.TotalSeconds, 0, 1);
+                var usableW = Math.Max(80, _effectiveConfig.CompactWidth - 16);
+                CompactMediaProgressFill.Width = Math.Round(usableW * frac, 1);
+            }
         }
+    }
+
+    private TimeSpan GetLiveMediaPosition(MediaSessionSnapshot media)
+    {
+        if (!media.HasActiveSession) return TimeSpan.Zero;
+        if (!media.IsPlaying) return media.Position;
+
+        var elapsedSinceUpdate = DateTimeOffset.UtcNow - _mediaAnchorUtc;
+        if (elapsedSinceUpdate < TimeSpan.Zero) elapsedSinceUpdate = TimeSpan.Zero;
+        var pos = _mediaAnchorPosition + elapsedSinceUpdate;
+        if (media.Duration > TimeSpan.Zero && pos > media.Duration)
+        {
+            pos = media.Duration;
+        }
+        return pos;
+    }
+
+    private void UpdateMediaTimelineVisuals(MediaSessionSnapshot media, TimeSpan? overridePos = null)
+    {
+        var pos = overridePos ?? GetLiveMediaPosition(media);
+        var frac = media.Duration.TotalSeconds > 1
+            ? Math.Clamp(pos.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
+            : 0.35;
+        MediaElapsedText.Text = FormatShortTime(pos);
+        if (media.Duration.TotalSeconds > 1)
+        {
+            var remaining = media.Duration - pos;
+            if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+            MediaDurationText.Text = $"-{FormatShortTime(remaining)}";
+        }
+        else
+        {
+            MediaDurationText.Text = "--:--";
+        }
+        UpdateMediaProgressWidth(frac);
     }
 
     private async Task UpdateThumbnailAsync(Border container, Image image, FontIcon fallbackIcon, Border idleOrb, bool hasGlyphOrArt, byte[]? bytes)
@@ -1123,17 +1179,14 @@ public sealed partial class DynamicIslandWindow : Window
 
         try
         {
-            var bmp = new BitmapImage();
-            using var ras = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(ras.GetOutputStreamAt(0)))
+            var bmp = await GetOrDecodeThumbnailAsync(bytes);
+            if (bmp is null)
             {
-                writer.WriteBytes(bytes);
-                await writer.StoreAsync();
-                writer.DetachStream();
+                container.Visibility = Visibility.Collapsed;
+                fallbackIcon.Visibility = hasGlyphOrArt ? Visibility.Visible : Visibility.Collapsed;
+                idleOrb.Visibility = hasGlyphOrArt ? Visibility.Collapsed : Visibility.Visible;
+                return;
             }
-
-            ras.Seek(0);
-            await bmp.SetSourceAsync(ras);
             image.Source = bmp;
             container.Visibility = Visibility.Visible;
             fallbackIcon.Visibility = Visibility.Collapsed;
@@ -1157,23 +1210,43 @@ public sealed partial class DynamicIslandWindow : Window
 
         try
         {
-            var bmp = new BitmapImage();
-            using var ras = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(ras.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(bytes);
-                await writer.StoreAsync();
-                writer.DetachStream();
-            }
-
-            ras.Seek(0);
-            await bmp.SetSourceAsync(ras);
-            ExpandedAlbumArt.Source = bmp;
+            ExpandedAlbumArt.Source = await GetOrDecodeThumbnailAsync(bytes);
         }
         catch
         {
             ExpandedAlbumArt.Source = null;
         }
+    }
+
+    private async Task<BitmapImage?> GetOrDecodeThumbnailAsync(byte[] bytes)
+    {
+        var sig = ComputeThumbSignature(bytes);
+        if (string.Equals(sig, _lastThumbSignature, StringComparison.Ordinal) && _cachedThumbBitmap is not null)
+        {
+            return _cachedThumbBitmap;
+        }
+
+        var bmp = new BitmapImage();
+        using var ras = new InMemoryRandomAccessStream();
+        using (var writer = new DataWriter(ras.GetOutputStreamAt(0)))
+        {
+            writer.WriteBytes(bytes);
+            await writer.StoreAsync();
+            writer.DetachStream();
+        }
+
+        ras.Seek(0);
+        await bmp.SetSourceAsync(ras);
+        _lastThumbSignature = sig;
+        _cachedThumbBitmap = bmp;
+        return bmp;
+    }
+
+    private static string ComputeThumbSignature(byte[] b)
+    {
+        if (b.Length == 0) return string.Empty;
+        var mid = b[b.Length / 2];
+        return $"{b.Length}:{b[0]}:{mid}:{b[^1]}";
     }
 
     private async Task LoadShortcutsAsync()
@@ -1572,6 +1645,25 @@ public sealed partial class DynamicIslandWindow : Window
 
     private static string FormatShortTime(TimeSpan ts) =>
         ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss");
+
+    private async void MediaProgressScrub_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var media = _service.MediaProvider.Current;
+        if (!media.HasActiveSession || media.Duration.TotalSeconds <= 1 || MediaProgressScrubGrid.ActualWidth <= 10)
+        {
+            return;
+        }
+
+        var pt = e.GetCurrentPoint(MediaProgressScrubGrid).Position;
+        var frac = Math.Clamp(pt.X / MediaProgressScrubGrid.ActualWidth, 0.0, 1.0);
+        var target = TimeSpan.FromSeconds(media.Duration.TotalSeconds * frac);
+
+        _mediaAnchorPosition = target;
+        _mediaAnchorUtc = DateTimeOffset.UtcNow;
+        UpdateMediaTimelineVisuals(media, target);
+        RenderInlineLyrics(target);
+        await _service.MediaProvider.SeekToAsync(target);
+    }
 
     private void ExpandLyrics_Click(object sender, RoutedEventArgs e) => App.Services.DesktopShell?.ShowLyricsOverlay();
 

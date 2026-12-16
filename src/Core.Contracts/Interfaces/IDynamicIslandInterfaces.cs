@@ -63,6 +63,7 @@ public interface IMediaSessionProvider : IDisposable
     Task TogglePlayPauseAsync();
     Task NextTrackAsync();
     Task PreviousTrackAsync();
+    Task SeekToAsync(TimeSpan position);
 }
 
 public interface IAudioMeterProvider : IDisposable

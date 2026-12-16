@@ -162,6 +162,19 @@
                             <Border x:Name="VisBar6" Width="2.5" Height="4" CornerRadius="1.2" VerticalAlignment="Center" />
                         </StackPanel>
                     </StackPanel>
+
+                    <!-- Signature FluxIsland/Islet subtle bottom micro-progress hairline when music plays -->
+                    <Border
+                        x:Name="CompactMediaProgressFill"
+                        Grid.ColumnSpan="3"
+                        Height="2"
+                        CornerRadius="1"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Margin="8,0,8,2"
+                        Width="0"
+                        Background="#4CA5FF"
+                        Visibility="Collapsed" />
                 </Grid>
 
                 <!-- EXPANDED MODE: Avora Glass Deck + Vinyl Music Stage + Bottom Pill Bar -->
@@ -307,9 +320,16 @@
                                     <!-- Sleek Pill Timeline Scrubber Row (0:43 ===== -2:33) -->
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                         <TextBlock x:Name="MediaElapsedText" Grid.Column="0" Text="0:00" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="#C4D4EA" VerticalAlignment="Center" />
-                                        <Grid Grid.Column="1" Height="6" VerticalAlignment="Center">
-                                            <Border x:Name="MediaProgressTrack" Height="5" CornerRadius="2.5" Background="#28FFFFFF" />
-                                            <Border x:Name="MediaProgressFill" Height="5" CornerRadius="2.5" HorizontalAlignment="Left" Width="90" Background="#4CA5FF" />
+                                        <Grid
+                                            x:Name="MediaProgressScrubGrid"
+                                            Grid.Column="1"
+                                            Height="16"
+                                            Background="Transparent"
+                                            VerticalAlignment="Center"
+                                            PointerPressed="MediaProgressScrub_PointerPressed"
+                                            ToolTipService.ToolTip="Click anywhere to seek">
+                                            <Border x:Name="MediaProgressTrack" Height="5" CornerRadius="2.5" Background="#28FFFFFF" VerticalAlignment="Center" />
+                                            <Border x:Name="MediaProgressFill" Height="5" CornerRadius="2.5" HorizontalAlignment="Left" Width="90" Background="#4CA5FF" VerticalAlignment="Center" />
                                         </Grid>
                                         <TextBlock x:Name="MediaDurationText" Grid.Column="2" Text="-0:00" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="#C4D4EA" VerticalAlignment="Center" />
                                     </Grid>
