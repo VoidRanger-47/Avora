@@ -1,0 +1,42 @@
+using Microsoft.UI.Xaml;
+
+namespace WinPersonalization.App;
+
+public partial class App : Application
+{
+    private Window? _mainWindow;
+
+    public App()
+    {
+        InitializeComponent();
+        Services = new AppServices();
+        UnhandledException += OnUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            var ex = args.ExceptionObject as Exception;
+            Services.Logger.Error(nameof(App), "AppDomain unhandled exception.", ex);
+            Console.Error.WriteLine($"[APPDOMAIN_FATAL] {args.ExceptionObject}");
+        };
+    }
+
+    public static AppServices Services { get; private set; } = null!;
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        var showIslandArg = Environment.GetCommandLineArgs()
+            .Any(a => string.Equals(a, "--show-island", StringComparison.OrdinalIgnoreCase));
+        if (showIslandArg)
+        {
+            Services.ForceShowIslandOnLaunch = true;
+        }
+
+        _mainWindow = new MainWindow(Services);
+        _mainWindow.Activate();
+    }
+
+    private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        Services.Logger.Error(nameof(App), "Unhandled UI exception encountered.", e.Exception);
+        Console.Error.WriteLine($"[UI_FATAL] {e.Exception}");
+    }
+}

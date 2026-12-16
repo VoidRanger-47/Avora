@@ -1,0 +1,201 @@
+<Page
+    x:Class="WinPersonalization.App.Views.GamingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:WinPersonalization.App.Controls"
+    xmlns:local="using:WinPersonalization.App.Views">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
+
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="Gaming Ecosystem &amp; Telemetry HUD" Style="{StaticResource StudioPageTitleStyle}" />
+                        <Border
+                            Padding="10,4"
+                            CornerRadius="4"
+                            Background="{ThemeResource StudioAccentSubtleBrush}"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="ActiveGamePillText"
+                                Text="Session: Idle"
+                                FontSize="11.5"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource StudioAccentBrush}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock
+                        Text="Out-of-process foreground game detection, per-game Theme/Focus/Island profiles with automatic exit rollback, and a lightweight floating HUD overlay."
+                        Style="{StaticResource StudioBodySecondaryStyle}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <controls:CapabilityBadge Tier="OfficialApi" CustomText="Zero Process Injection" />
+                    <Button Content="Check Foreground App" Click="CheckForeground_Click" />
+                    <Button x:Name="EndSessionButton" Content="End Active Session" Click="EndSession_Click" />
+                    <Button x:Name="ToggleHudButton" Style="{StaticResource AccentButtonStyle}" Content="Show Gaming HUD" Click="ToggleHud_Click" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar
+                x:Name="StatusInfoBar"
+                IsOpen="False"
+                IsClosable="True"
+                Severity="Informational" />
+
+            <!-- Live Out-of-Process Telemetry Card -->
+            <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Live Hardware Telemetry &amp; Anti-Cheat Boundaries" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <TextBlock x:Name="FullscreenMonitorStatusText" Style="{StaticResource StudioCaptionStyle}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Refresh Sample" Click="RefreshTelemetry_Click" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
+                        <Border Grid.Column="0" Padding="12" CornerRadius="6" Background="{ThemeResource StudioSurfaceElevatedBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="CPU Utilization" Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock x:Name="CpuMetricText" Text="--%" FontFamily="Cascadia Mono, Consolas" FontSize="20" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Padding="12" CornerRadius="6" Background="{ThemeResource StudioSurfaceElevatedBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="GPU Engine" Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock x:Name="GpuMetricText" Text="N/A" FontFamily="Cascadia Mono, Consolas" FontSize="20" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Padding="12" CornerRadius="6" Background="{ThemeResource StudioSurfaceElevatedBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="RAM Usage" Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock x:Name="RamMetricText" Text="--%" FontFamily="Cascadia Mono, Consolas" FontSize="20" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="3" Padding="12" CornerRadius="6" Background="{ThemeResource StudioSurfaceElevatedBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Temperature" Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock x:Name="TempMetricText" Text="N/A" FontFamily="Cascadia Mono, Consolas" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="TempNoteText" Style="{StaticResource StudioCaptionStyle}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="4" Padding="12" CornerRadius="6" Background="{ThemeResource StudioSurfaceElevatedBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Network Down" Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock x:Name="NetMetricText" Text="0 KB/s" FontFamily="Cascadia Mono, Consolas" FontSize="20" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock x:Name="FpsCapabilityText" Style="{StaticResource StudioCaptionStyle}" />
+
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBox
+                            x:Name="PresentMonCsvBox"
+                            PlaceholderText="Optional PresentMon CSV telemetry path (out-of-process ETW stream)" />
+                        <Button Grid.Column="1" Content="Connect FPS Stream" Click="ConnectFpsStream_Click" />
+                        <Button Grid.Column="2" Content="Clear" Click="ClearFpsStream_Click" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Profile Editor | Saved Profiles -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.25*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Create / Edit Game Profile -->
+                <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Game Profile Editor" Style="{StaticResource StudioSectionTitleStyle}" />
+
+                        <TextBox
+                            x:Name="GameNameBox"
+                            Header="Game Name"
+                            PlaceholderText="e.g., Elden Ring" />
+
+                        <TextBox
+                            x:Name="ProcessNameBox"
+                            Header="Executable Name (matches foreground process)"
+                            PlaceholderText="e.g., eldenring.exe" />
+
+                        <ComboBox
+                            x:Name="ThemeCombo"
+                            Header="Theme While Playing"
+                            DisplayMemberPath="Name"
+                            HorizontalAlignment="Stretch" />
+
+                        <ComboBox
+                            x:Name="IslandPresetCombo"
+                            Header="Dynamic Island Preset"
+                            DisplayMemberPath="Name"
+                            HorizontalAlignment="Stretch" />
+
+                        <ToggleSwitch
+                            x:Name="EnableHudToggle"
+                            Header="Show Gaming HUD Overlay"
+                            IsOn="True" />
+
+                        <ToggleSwitch
+                            x:Name="SuppressNotificationsToggle"
+                            Header="Suppress Non-Critical Notifications (Focus Mode)"
+                            IsOn="True" />
+
+                        <ToggleSwitch
+                            x:Name="ReduceAnimationsToggle"
+                            Header="Prefer Reduced Animations During Gameplay"
+                            IsOn="True" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Style="{StaticResource AccentButtonStyle}" Content="Save Game Profile" Click="SaveProfile_Click" />
+                            <Button Content="Clear Form" Click="ClearForm_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: Saved Profiles -->
+                <Border Grid.Column="1" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Configured Game Profiles" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <Button Grid.Column="1" Content="Refresh" Click="RefreshProfiles_Click" />
+                        </Grid>
+
+                        <ItemsControl x:Name="ProfilesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:GameProfileRow">
+                                    <Border
+                                        Padding="14,12"
+                                        Margin="0,0,0,10"
+                                        CornerRadius="6"
+                                        Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                                        BorderBrush="{x:Bind BorderBrush}"
+                                        BorderThickness="1">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{x:Bind GameName}" Style="{StaticResource StudioBodyStrongStyle}" />
+                                                <TextBlock Text="{x:Bind ProcessLine}" Style="{StaticResource StudioMonoValueStyle}" />
+                                                <TextBlock Text="{x:Bind OptionsLine}" Style="{StaticResource StudioCaptionStyle}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <Button Content="Simulate Launch" Tag="{x:Bind ProcessName}" Click="SimulateLaunch_Click" />
+                                                <Button Content="Edit" Tag="{x:Bind Id}" Click="EditProfile_Click" />
+                                                <Button Content="Delete" Tag="{x:Bind Id}" Click="DeleteProfile_Click" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

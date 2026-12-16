@@ -1,0 +1,212 @@
+using WinPersonalization.Core;
+using WinPersonalization.Core.Models;
+
+namespace WinPersonalization.Customization;
+
+/// <summary>
+/// Pure offline 24-bit BMP procedural wallpaper generator matching every Look Style preset
+/// (Wabi-Sabi sand waves, Matte obsidian ridges, Glass horizon aurora, Nothing dot dark, Neo lavender, Windows 11, Forest Amber)
+/// with zero native GDI/System.Drawing package dependencies.
+/// </summary>
+public static class ProceduralWallpaperGenerator
+{
+    public static string EnsureStyleWallpaperGenerated(ShellStylePreset preset, bool isLight = false, string? wallpapersDir = null)
+    {
+        var dir = string.IsNullOrWhiteSpace(wallpapersDir)
+            ? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                AppMetadata.LocalDataFolderName,
+                "wallpapers")
+            : wallpapersDir;
+        Directory.CreateDirectory(dir);
+
+        var variant = preset switch
+        {
+            ShellStylePreset.WabiSabi => isLight ? "wabisabi-light" : "wabisabi-dark",
+            ShellStylePreset.Matte => "matte-dark",
+            ShellStylePreset.Glass => isLight ? "liquid-glass-light" : "liquid-glass-dark",
+            ShellStylePreset.Nothing => "nothing-dark",
+            ShellStylePreset.Neo => "neo-dark",
+            ShellStylePreset.Windows11 => "win11-dark",
+            _ => isLight ? "ivory-botanical" : "forest-amber"
+        };
+
+        const int width = 1920;
+        const int height = 1080;
+
+        var filePath = Path.Combine(dir, $"style-{variant}.bmp");
+        if (HasValidBmpResolution(filePath, width, height))
+        {
+            return filePath;
+        }
+
+        WriteBmp24(filePath, width, height, preset, isLight);
+        return filePath;
+    }
+
+    private static bool HasValidBmpResolution(string path, int minWidth, int minHeight)
+    {
+        if (!File.Exists(path)) return false;
+        var info = new FileInfo(path);
+        if (info.Length < 54 + (minWidth * 3 * minHeight)) return false;
+        try
+        {
+            Span<byte> header = stackalloc byte[26];
+            using var fs = File.OpenRead(path);
+            if (fs.Read(header) < 26) return false;
+            return header[0] == (byte)'B'
+                && header[1] == (byte)'M'
+                && BitConverter.ToInt32(header.Slice(18, 4)) >= minWidth
+                && BitConverter.ToInt32(header.Slice(22, 4)) >= minHeight;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void WriteBmp24(string path, int width, int height, ShellStylePreset preset, bool isLight)
+    {
+        var rowStride = (width * 3 + 3) & ~3;
+        var pixelBytes = rowStride * height;
+        var fileSize = 54 + pixelBytes;
+
+        var header = new byte[54];
+        // BITMAPFILEHEADER (14 bytes)
+        header[0] = (byte)'B';
+        header[1] = (byte)'M';
+        BitConverter.TryWriteBytes(header.AsSpan(2, 4), fileSize);
+        BitConverter.TryWriteBytes(header.AsSpan(10, 4), 54);
+        // BITMAPINFOHEADER (40 bytes)
+        BitConverter.TryWriteBytes(header.AsSpan(14, 4), 40);
+        BitConverter.TryWriteBytes(header.AsSpan(18, 4), width);
+        BitConverter.TryWriteBytes(header.AsSpan(22, 4), height);
+        BitConverter.TryWriteBytes(header.AsSpan(26, 2), (short)1);
+        BitConverter.TryWriteBytes(header.AsSpan(28, 2), (short)24);
+        BitConverter.TryWriteBytes(header.AsSpan(34, 4), pixelBytes);
+
+        // Stream row-by-row with a tiny Gen0 buffer (~3.8 KB) instead of allocating ~2.76 MB on LOH.
+        var rowBuffer = new byte[rowStride];
+        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 8192);
+        fs.Write(header, 0, header.Length);
+
+        for (var y = 0; y < height; y++)
+        {
+            // BMP stores rows bottom-up
+            var ny = 1.0 - (double)y / (height - 1);
+            for (var x = 0; x < width; x++)
+            {
+                var nx = (double)x / (width - 1);
+                var (r, g, b) = SamplePixel(nx, ny, x, y, preset, isLight);
+                var p = x * 3;
+                rowBuffer[p] = b;
+                rowBuffer[p + 1] = g;
+                rowBuffer[p + 2] = r;
+            }
+
+            fs.Write(rowBuffer, 0, rowStride);
+        }
+    }
+
+    private static (byte R, byte G, byte B) SamplePixel(double nx, double ny, int px, int py, ShellStylePreset preset, bool isLight)
+    {
+        switch (preset)
+        {
+            case ShellStylePreset.WabiSabi when isLight:
+            {
+                // Warm sand dunes with gentle curved shadow ridges (matches screenshot #14)
+                var wave1 = Math.Sin(nx * 5.2 + ny * 2.1) * 0.5 + 0.5;
+                var wave2 = Math.Sin(nx * 9.0 - ny * 4.8 + 1.1) * 0.5 + 0.5;
+                var ridge = Math.Clamp(0.45 * wave1 + 0.35 * wave2 + 0.2 * (1.0 - ny), 0, 1);
+                return LerpRgb(186, 182, 170, 240, 237, 229, ridge);
+            }
+            case ShellStylePreset.WabiSabi:
+            {
+                var wave = Math.Sin(nx * 4.5 + ny * 3.0) * 0.5 + 0.5;
+                var glow = Math.Max(0, 1.0 - Hypot(nx - 0.65, ny - 0.35) * 1.4);
+                var t = Math.Clamp(wave * 0.55 + glow * 0.3, 0, 1);
+                return LerpRgb(21, 20, 17, 56, 48, 39, t);
+            }
+            case ShellStylePreset.Matte:
+            {
+                // Sleek concentric dark satin arcs (matches screenshot #3)
+                var d = Hypot(nx - 0.72, ny - 0.58) * 11.0;
+                var band = Math.Abs(Math.Sin(d * Math.PI));
+                var shade = Math.Pow(band, 1.7) * 0.7 + (1.0 - Math.Min(1.0, Hypot(nx - 0.5, ny - 0.5))) * 0.3;
+                return LerpRgb(12, 13, 15, 50, 52, 58, Math.Clamp(shade, 0, 1));
+            }
+            case ShellStylePreset.Glass when isLight:
+            {
+                // iOS 26 Light Liquid Glass luminous aqua + sky + pearl caustic waves
+                var ribbon1 = Math.Exp(-Math.Pow((ny - (0.58 + 0.16 * Math.Sin(nx * 3.8 + 0.6))) * 5.2, 2));
+                var ribbon2 = Math.Exp(-Math.Pow((ny - (0.36 + 0.14 * Math.Cos(nx * 4.2 - 0.5))) * 6.0, 2));
+                var dome = Math.Max(0, 1.0 - Hypot(nx - 0.32, ny - 0.28) * 1.15);
+                var r = (byte)Math.Clamp(212 + ribbon2 * 30 - ribbon1 * 48 + dome * 28, 0, 255);
+                var g = (byte)Math.Clamp(230 + ribbon1 * 18 + ribbon2 * 12 + dome * 18, 0, 255);
+                var b = (byte)Math.Clamp(248 + ribbon1 * 7 + dome * 7, 0, 255);
+                return (r, g, b);
+            }
+            case ShellStylePreset.Glass:
+            {
+                // iOS 26 Dark Liquid Glass flowing cyan, sapphire & soft iris caustic ribbons
+                var wave1 = 0.55 + 0.18 * Math.Sin(nx * 3.4 + 0.3) - 0.08 * nx;
+                var wave2 = 0.34 + 0.16 * Math.Cos(nx * 4.1 - 0.8);
+                var crest1 = Math.Exp(-Math.Pow((ny - wave1) * 5.6, 2));
+                var crest2 = Math.Exp(-Math.Pow((ny - wave2) * 6.4, 2));
+                var specular = Math.Exp(-Math.Abs(ny - (wave1 + 0.03)) * 52.0);
+                var bloom = Math.Max(0, 1.0 - Hypot(nx - 0.55, ny - 0.52) * 1.2);
+                var r = (byte)Math.Clamp(6 + crest2 * 52 + crest1 * 24 + specular * 115 + bloom * 14, 0, 255);
+                var g = (byte)Math.Clamp(16 + crest1 * 108 + crest2 * 64 + specular * 170 + bloom * 48, 0, 255);
+                var b = (byte)Math.Clamp(38 + crest1 * 165 + crest2 * 150 + specular * 210 + bloom * 92, 0, 255);
+                return (r, g, b);
+            }
+            case ShellStylePreset.Nothing:
+            {
+                // Minimal OLED black + crisp hairline diagonal dot grid
+                var gx = px % 26;
+                var gy = py % 26;
+                var isDot = (gx - 13) * (gx - 13) + (gy - 13) * (gy - 13) <= 2;
+                if (isDot && nx > 0.62 && ny > 0.25 && ny < 0.75)
+                {
+                    return (215, 25, 33); // Iconic Nothing Red dot cluster
+                }
+                return isDot ? ((byte)38, (byte)38, (byte)38) : ((byte)7, (byte)7, (byte)7);
+            }
+            case ShellStylePreset.Neo:
+            {
+                var diag = Math.Clamp((nx * 0.5 + (1.0 - ny) * 0.5), 0, 1);
+                var glow = Math.Max(0, 1.0 - Hypot(nx - 0.7, ny - 0.3) * 1.6);
+                return LerpRgb(18, 17, 27, 74, 68, 128, Math.Clamp(diag * 0.5 + glow * 0.65, 0, 1));
+            }
+            case ShellStylePreset.Windows11:
+            {
+                var bloom = Math.Max(0, 1.0 - Hypot((nx - 0.5) * 1.2, (ny - 0.52) * 1.4));
+                return LerpRgb(16, 26, 44, 48, 125, 210, Math.Pow(bloom, 1.3));
+            }
+            default:
+            {
+                // Forest Amber / Ivory Botanical signature
+                if (isLight)
+                {
+                    var t = Math.Clamp(Math.Sin(nx * 4.0 + ny * 2.5) * 0.35 + 0.65, 0, 1);
+                    return LerpRgb(236, 212, 186, 248, 234, 220, t);
+                }
+
+                var emeraldBloom = Math.Max(0, 1.0 - Hypot(nx - 0.45, ny - 0.45) * 1.3);
+                var bronzeRim = Math.Max(0, 1.0 - Hypot(nx - 0.78, ny - 0.22) * 2.1);
+                var (er, eg, eb) = LerpRgb(9, 37, 28, 24, 82, 62, emeraldBloom);
+                var r = (byte)Math.Clamp(er + bronzeRim * 110, 0, 255);
+                var g = (byte)Math.Clamp(eg + bronzeRim * 52, 0, 255);
+                var b = (byte)Math.Clamp(eb + bronzeRim * 12, 0, 255);
+                return (r, g, b);
+            }
+        }
+    }
+
+    private static double Hypot(double x, double y) => Math.Sqrt((x * x) + (y * y));
+
+    private static (byte R, byte G, byte B) LerpRgb(int r1, int g1, int b1, int r2, int g2, int b2, double t) => (
+        (byte)Math.Clamp((int)Math.Round(r1 + (r2 - r1) * t), 0, 255),
+        (byte)Math.Clamp((int)Math.Round(g1 + (g2 - g1) * t), 0, 255),
+        (byte)Math.Clamp((int)Math.Round(b1 + (b2 - b1) * t), 0, 255));
+}

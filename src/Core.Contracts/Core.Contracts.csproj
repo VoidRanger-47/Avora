@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WinPersonalization.Core</RootNamespace>
+    <AssemblyName>WinPersonalization.Core.Contracts</AssemblyName>
+  </PropertyGroup>
+</Project>

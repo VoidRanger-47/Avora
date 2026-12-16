@@ -1,0 +1,242 @@
+<Window
+    x:Class="WinPersonalization.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Avora">
+
+    <Grid x:Name="RootShellGrid" Background="Transparent" UseLayoutRounding="True">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="CommandPaletteAccelerator_Invoked" />
+        </Grid.KeyboardAccelerators>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom WinUI 3 Title Bar -->
+        <Grid
+            x:Name="TitleBarContainer"
+            Grid.Row="0"
+            Height="46"
+            Background="Transparent"
+            Padding="16,0,144,0"
+            ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Border
+                    Width="24"
+                    Height="24"
+                    CornerRadius="7"
+                    Background="{ThemeResource StudioAccentSubtleBrush}"
+                    BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                    BorderThickness="1">
+                    <FontIcon
+                        Glyph="&#xE790;"
+                        FontSize="12.5"
+                        Foreground="{ThemeResource StudioAccentBrush}" />
+                </Border>
+                <TextBlock
+                    x:Name="TitleBarAppName"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource StudioTextPrimaryBrush}"
+                    VerticalAlignment="Center" />
+                <Border
+                    Padding="7,2"
+                    CornerRadius="4"
+                    Background="{ThemeResource StudioSurfaceSubtleBrush}"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        Text="ECOSYSTEM"
+                        FontSize="10"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                </Border>
+            </StackPanel>
+
+            <Button
+                x:Name="CommandPaletteTitleButton"
+                Grid.Column="1"
+                Padding="12,5"
+                CornerRadius="6"
+                Background="{ThemeResource StudioSurfaceSubtleBrush}"
+                BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                BorderThickness="1"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="Open Command Palette"
+                ToolTipService.ToolTip="Open Command Palette (Ctrl+K or Alt+Space)"
+                Click="OpenCommandPalette_Click">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE721;" FontSize="12" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                    <TextBlock Text="Quick Search..." FontSize="12" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                    <Border Padding="5,1" CornerRadius="3" Background="{ThemeResource StudioSurfacePrimaryBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                        <TextBlock Text="Ctrl+K" FontSize="10" Foreground="{ThemeResource StudioTextMutedBrush}" />
+                    </Border>
+                </StackPanel>
+            </Button>
+
+            <!-- Dedicated draggable center bar -->
+            <Border x:Name="AppTitleBar" Grid.Column="2" Background="Transparent" VerticalAlignment="Stretch" />
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button
+                    x:Name="TitleBarIslandToggleBtn"
+                    Padding="10,4"
+                    CornerRadius="6"
+                    Background="{ThemeResource StudioSurfaceSubtleBrush}"
+                    BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                    BorderThickness="1"
+                    AutomationProperties.Name="Toggle Floating Dynamic Island"
+                    ToolTipService.ToolTip="Show or Hide floating Dynamic Island"
+                    Click="TitleBarIslandToggle_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse x:Name="TitleBarIslandDot" Width="7" Height="7" Fill="{ThemeResource StudioTextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock
+                            x:Name="TitleBarIslandText"
+                            Text="Island: Off"
+                            FontSize="11.5"
+                            Foreground="{ThemeResource StudioTextSecondaryBrush}"
+                            VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Border
+                    Padding="10,4"
+                    CornerRadius="6"
+                    Background="{ThemeResource StudioSurfaceSubtleBrush}"
+                    BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                    BorderThickness="1"
+                    VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="6" Height="6" Fill="{ThemeResource StudioAccentBrush}" VerticalAlignment="Center" />
+                        <TextBlock
+                            x:Name="TitleBarActiveThemeText"
+                            MaxWidth="165"
+                            FontSize="11.5"
+                            Foreground="{ThemeResource StudioTextSecondaryBrush}"
+                            TextTrimming="CharacterEllipsis"
+                            VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- Collapsible Main Navigation Shell -->
+        <NavigationView
+            x:Name="RootNavigationView"
+            Grid.Row="1"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            PaneDisplayMode="Left"
+            CompactPaneLength="48"
+            OpenPaneLength="228"
+            CompactModeThresholdWidth="680"
+            ExpandedModeThresholdWidth="980"
+            SelectionChanged="RootNavigationView_SelectionChanged">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItemHeader Content="Core &amp; Appearance" />
+                <NavigationViewItem Content="Home" Tag="Home">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE80F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Dynamic Island" Tag="DynamicIsland">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Activity Hub" Tag="ActivityHub">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEA8F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Theme Studio" Tag="ThemeStudio">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE70F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="My Themes" Tag="MyThemes">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Component Composer" Tag="Customize">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE90F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItemHeader Content="Desktop &amp; Productivity" />
+                <NavigationViewItem Content="Desktop Modes" Tag="DesktopModes">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7F4;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Widgets" Tag="Widgets">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE74C;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Wallpapers" Tag="Wallpapers">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEB9F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Productivity" Tag="Productivity">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8FD;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Automation" Tag="Automation">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE945;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItemHeader Content="Ecosystem" />
+                <NavigationViewItem Content="Gaming" Tag="Gaming">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7FC;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Developer" Tag="Developer">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE943;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Device Hub" Tag="DeviceHub">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE702;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Extensions &amp; Plugins" Tag="Plugins">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEA86;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Marketplace" Tag="Marketplace">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE719;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Settings" Tag="Settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+
+            <Frame x:Name="ContentFrame" />
+        </NavigationView>
+    </Grid>
+</Window>

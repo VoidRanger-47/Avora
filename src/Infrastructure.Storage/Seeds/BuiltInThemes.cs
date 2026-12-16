@@ -1,0 +1,537 @@
+using WinPersonalization.Core.Models;
+
+namespace WinPersonalization.Storage.Seeds;
+
+public static class BuiltInThemes
+{
+    public static IReadOnlyList<ThemeManifest> CreateAll()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return
+        [
+            new ThemeManifest
+            {
+                Id = "obsidian-linear",
+                Name = "Forest Amber",
+                Description = "Signature deep emerald (#09251C) workspace with burnished amber (#A55704) highlights and warm ivory (#F8EADC) ink.",
+                Author = "Built-in Starter",
+                Version = "1.0.0",
+                Category = "Minimal",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#0E3126",
+                    Secondary = "#164435",
+                    Accent = "#A55704",
+                    Background = "#09251C",
+                    Surface = "#0D2D23",
+                    Text = "#F8EADC"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 10,
+                    BorderThickness = 1,
+                    BorderColor = "#255846",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.94, TaskbarOpacity = 0.84, BlurIntensity = 0.68 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.40 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Segoe UI Variable Text",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 14,
+                    HeadingScale = 1.35
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#09251C",
+                    SecondaryColor = "#144233",
+                    AccentGlowColor = "#A55704",
+                    FitMode = "Fill"
+                },
+                IconPack = new PackReference { PackId = "fluent-monoline", Name = "Fluent Monoline", StyleHint = "Minimal" },
+                CursorPack = new PackReference { PackId = "precision-dark", Name = "Precision Dark", StyleHint = "Dark" },
+                Widgets = new WidgetLayoutSettings { PresetName = "Minimal Status", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.88, CornerRadius = 10 }
+            },
+            new ThemeManifest
+            {
+                Id = "nordic-slate",
+                Name = "Pine & Sand",
+                Description = "Deep botanical forest surfaces paired with warm sand (#F3D2AF) highlights and calm readability.",
+                Author = "Built-in Starter",
+                Version = "1.0.0",
+                Category = "Productivity",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#12382B",
+                    Secondary = "#1B4C3B",
+                    Accent = "#D67A19",
+                    Background = "#0B2920",
+                    Surface = "#103328",
+                    Text = "#F8EADC"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 12,
+                    BorderThickness = 1,
+                    BorderColor = "#2B624F",
+                    BackdropStyle = BackdropStyle.MicaAlt,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.92, TaskbarOpacity = 0.78, BlurIntensity = 0.72 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.34 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Segoe UI Variable Text",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 14,
+                    HeadingScale = 1.30
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#09251C",
+                    SecondaryColor = "#1C4F3E",
+                    AccentGlowColor = "#F3D2AF",
+                    FitMode = "Fill"
+                },
+                IconPack = new PackReference { PackId = "slate-outline", Name = "Slate Outline", StyleHint = "Clean" },
+                CursorPack = new PackReference { PackId = "nord-pointer", Name = "Nord Pointer", StyleHint = "Cool Dark" },
+                Widgets = new WidgetLayoutSettings { PresetName = "Developer Telemetry", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.86, CornerRadius = 12 }
+            },
+            new ThemeManifest
+            {
+                Id = "studio-nocturne",
+                Name = "Roasted Bronze",
+                Description = "Warm bronze-tinted dark forest theme featuring soft apricot sand (#F3D2AF) controls and ivory contrast.",
+                Author = "Built-in Starter",
+                Version = "1.0.0",
+                Category = "Creative",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#262319",
+                    Secondary = "#3B2D19",
+                    Accent = "#F3D2AF",
+                    Background = "#142119",
+                    Surface = "#1C291E",
+                    Text = "#F8EADC"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 8,
+                    BorderThickness = 1,
+                    BorderColor = "#5A4326",
+                    BackdropStyle = BackdropStyle.Acrylic,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.94, TaskbarOpacity = 0.86, BlurIntensity = 0.55 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 18, Opacity = 0.45 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Bahnschrift",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 14,
+                    HeadingScale = 1.32
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#09251C",
+                    SecondaryColor = "#422709",
+                    AccentGlowColor = "#A55704",
+                    FitMode = "Fill"
+                },
+                IconPack = new PackReference { PackId = "studio-glyph", Name = "Studio Glyph", StyleHint = "Technical" },
+                CursorPack = new PackReference { PackId = "precision-dark", Name = "Precision Dark", StyleHint = "Dark" },
+                Widgets = new WidgetLayoutSettings { PresetName = "Compact Time", ShowClockWidget = true, ShowSystemWidget = false, Opacity = 0.88, CornerRadius = 8 }
+            },
+            new ThemeManifest
+            {
+                Id = "daylight-paper",
+                Name = "Ivory Botanical",
+                Description = "Sunlit ivory (#F8EADC) canvas with warm sand (#F3D2AF) panels, bronze (#A55704) accents, and crisp pine (#09251C) ink.",
+                Author = "Built-in Starter",
+                Version = "1.0.0",
+                Category = "Light",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Light,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#F3D2AF",
+                    Secondary = "#E8C097",
+                    Accent = "#A55704",
+                    Background = "#F8EADC",
+                    Surface = "#FCF4EC",
+                    Text = "#09251C"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 10,
+                    BorderThickness = 1,
+                    BorderColor = "#D8B894",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.86, BlurIntensity = 0.60 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 12, Opacity = 0.16 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Segoe UI Variable Text",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 14,
+                    HeadingScale = 1.35
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#F8EADC",
+                    SecondaryColor = "#F3D2AF",
+                    AccentGlowColor = "#A55704",
+                    FitMode = "Fill"
+                },
+                IconPack = new PackReference { PackId = "fluent-default", Name = "Windows 11 Fluent", StyleHint = "Native" },
+                CursorPack = new PackReference { PackId = "windows-default", Name = "Windows Default", StyleHint = "Light" },
+                Widgets = new WidgetLayoutSettings { PresetName = "Daylight Clean", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.92, CornerRadius = 10 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-wabisabi-light",
+                Name = "Wabi-Sabi Paper",
+                Description = "Tactile Japanese warm paper (#ECEAE2) with vermilion terracotta (#C74B37), moss green (#4E6E46), and delicate stone borders.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Light,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#E3E0D6",
+                    Secondary = "#D5D1C4",
+                    Accent = "#C74B37",
+                    Background = "#ECEAE2",
+                    Surface = "#F3F1EA",
+                    Text = "#2B2924"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 14,
+                    BorderThickness = 1,
+                    BorderColor = "#CFCBC0",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.95, TaskbarOpacity = 0.88, BlurIntensity = 0.45 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 12, Opacity = 0.14 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#ECEAE2",
+                    SecondaryColor = "#D8D3C6",
+                    AccentGlowColor = "#4E6E46",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Wabi-Sabi Paper", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.94, CornerRadius = 14 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-wabisabi-dark",
+                Name = "Wabi-Sabi Earth",
+                Description = "Warm smoked charcoal (#1E1D1A) stoneware with terracotta (#D9654F), olive moss, and soft bone typography.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#282622",
+                    Secondary = "#34312B",
+                    Accent = "#D9654F",
+                    Background = "#191815",
+                    Surface = "#22201C",
+                    Text = "#ECEAE2"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 14,
+                    BorderThickness = 1,
+                    BorderColor = "#423E36",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.95, TaskbarOpacity = 0.88, BlurIntensity = 0.50 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.38 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#191815",
+                    SecondaryColor = "#2E2B25",
+                    AccentGlowColor = "#D9654F",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Wabi-Sabi Dark", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.92, CornerRadius = 14 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-matte-dark",
+                Name = "Matte Obsidian",
+                Description = "Low-glare matte charcoal (#1B1C1E) workspace with recessed bento cards, warm coral telemetry accents, and hairline dividers.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#242528",
+                    Secondary = "#2E3035",
+                    Accent = "#E06D53",
+                    Background = "#151618",
+                    Surface = "#1F2023",
+                    Text = "#ECEEF2"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 12,
+                    BorderThickness = 1,
+                    BorderColor = "#34363C",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.98, TaskbarOpacity = 0.96, BlurIntensity = 0.15 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 18, Opacity = 0.48 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#111214",
+                    SecondaryColor = "#23252A",
+                    AccentGlowColor = "#E06D53",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Matte Telemetry", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 12 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-glass-dark",
+                Name = "iOS Liquid Glass Dark",
+                Description = "Apple iOS-inspired translucent Liquid Glass capsules with specular refractive borders, sapphire Acrylic depth, and glowing aqua highlights.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#172B47",
+                    Secondary = "#24426B",
+                    Accent = "#38B6FF",
+                    Background = "#071326",
+                    Surface = "#12233C",
+                    Text = "#F7FBFF"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 20,
+                    BorderThickness = 1.4,
+                    BorderColor = "#D8F0FF",
+                    BackdropStyle = BackdropStyle.Acrylic,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.70, TaskbarOpacity = 0.66, BlurIntensity = 0.96 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 22, Opacity = 0.42 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#051022",
+                    SecondaryColor = "#145CA8",
+                    AccentGlowColor = "#5AC8FA",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "iOS Liquid Glass Dark", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.72, CornerRadius = 20 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-glass-light",
+                Name = "iOS Liquid Glass Light",
+                Description = "Airy iOS Liquid Glass panels with crystalline white edge highlights, soft ice translucency, and vivid iOS Blue interactive controls.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Light,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#EAF4FF",
+                    Secondary = "#DBEBFD",
+                    Accent = "#007AFF",
+                    Background = "#EBF3FC",
+                    Surface = "#F5FAFF",
+                    Text = "#0D1622"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 20,
+                    BorderThickness = 1.4,
+                    BorderColor = "#FFFFFF",
+                    BackdropStyle = BackdropStyle.Acrylic,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.74, TaskbarOpacity = 0.70, BlurIntensity = 0.94 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.14 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#DCECFB",
+                    SecondaryColor = "#9CD0FA",
+                    AccentGlowColor = "#007AFF",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "iOS Liquid Glass Light", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.76, CornerRadius = 20 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-nothing-dark",
+                Name = "Nothing Monochrome",
+                Description = "Stark OLED monochrome canvas (#080808) punctuated by signature Nothing Red (#D71921) status dots and crisp typographic contrast.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#161616",
+                    Secondary = "#222222",
+                    Accent = "#D71921",
+                    Background = "#080808",
+                    Surface = "#121212",
+                    Text = "#F6F6F6"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 16,
+                    BorderThickness = 1,
+                    BorderColor = "#323232",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.98, TaskbarOpacity = 0.95, BlurIntensity = 0.10 },
+                    Shadows = new ShadowSettings { Enabled = false, Elevation = 0, Opacity = 0.0 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Cascadia Mono",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 13.5,
+                    HeadingScale = 1.30
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#050505",
+                    SecondaryColor = "#141414",
+                    AccentGlowColor = "#D71921",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Nothing Dot", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 16 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-neo-dark",
+                Name = "Neo Lavender",
+                Description = "Modern neobrutalist soft periwinkle (#B8B3FF) accents on crisp ink-violet surfaces with bold structural borders.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#1F1E2C",
+                    Secondary = "#2B293D",
+                    Accent = "#B8B3FF",
+                    Background = "#12121A",
+                    Surface = "#1A1925",
+                    Text = "#F3F2FF"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 10,
+                    BorderThickness = 1.6,
+                    BorderColor = "#B8B3FF",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.98, TaskbarOpacity = 0.95, BlurIntensity = 0.25 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 8, Opacity = 0.40 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#111019",
+                    SecondaryColor = "#24223A",
+                    AccentGlowColor = "#B8B3FF",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Neo Crisp", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 10 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-win11-dark",
+                Name = "Windows 11 Fluent",
+                Description = "Clean Windows 11 native Mica slate palette with classic Fluent Azure highlights (#60CDFF).",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#252629",
+                    Secondary = "#2F3136",
+                    Accent = "#60CDFF",
+                    Background = "#1C1D20",
+                    Surface = "#242528",
+                    Text = "#FFFFFF"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 10,
+                    BorderThickness = 1,
+                    BorderColor = "#3B3D42",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.94, TaskbarOpacity = 0.85, BlurIntensity = 0.70 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.36 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#101828",
+                    SecondaryColor = "#1D3557",
+                    AccentGlowColor = "#60CDFF",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Windows 11 Native", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.92, CornerRadius = 10 }
+            }
+        ];
+    }
+}

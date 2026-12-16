@@ -1,0 +1,29 @@
+<Window
+    x:Class="WinPersonalization.App.FloatingShell.DesktopToastWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:island="using:WinPersonalization.App.FloatingIsland">
+
+    <Window.SystemBackdrop>
+        <island:TransparentIslandBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid" Background="Transparent">
+        <Border
+            x:Name="ToastCapsule"
+            Background="#F0061611"
+            BorderBrush="#88F3D2AF"
+            BorderThickness="1.2"
+            CornerRadius="11"
+            Padding="14,6">
+            <TextBlock
+                x:Name="ToastText"
+                Text="Desktop 1"
+                FontSize="12.5"
+                FontWeight="SemiBold"
+                Foreground="#F8EADC"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center" />
+        </Border>
+    </Grid>
+</Window>

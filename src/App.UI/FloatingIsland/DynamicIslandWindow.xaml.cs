@@ -1,0 +1,1615 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics;
+using Windows.Storage;
+using Windows.Storage.Streams;
+using Windows.UI;
+using WinPersonalization.App.Helpers;
+using WinPersonalization.App.Services;
+using WinPersonalization.Core.Interfaces;
+using WinPersonalization.Core.Models;
+using WinPersonalization.DynamicIsland;
+using WinPersonalization.Platform.Performance;
+using WinPersonalization.Platform.Windowing;
+using WinRT.Interop;
+
+namespace WinPersonalization.App.FloatingIsland;
+
+public sealed partial class DynamicIslandWindow : Window
+{
+    private readonly DynamicIslandService _service;
+    private readonly IDiagnosticLogger _logger;
+    private readonly IntPtr _hwnd;
+
+    private readonly DispatcherQueueTimer _visualizerTimer;
+    private readonly DispatcherQueueTimer _suppressionTimer;
+    private readonly DispatcherQueueTimer _autoCollapseTimer;
+    private readonly DispatcherQueueTimer _idleClockTimer;
+    private readonly DispatcherQueueTimer _hoverExpandTimer;
+
+    private static readonly string[] CompactLenses = ["Clock", "Media", "Vitals", "Focus", "Weather"];
+    private static readonly string[] ExpandedTabs = ["Live", "Mixer", "Files", "Stats", "Tools"];
+    private static readonly double[] VisEnvelope = [0.55, 0.88, 1.00, 0.92, 0.72, 0.48];
+    private readonly double[] _visLevels = new double[6];
+
+    private IDisposable? _telemetrySubscription;
+    private DynamicIslandConfig _effectiveConfig = new();
+    private bool _isExpanded;
+    private bool _isTemporarilySuppressed;
+    private bool _isShowing;
+    private bool _isPointerHovering;
+    private bool _isDragOverActive;
+    private DateTimeOffset _expandedAtUtc;
+    private DateTimeOffset _lastWheelSwitchUtc;
+    private int _compactLensIndex;
+    private int _visTickCount;
+    private IDisposable? _outsideClickHook;
+    private bool _hasCustomDraggedPos;
+    private bool _isCompactPointerDown;
+    private bool _isCompactDragging;
+    private POINT _compactDragStartCursor;
+    private PointInt32 _compactDragStartWinPos;
+    private bool _allowClose;
+    private string _activeTab = "Live";
+    private bool _tactileAnimationsInitialized;
+    private bool _wasDropBadgeVisible;
+    private bool _wasExtraBadgeVisible;
+    private bool _wasPrivacyDotVisible;
+    private string? _lastPrimaryActivityId;
+    private readonly Random _rng = new();
+
+    public DynamicIslandWindow(DynamicIslandService service, IDiagnosticLogger logger)
+    {
+        _service = service;
+        _logger = logger;
+
+        InitializeComponent();
+
+        _hwnd = WindowNative.GetWindowHandle(this);
+        ConfigureBorderlessTransparentWindow();
+
+        _visualizerTimer = DispatcherQueue.CreateTimer();
+        _visualizerTimer.Interval = TimeSpan.FromMilliseconds(75);
+        _visualizerTimer.Tick += (_, _) => UpdateVisualizerBars();
+
+        _hoverExpandTimer = DispatcherQueue.CreateTimer();
+        _hoverExpandTimer.IsRepeating = false;
+        _hoverExpandTimer.Interval = TimeSpan.FromMilliseconds(460);
+        _hoverExpandTimer.Tick += (_, _) =>
+        {
+            if (_isShowing && !_isExpanded && _isPointerHovering && _effectiveConfig.ExpandOnHover && !_isCompactDragging)
+            {
+                ExpandToPreferredLensTab();
+            }
+        };
+
+        _suppressionTimer = DispatcherQueue.CreateTimer();
+        _suppressionTimer.Interval = TimeSpan.FromMilliseconds(1500);
+        _suppressionTimer.Tick += (_, _) => EvaluateSuppression();
+
+        _autoCollapseTimer = DispatcherQueue.CreateTimer();
+        _autoCollapseTimer.IsRepeating = false;
+        _autoCollapseTimer.Tick += (_, _) => SetExpanded(false);
+
+        _idleClockTimer = DispatcherQueue.CreateTimer();
+        _idleClockTimer.Interval = TimeSpan.FromSeconds(15);
+        _idleClockTimer.Tick += (_, _) =>
+        {
+            if (_isShowing && !_isExpanded && _service.ActivityEngine.PrimaryActivity is null)
+            {
+                RefreshCompactIdleLabel();
+            }
+        };
+
+        RootGrid.Loaded += (_, _) =>
+        {
+            if (!_tactileAnimationsInitialized)
+            {
+                _tactileAnimationsInitialized = true;
+                IslandMotionHelper.AttachTactilePopToAllButtons(RootGrid, () => _effectiveConfig.ExpansionSpeed);
+                IslandMotionHelper.AttachTactilePop(CompactView, () => _effectiveConfig.ExpansionSpeed, pressScale: 0.95f, hoverScale: 1.025f);
+            }
+
+            if (_isShowing)
+            {
+                ApplyAppearance();
+                PositionAndResizeWindow();
+                RefreshAllContent();
+            }
+        };
+
+        _service.ActivityEngine.ActivitiesChanged += OnActivitiesChanged;
+        _service.MediaProvider.MediaChanged += OnMediaChanged;
+        _service.TimerEngine.StateChanged += OnTimerStateChanged;
+        _service.ClipboardMonitor.HistoryChanged += OnClipboardChanged;
+        _service.DropZoneService.ItemsChanged += OnDropZoneChanged;
+        _service.SharedMonitor.SnapshotUpdated += OnTelemetryUpdated;
+        _service.WingetUpdatesChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshAllContent);
+
+        Activated += OnWindowActivated;
+        AppWindow.Closing += OnAppWindowClosing;
+    }
+
+    public void ShowIsland(DynamicIslandConfig config)
+    {
+        _effectiveConfig = config;
+        _isTemporarilySuppressed = false;
+        _isShowing = true;
+        ApplyAppearance();
+        PositionAndResizeWindow();
+        SwitchExpandedTab(_activeTab);
+        AppWindow.Show(false);
+        var isBottom = _effectiveConfig.Anchor == IslandAnchorPosition.BottomCenter;
+        IslandMotionHelper.AnimatePopIn(
+            IslandCapsule,
+            _effectiveConfig.ExpansionSpeed,
+            startScale: 0.84f,
+            offsetY: isBottom ? 8f : -8f,
+            centerTop: !isBottom);
+        _suppressionTimer.Start();
+        _idleClockTimer.Start();
+        RefreshAllContent();
+        _ = LoadShortcutsAsync();
+    }
+
+    public void HideIsland()
+    {
+        _isShowing = false;
+        _isExpanded = false;
+        UninstallOutsideClickHook();
+        _hoverExpandTimer.Stop();
+        _visualizerTimer.Stop();
+        _suppressionTimer.Stop();
+        _autoCollapseTimer.Stop();
+        _idleClockTimer.Stop();
+        ReleaseTelemetrySubscription();
+        ActivitiesContainer.Children.Clear();
+        MediaWaveformHost.Child = null;
+        AppWindow.Hide();
+        ProcessMemoryOptimizer.TrimWorkingSet(includeGcCollect: true, compactLargeObjectHeap: false);
+    }
+
+    public void SetExpanded(bool expand)
+    {
+        _hoverExpandTimer.Stop();
+        _isExpanded = expand;
+        FloatingWindowHelper.SetNoActivate(_hwnd, !expand);
+        CompactView.Visibility = expand ? Visibility.Collapsed : Visibility.Visible;
+        ExpandedView.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
+
+        ApplyAppearance();
+        PositionAndResizeWindow();
+
+        var isBottom = _effectiveConfig.Anchor == IslandAnchorPosition.BottomCenter;
+        IslandMotionHelper.AnimateMorphSettle(IslandCapsule, _effectiveConfig.ExpansionSpeed, expanding: expand, anchorBottom: isBottom);
+
+        if (expand)
+        {
+            _expandedAtUtc = DateTimeOffset.UtcNow;
+            SwitchExpandedTab(_activeTab);
+            RefreshExpandedContent();
+            RestartAutoCollapseTimer();
+            UpdateTelemetrySubscription();
+            if (_activeTab == "Mixer") _ = RefreshMixerAndBluetoothAsync();
+            if (_activeTab == "Files") RefreshDropZoneUi();
+            IslandMotionHelper.AnimatePopIn(ExpandedView, _effectiveConfig.ExpansionSpeed, startScale: 0.95f, offsetY: isBottom ? 4f : -4f);
+            InstallOutsideClickHook();
+            Activate();
+        }
+        else
+        {
+            UninstallOutsideClickHook();
+            _isDragOverActive = false;
+            _activeTab = "Live";
+            ReleaseTelemetrySubscription();
+            _autoCollapseTimer.Stop();
+            SwitchExpandedTab("Live");
+            RefreshAllContent();
+            IslandMotionHelper.AnimatePopIn(CompactView, _effectiveConfig.ExpansionSpeed, startScale: 1.05f, offsetY: isBottom ? -2f : 2f);
+        }
+    }
+
+    private void InstallOutsideClickHook()
+    {
+        _outsideClickHook ??= FloatingWindowHelper.AttachOutsideClickDetector(
+            _hwnd,
+            () => _isExpanded && !_isDragOverActive && (DateTimeOffset.UtcNow - _expandedAtUtc).TotalMilliseconds >= 180,
+            () => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_isExpanded && !_isDragOverActive)
+                {
+                    _service.ToggleExpanded(false);
+                }
+            }));
+    }
+
+    private void UninstallOutsideClickHook()
+    {
+        _outsideClickHook?.Dispose();
+        _outsideClickHook = null;
+    }
+
+    private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated &&
+            _isExpanded &&
+            !_isDragOverActive &&
+            (DateTimeOffset.UtcNow - _expandedAtUtc).TotalMilliseconds >= 200)
+        {
+            _service.ToggleExpanded(false);
+        }
+    }
+
+    public void RefreshAppearanceFromConfig()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var prev = _effectiveConfig;
+            var next = _service.GetEffectiveConfig();
+            if (prev.Anchor != next.Anchor ||
+                prev.MonitorIndex != next.MonitorIndex ||
+                Math.Abs(prev.OffsetX - next.OffsetX) > 0.01 ||
+                Math.Abs(prev.OffsetY - next.OffsetY) > 0.01)
+            {
+                _hasCustomDraggedPos = false;
+            }
+
+            _effectiveConfig = next;
+            if (_isShowing)
+            {
+                ApplyAppearance();
+                PositionAndResizeWindow();
+                RefreshAllContent();
+            }
+        });
+    }
+
+    public void AllowShutdownClose() => _allowClose = true;
+
+    private void ConfigureBorderlessTransparentWindow() =>
+        WindowChromeUtility.ConfigureFloatingToolWindow(AppWindow, _hwnd, isAlwaysOnTop: true);
+
+    private static FloatingShell.ResolvedShellPalette? ResolveShellPaletteIfFollowing(DynamicIslandConfig cfg) =>
+        cfg.FollowActiveTheme
+            ? FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme)
+            : null;
+
+    private static (bool IsLight, Color Bg, Color Border, Color Accent, Color ReadableAccent, Color PrimaryText, Color SecondaryText, Color MutedText, Color SubCardBg, Color SubCardBorder) ResolvePalette(DynamicIslandConfig cfg)
+    {
+        if (cfg.FollowActiveTheme)
+        {
+            var sp = FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme);
+            var subBorder = sp.IsLight
+                ? ColorConversionHelper.WithOpacity(sp.BorderColor, 0.45)
+                : ColorConversionHelper.WithOpacity(sp.BorderColor, 0.38);
+            return (sp.IsLight, sp.SurfaceBg, sp.BorderColor, sp.AccentColor, sp.ReadableAccent, sp.PrimaryText, sp.SecondaryText, sp.MutedText, sp.CardBg, subBorder);
+        }
+
+        var bg = ColorConversionHelper.ParseHexColor(cfg.BackgroundHex, Color.FromArgb(255, 6, 24, 18));
+        var isLight = ColorConversionHelper.IsLightColor(bg);
+        if (!isLight)
+        {
+            // Deepen dark forest slightly toward obsidian glass so inner surface cards lift cleanly.
+            bg = ColorConversionHelper.Blend(bg, Color.FromArgb(255, 4, 14, 10), 0.35);
+        }
+
+        var border = ColorConversionHelper.ParseHexColor(
+            cfg.BorderHex,
+            isLight ? Color.FromArgb(255, 165, 87, 4) : Color.FromArgb(72, 243, 210, 175));
+        if (!isLight && border.A == 255)
+        {
+            border = ColorConversionHelper.Blend(border, Color.FromArgb(255, 243, 210, 175), 0.28);
+            border = ColorConversionHelper.WithOpacity(border, 0.55);
+        }
+
+        var accent = ColorConversionHelper.ParseHexColor(cfg.AccentHex, Color.FromArgb(255, 165, 87, 4));
+        var primaryText = ColorConversionHelper.ParseHexColor(
+            cfg.TextHex,
+            isLight ? Color.FromArgb(255, 9, 37, 28) : Color.FromArgb(255, 248, 234, 220));
+
+        var readableAccent = ColorConversionHelper.EnsureReadableAccent(accent, isLight);
+
+        var secondaryText = isLight
+            ? Color.FromArgb(255, 124, 65, 3)   // Deep amber-brown on Ivory
+            : Color.FromArgb(255, 243, 210, 175); // Warm Sand #F3D2AF on Forest
+        var mutedText = isLight
+            ? Color.FromArgb(255, 62, 74, 68)
+            : Color.FromArgb(255, 223, 195, 165); // Soft Sand #DFC3A5
+        var subCardBg = isLight
+            ? Color.FromArgb(255, 241, 222, 201)
+            : Color.FromArgb(255, 15, 45, 35);
+        var subCardBorder = isLight
+            ? Color.FromArgb(46, 9, 37, 28)
+            : Color.FromArgb(44, 243, 210, 175);
+
+        return (isLight, bg, border, accent, readableAccent, primaryText, secondaryText, mutedText, subCardBg, subCardBorder);
+    }
+
+    private void ApplyAppearance()
+    {
+        var cfg = _effectiveConfig;
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsAlwaysOnTop = cfg.AlwaysOnTop;
+        }
+
+        var p = ResolvePalette(cfg);
+        var shellPalette = cfg.FollowActiveTheme
+            ? FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme)
+            : null;
+        var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
+        RootGrid.RequestedTheme = p.IsLight ? ElementTheme.Light : ElementTheme.Dark;
+
+        IslandCapsule.Background = isLiquidGlass
+            ? shellPalette!.SurfaceBrush
+            : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, _isPointerHovering ? Math.Min(1.0, cfg.Opacity + 0.04) : cfg.Opacity));
+        IslandCapsule.BorderBrush = _isPointerHovering
+            ? new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.85))
+            : (isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.Border));
+        var isBloomNotch = cfg.VisualStyle == IslandVisualStyle.BloomNotch && cfg.Anchor != IslandAnchorPosition.BottomCenter;
+        IslandCapsule.BorderThickness = isBloomNotch
+            ? new Thickness(1, 0, 1, 1)
+            : new Thickness(isLiquidGlass ? shellPalette!.OuterBorderThickness : 1.0);
+        var radius = _isExpanded
+            ? Math.Clamp(Math.Max(cfg.CornerRadius, isLiquidGlass ? shellPalette!.CapsuleRadius + 2 : 22), 12, 28)
+            : Math.Clamp(isLiquidGlass ? Math.Max(cfg.CornerRadius, shellPalette!.CapsuleRadius) : cfg.CornerRadius, 8, 28);
+        IslandCapsule.CornerRadius = isBloomNotch
+            ? new CornerRadius(0, 0, radius, radius)
+            : new CornerRadius(radius);
+
+        var primaryBrush = new SolidColorBrush(p.PrimaryText);
+        var secondaryBrush = new SolidColorBrush(p.SecondaryText);
+        var mutedBrush = new SolidColorBrush(p.MutedText);
+        var readableAccentBrush = new SolidColorBrush(p.ReadableAccent);
+        var accentFillBrush = new SolidColorBrush(p.Accent);
+        var accentFillFgBrush = new SolidColorBrush(ColorConversionHelper.IsLightColor(p.Accent)
+            ? Color.FromArgb(255, 9, 37, 28)
+            : Color.FromArgb(255, 248, 234, 220));
+        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+        var subtleChipBg = new SolidColorBrush(p.IsLight ? Color.FromArgb(24, 9, 37, 28) : Color.FromArgb(28, 243, 210, 175));
+
+        CompactTitleText.Foreground = primaryBrush;
+        CompactGlyphIcon.Foreground = readableAccentBrush;
+        CompactIdleOrbOuter.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.28));
+        CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.45));
+        CompactIdleOrbInner.Background = readableAccentBrush;
+        CompactIdleDateBadge.Background = subtleChipBg;
+        CompactIdleDateText.Foreground = secondaryBrush;
+
+        CompactExtraCountBadge.Background = accentFillBrush;
+        CompactExtraCountText.Foreground = accentFillFgBrush;
+        CompactUpdatesButton.Background = subtleChipBg;
+        CompactUpdatesButton.Foreground = primaryBrush;
+        CompactDropCountBadge.Background = subtleChipBg;
+        CompactDropCountBadge.BorderBrush = subBorderBrush;
+        CompactDropCountBadge.BorderThickness = new Thickness(1);
+        CompactDropCountText.Foreground = primaryBrush;
+
+        SegmentedTrackBorder.Background = subtleChipBg;
+        SegmentedTrackBorder.BorderBrush = subBorderBrush;
+        ExpandedPrivacyPill.Background = accentFillBrush;
+        ExpandedPrivacyText.Foreground = accentFillFgBrush;
+        FocusQuickButton.Background = _service.FocusEngine.IsActive ? accentFillBrush : subtleChipBg;
+        FocusQuickButton.Foreground = _service.FocusEngine.IsActive ? accentFillFgBrush : secondaryBrush;
+        CollapseButton.Background = subtleChipBg;
+        CollapseButton.Foreground = secondaryBrush;
+        HideButton.Background = subtleChipBg;
+        HideButton.Foreground = secondaryBrush;
+
+        foreach (var bar in new[] { VisBar1, VisBar2, VisBar3, VisBar4, VisBar5, VisBar6 })
+        {
+            bar.Background = readableAccentBrush;
+        }
+
+        MediaCard.Background = subBgBrush;
+        MediaCard.BorderBrush = subBorderBrush;
+        MediaArtContainer.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.25));
+        MediaArtFallbackIcon.Foreground = secondaryBrush;
+        MediaTitleText.Foreground = primaryBrush;
+        MediaArtistText.Foreground = secondaryBrush;
+        MediaElapsedText.Foreground = mutedBrush;
+        MediaDurationText.Foreground = mutedBrush;
+        PrevMediaButton.Background = subtleChipBg;
+        PrevMediaButton.BorderBrush = subBorderBrush;
+        PrevMediaButton.Foreground = primaryBrush;
+        NextMediaButton.Background = subtleChipBg;
+        NextMediaButton.BorderBrush = subBorderBrush;
+        NextMediaButton.Foreground = primaryBrush;
+        PlayPauseHeroButton.Background = subBgBrush;
+        PlayPauseHeroButton.BorderBrush = new SolidColorBrush(p.ReadableAccent);
+        PlayPauseGlyph.Foreground = primaryBrush;
+        ExpandFocusMediaButton.Background = subtleChipBg;
+        ExpandFocusMediaButton.Foreground = secondaryBrush;
+        ExpandLyricsButton.Background = subtleChipBg;
+        ExpandLyricsButton.Foreground = secondaryBrush;
+
+        IdleDropBanner.Background = subBgBrush;
+        IdleDropBanner.BorderBrush = subBorderBrush;
+        IdleDropIcon.Foreground = readableAccentBrush;
+        IdleDropTitleText.Foreground = primaryBrush;
+        IdleDropSubText.Foreground = mutedBrush;
+        IdleClockLargeText.Foreground = secondaryBrush;
+
+        UpdateIdleCommandTiles(p, primaryBrush, secondaryBrush, mutedBrush, subBgBrush, subBorderBrush, accentFillBrush, accentFillFgBrush);
+
+        AudioOutputHeaderText.Foreground = primaryBrush;
+        MixerEmptyText.Foreground = secondaryBrush;
+        MixerDividerBorder.Background = subBorderBrush;
+        BtSectionHeaderText.Foreground = primaryBrush;
+        BtEmptyText.Foreground = secondaryBrush;
+        FilesHeaderText.Foreground = secondaryBrush;
+
+        foreach (var card in new[] { StatCardCpu, StatCardRam, StatCardBattery, StatCardNet, StatCardGpu, StatCardTemp, TimerCard })
+        {
+            card.Background = subBgBrush;
+            card.BorderBrush = subBorderBrush;
+        }
+
+        foreach (var lbl in new[] { MetricCpuLabel, MetricRamLabel, MetricBatteryLabel, MetricNetLabel, MetricGpuLabel, MetricTempLabel, QuickLaunchHeaderText, ClipboardHeaderText })
+        {
+            lbl.Foreground = secondaryBrush;
+        }
+
+        foreach (var val in new[] { MetricCpuText, MetricRamText, MetricBatteryText, MetricNetDownText, MetricGpuText, MetricTempText, TimerDisplayText })
+        {
+            val.Foreground = primaryBrush;
+        }
+
+        foreach (var sub in new[] { MetricRamSubText, MetricBatterySubText, MetricNetUpText, MetricTempSubText })
+        {
+            sub.Foreground = mutedBrush;
+        }
+
+        CalcResultText.Foreground = secondaryBrush;
+
+        if (_isExpanded)
+        {
+            UpdateTabButtonStyles(_activeTab);
+        }
+    }
+
+    private void UpdateIdleCommandTiles(
+        (bool IsLight, Color Bg, Color Border, Color Accent, Color ReadableAccent, Color PrimaryText, Color SecondaryText, Color MutedText, Color SubCardBg, Color SubCardBorder) p,
+        SolidColorBrush primaryBrush,
+        SolidColorBrush secondaryBrush,
+        SolidColorBrush mutedBrush,
+        Brush subBgBrush,
+        Brush subBorderBrush,
+        SolidColorBrush accentFillBrush,
+        SolidColorBrush accentFillFgBrush)
+    {
+        var focusOn = _service.FocusEngine.IsActive;
+        IdleFocusTileButton.Background = focusOn ? accentFillBrush : subBgBrush;
+        IdleFocusTileButton.BorderBrush = focusOn ? new SolidColorBrush(p.ReadableAccent) : subBorderBrush;
+        IdleFocusTileIcon.Foreground = focusOn ? accentFillFgBrush : secondaryBrush;
+        IdleFocusTileTitle.Foreground = focusOn ? accentFillFgBrush : primaryBrush;
+        IdleFocusTileTitle.Text = focusOn ? "Focus On" : "Focus";
+        IdleFocusTileSub.Foreground = focusOn ? accentFillFgBrush : mutedBrush;
+        IdleFocusTileSub.Text = focusOn ? "Alerts muted" : "Mute alerts";
+
+        IdleTimerTileButton.Background = subBgBrush;
+        IdleTimerTileButton.BorderBrush = subBorderBrush;
+        IdleTimerTileIcon.Foreground = secondaryBrush;
+        IdleTimerTileTitle.Foreground = primaryBrush;
+        IdleTimerTileSub.Foreground = mutedBrush;
+
+        IdleSnipTileButton.Background = subBgBrush;
+        IdleSnipTileButton.BorderBrush = subBorderBrush;
+        IdleSnipTileIcon.Foreground = secondaryBrush;
+        IdleSnipTileTitle.Foreground = primaryBrush;
+        IdleSnipTileSub.Foreground = mutedBrush;
+    }
+
+    private void PositionAndResizeWindow()
+    {
+        var cfg = _effectiveConfig;
+        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
+
+        var widthDip = _isExpanded ? cfg.ExpandedWidth : cfg.CompactWidth;
+        var heightDip = _isExpanded ? cfg.ExpandedHeight : cfg.CompactHeight;
+
+        var pxWidth = Math.Max(160, (int)Math.Round(widthDip * scale));
+        var pxHeight = Math.Max(28, (int)Math.Round(heightDip * scale));
+
+        var areas = Helpers.WindowChromeUtility.GetOrderedDisplayAreas();
+        var targetArea = areas.Count > 0
+            ? areas[Math.Clamp(cfg.MonitorIndex, 0, areas.Count - 1)]
+            : DisplayArea.Primary;
+
+        var work = targetArea.WorkArea;
+        var offsetX = (int)Math.Round(cfg.OffsetX * scale);
+        var offsetY = (int)Math.Round(cfg.OffsetY * scale);
+
+        int x;
+        int y;
+        if (_hasCustomDraggedPos)
+        {
+            x = AppWindow.Position.X;
+            y = AppWindow.Position.Y;
+        }
+        else
+        {
+            x = cfg.Anchor switch
+            {
+                IslandAnchorPosition.TopLeft => work.X + 16 + offsetX,
+                IslandAnchorPosition.TopRight => work.X + work.Width - pxWidth - 16 + offsetX,
+                _ => work.X + (work.Width - pxWidth) / 2 + offsetX
+            };
+
+            y = cfg.Anchor == IslandAnchorPosition.BottomCenter
+                ? work.Y + work.Height - pxHeight - 12 - offsetY
+                : (cfg.VisualStyle == IslandVisualStyle.BloomNotch ? work.Y : work.Y + offsetY);
+        }
+
+        x = Math.Clamp(x, work.X, Math.Max(work.X, work.X + work.Width - pxWidth));
+        y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - pxHeight));
+
+        AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
+    }
+
+    private void EvaluateSuppression()
+    {
+        if (!_isShowing) return;
+
+        var (shouldSuppress, reason) = _service.FullscreenMonitor.EvaluateSuppression(_effectiveConfig);
+        if (shouldSuppress != _isTemporarilySuppressed)
+        {
+            _isTemporarilySuppressed = shouldSuppress;
+            _service.ActivityEngine.SetEnvironmentalSuppression(shouldSuppress, reason);
+            if (shouldSuppress) AppWindow.Hide();
+            else AppWindow.Show(false);
+        }
+    }
+
+    private void OnActivitiesChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshAllContent);
+    private void OnMediaChanged(object? sender, MediaSessionSnapshot e) => DispatcherQueue.TryEnqueue(RefreshAllContent);
+    private void OnClipboardChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(RefreshClipboardUi);
+    private void OnDropZoneChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        RefreshAllContent();
+        if (_isExpanded && _activeTab == "Files") RefreshDropZoneUi();
+    });
+
+    private void OnTimerStateChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        TimerDisplayText.Text = TimerStopwatchEngine.FormatDuration(_service.TimerEngine.CurrentDisplayTime);
+        TimerStartPauseBtn.Content = _service.TimerEngine.IsRunning ? "Pause" : "Start";
+        if (_isShowing && !_isExpanded && CompactLenses[_compactLensIndex] == "Focus")
+        {
+            RefreshCompactIdleLabel();
+        }
+    });
+
+    private void OnTelemetryUpdated(object? sender, SystemTelemetrySnapshot t) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_isExpanded && _activeTab == "Stats") RenderTelemetry(t);
+        else if (_isShowing && !_isExpanded && CompactLenses[_compactLensIndex] == "Vitals") RefreshCompactIdleLabel();
+    });
+
+    private void RefreshAllContent()
+    {
+        var primary = _service.ActivityEngine.PrimaryActivity;
+        var all = _service.ActivityEngine.ActiveActivities;
+        var privacy = _service.PrivacyMonitor.Current;
+        var media = _service.MediaProvider.Current;
+        var dropCount = _service.DropZoneService.Items.Count;
+
+        if (_effectiveConfig.AutoHideWhenIdle && all.Count == 0 && dropCount == 0 && !_isExpanded && !privacy.IsMicrophoneActive && !privacy.IsCameraActive)
+        {
+            AppWindow.Hide();
+            _visualizerTimer.Stop();
+            return;
+        }
+
+        if (_isShowing && !_isTemporarilySuppressed) AppWindow.Show(false);
+
+        var showPrivacyDot = privacy.IsMicrophoneActive || privacy.IsCameraActive;
+        CompactPrivacyDot.Visibility = showPrivacyDot ? Visibility.Visible : Visibility.Collapsed;
+        if (showPrivacyDot && !_wasPrivacyDotVisible)
+        {
+            IslandMotionHelper.AnimatePopIn(CompactPrivacyDot, _effectiveConfig.ExpansionSpeed, startScale: 0.4f, offsetY: 0f);
+        }
+        _wasPrivacyDotVisible = showPrivacyDot;
+
+        if (primary is not null)
+        {
+            CompactTitleText.Text = _effectiveConfig.PrivacyRedactInNotifications && primary.Kind == ActivityKind.Notification
+                ? $"{primary.SourceApp}: Notification"
+                : primary.Title;
+            CompactGlyphIcon.Glyph = primary.IconGlyph;
+            if (!string.Equals(_lastPrimaryActivityId, primary.Id, StringComparison.Ordinal))
+            {
+                _lastPrimaryActivityId = primary.Id;
+                IslandMotionHelper.AnimatePopIn(CompactTitleText, _effectiveConfig.ExpansionSpeed, startScale: 0.94f, offsetY: -3f);
+            }
+        }
+        else
+        {
+            _lastPrimaryActivityId = null;
+            RefreshCompactIdleLabel();
+        }
+
+        var showDropBadge = dropCount > 0;
+        CompactDropCountBadge.Visibility = showDropBadge ? Visibility.Visible : Visibility.Collapsed;
+        CompactDropCountText.Text = $"{dropCount}F";
+        if (showDropBadge && !_wasDropBadgeVisible)
+        {
+            IslandMotionHelper.AnimatePopIn(CompactDropCountBadge, _effectiveConfig.ExpansionSpeed, startScale: 0.65f, offsetY: 0f);
+        }
+        _wasDropBadgeVisible = showDropBadge;
+
+        var extraCount = Math.Max(0, all.Count - 1);
+        var showExtraBadge = extraCount > 0;
+        CompactExtraCountBadge.Visibility = showExtraBadge ? Visibility.Visible : Visibility.Collapsed;
+        CompactExtraCountText.Text = $"+{extraCount}";
+        if (showExtraBadge && !_wasExtraBadgeVisible)
+        {
+            IslandMotionHelper.AnimatePopIn(CompactExtraCountBadge, _effectiveConfig.ExpansionSpeed, startScale: 0.65f, offsetY: 0f);
+        }
+        _wasExtraBadgeVisible = showExtraBadge;
+
+        var updCount = IsModuleEnabled(IslandModuleId.Updates) ? _service.CachedWingetUpdates.Count : 0;
+        CompactUpdatesButton.Visibility = updCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CompactUpdatesText.Text = updCount.ToString();
+
+        var showVis = IsModuleEnabled(IslandModuleId.AudioVisualizer) && media.IsPlaying && _isShowing && !_isTemporarilySuppressed;
+        CompactVisualizerPanel.Visibility = showVis ? Visibility.Visible : Visibility.Collapsed;
+        if (showVis)
+        {
+            if (!_visualizerTimer.IsRunning) _visualizerTimer.Start();
+        }
+        else
+        {
+            _visualizerTimer.Stop();
+        }
+
+        CompactIdleDateBadge.Visibility = primary is null && dropCount == 0 && extraCount == 0 && updCount == 0 && !showVis && !_service.FocusEngine.IsActive
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        var hasGlyphOrArt = primary is not null || _service.FocusEngine.IsActive || _compactLensIndex > 0;
+        _ = UpdateThumbnailAsync(CompactThumbBorder, CompactThumbImage, CompactGlyphIcon, CompactIdleOrbOuter, hasGlyphOrArt, primary?.Kind == ActivityKind.Music ? media.ThumbnailBytes : null);
+
+        if (_isExpanded) RefreshExpandedContent();
+    }
+
+    private void RefreshExpandedContent()
+    {
+        var privacy = _service.PrivacyMonitor.Current;
+        if (privacy.IsCameraActive || privacy.IsMicrophoneActive)
+        {
+            ExpandedPrivacyPill.Visibility = Visibility.Visible;
+            ExpandedPrivacyText.Text = privacy.IsCameraActive ? "Cam" : "Mic";
+            var fullPrivacyTip = privacy.IsCameraActive
+                ? $"Camera active: {privacy.CameraAppName ?? "Active app"}"
+                : $"Microphone active: {privacy.MicrophoneAppName ?? "Active app"}";
+            ToolTipService.SetToolTip(ExpandedPrivacyPill, fullPrivacyTip);
+        }
+        else
+        {
+            ExpandedPrivacyPill.Visibility = Visibility.Collapsed;
+        }
+
+        var media = _service.MediaProvider.Current;
+        if (media.HasActiveSession && IsModuleEnabled(IslandModuleId.MusicPlayer))
+        {
+            MediaCard.Visibility = Visibility.Visible;
+            MediaTitleText.Text = media.Title;
+            MediaArtistText.Text = string.IsNullOrWhiteSpace(media.Artist) ? media.SourceAppId : media.Artist;
+            PlayPauseGlyph.Glyph = media.IsPlaying ? "\uE769" : "\uE768";
+            var frac = media.Duration.TotalSeconds > 1
+                ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
+                : 0.35;
+            MediaElapsedText.Text = FormatShortTime(media.Position);
+            MediaDurationText.Text = media.Duration.TotalSeconds > 1 ? FormatShortTime(media.Duration) : "--:--";
+            if (_isExpanded && _activeTab == "Live")
+            {
+                var pal = ResolvePalette(_effectiveConfig);
+                var playedColor = pal.IsLight ? Color.FromArgb(240, 56, 54, 48) : pal.ReadableAccent;
+                var unplayedColor = pal.IsLight ? Color.FromArgb(65, 56, 54, 48) : Color.FromArgb(72, 240, 232, 224);
+                var peak = media.IsPlaying ? _service.AudioMeter.GetCurrentPeakLevel() : 0f;
+                MediaWaveformHost.Child = WaveformPathHelper.BuildOrganicWaveform(290, 22, frac, peak, playedColor, unplayedColor);
+            }
+            else
+            {
+                MediaWaveformHost.Child = null;
+            }
+            _ = UpdateExpandedAlbumArtAsync(media.ThumbnailBytes);
+        }
+        else
+        {
+            MediaCard.Visibility = Visibility.Collapsed;
+            MediaWaveformHost.Child = null;
+        }
+
+        ActivitiesContainer.Children.Clear();
+        var nonMediaActivities = _service.ActivityEngine.ActiveActivities
+            .Where(a => a.Kind != ActivityKind.Music)
+            .Take(5)
+            .ToList();
+
+        foreach (var act in nonMediaActivities)
+        {
+            ActivitiesContainer.Children.Add(BuildActivityRow(act));
+        }
+
+        IdleCommandDeck.Visibility = MediaCard.Visibility == Visibility.Collapsed && nonMediaActivities.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        IdleClockLargeText.Text = App.Services.DesktopShell?.Use24HourClock == true
+            ? DateTime.Now.ToString("HH:mm")
+            : DateTime.Now.ToString("h:mm tt");
+
+        var p = ResolvePalette(_effectiveConfig);
+        var shellPalette = ResolveShellPaletteIfFollowing(_effectiveConfig);
+        var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
+        var primaryBrush = new SolidColorBrush(p.PrimaryText);
+        var secondaryBrush = new SolidColorBrush(p.SecondaryText);
+        var mutedBrush = new SolidColorBrush(p.MutedText);
+        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+        var accentFillBrush = new SolidColorBrush(p.Accent);
+        var accentFillFgBrush = isLiquidGlass
+            ? shellPalette!.AccentFgBrush
+            : new SolidColorBrush(ColorConversionHelper.IsLightColor(p.Accent)
+                ? Color.FromArgb(255, 9, 37, 28)
+                : Color.FromArgb(255, 248, 234, 220));
+        Brush subtleChipBg = isLiquidGlass
+            ? shellPalette!.PillIdleBrush
+            : new SolidColorBrush(p.IsLight ? Color.FromArgb(24, 9, 37, 28) : Color.FromArgb(28, 243, 210, 175));
+        FocusQuickButton.Background = _service.FocusEngine.IsActive ? accentFillBrush : subtleChipBg;
+        FocusQuickButton.Foreground = _service.FocusEngine.IsActive ? accentFillFgBrush : secondaryBrush;
+        UpdateIdleCommandTiles(p, primaryBrush, secondaryBrush, mutedBrush, subBgBrush, subBorderBrush, accentFillBrush, accentFillFgBrush);
+
+        TimerDisplayText.Text = TimerStopwatchEngine.FormatDuration(_service.TimerEngine.CurrentDisplayTime);
+        TimerStartPauseBtn.Content = _service.TimerEngine.IsRunning ? "Pause" : "Start";
+        RefreshClipboardUi();
+    }
+
+    private UIElement BuildActivityRow(IslandActivity act)
+    {
+        var p = ResolvePalette(_effectiveConfig);
+        var border = new Border
+        {
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(p.SubCardBg),
+            BorderBrush = new SolidColorBrush(p.SubCardBorder),
+            BorderThickness = new Thickness(1)
+        };
+
+        var grid = new Grid { ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var stack = new StackPanel { Spacing = 3 };
+        var titleText = _effectiveConfig.PrivacyRedactInNotifications && act.Kind == ActivityKind.Notification
+            ? $"{act.SourceApp} • New notification"
+            : act.Title;
+
+        stack.Children.Add(new TextBlock
+        {
+            Text = titleText,
+            FontSize = 12,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(p.PrimaryText),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+
+        if (!string.IsNullOrWhiteSpace(act.Subtitle) &&
+            !(_effectiveConfig.PrivacyRedactInNotifications && act.Kind == ActivityKind.Notification))
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = act.Subtitle,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(p.SecondaryText),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+        }
+
+        if (act.Progress is not null || act.IsIndeterminate)
+        {
+            stack.Children.Add(new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 1,
+                Value = act.Progress ?? 0,
+                IsIndeterminate = act.IsIndeterminate,
+                Foreground = new SolidColorBrush(p.ReadableAccent),
+                Height = 3,
+                Margin = new Thickness(0, 3, 0, 0)
+            });
+        }
+
+        Grid.SetColumn(stack, 0);
+        grid.Children.Add(stack);
+
+        var dismissBtn = new Button { Content = "×", Padding = new Thickness(7, 2, 7, 2), FontSize = 11, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center };
+        dismissBtn.Click += (_, _) => _service.ActivityEngine.Dismiss(act.Id);
+        IslandMotionHelper.AttachTactilePop(dismissBtn, () => _effectiveConfig.ExpansionSpeed, pressScale: 0.88f, hoverScale: 1.06f);
+        Grid.SetColumn(dismissBtn, 1);
+        grid.Children.Add(dismissBtn);
+
+        border.Child = grid;
+        IslandMotionHelper.AnimatePopIn(border, _effectiveConfig.ExpansionSpeed, startScale: 0.96f, offsetY: 6f);
+        return border;
+    }
+
+    private async Task RefreshMixerAndBluetoothAsync()
+    {
+        var p = ResolvePalette(_effectiveConfig);
+        var shellPalette = ResolveShellPaletteIfFollowing(_effectiveConfig);
+        var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
+        var primaryBrush = new SolidColorBrush(p.PrimaryText);
+        var secondaryBrush = new SolidColorBrush(p.SecondaryText);
+        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+
+        AudioOutputHeaderText.Text = $"Mixer • {_service.AudioMixer.GetDefaultOutputDeviceName()}";
+        var sessions = _service.AudioMixer.GetActiveSessions();
+
+        AudioSessionsContainer.Children.Clear();
+        MixerEmptyText.Visibility = sessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var session in sessions.Take(6))
+        {
+            var card = new Border
+            {
+                Padding = new Thickness(10, 6, 10, 6),
+                CornerRadius = new CornerRadius(8),
+                Background = subBgBrush,
+                BorderBrush = subBorderBrush,
+                BorderThickness = new Thickness(1)
+            };
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            row.Children.Add(new TextBlock
+            {
+                Text = session.DisplayName,
+                FontSize = 11.5,
+                Foreground = primaryBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+
+            var slider = new Slider
+            {
+                Minimum = 0,
+                Maximum = 100,
+                Value = Math.Round(session.Volume * 100),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            slider.ValueChanged += (_, args) =>
+                _service.AudioMixer.SetSessionVolume(session.ProcessId, session.SessionId, (float)(args.NewValue / 100.0));
+            Grid.SetColumn(slider, 1);
+            row.Children.Add(slider);
+
+            var muteBtn = new Button
+            {
+                Content = session.IsMuted ? "Muted" : "Mute",
+                Padding = new Thickness(8, 2, 8, 2),
+                FontSize = 10.5,
+                CornerRadius = new CornerRadius(6),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var isMutedLocal = session.IsMuted;
+            muteBtn.Click += (_, _) =>
+            {
+                isMutedLocal = !isMutedLocal;
+                if (_service.AudioMixer.SetSessionMute(session.ProcessId, session.SessionId, isMutedLocal))
+                {
+                    muteBtn.Content = isMutedLocal ? "Muted" : "Mute";
+                }
+            };
+            Grid.SetColumn(muteBtn, 2);
+            row.Children.Add(muteBtn);
+
+            card.Child = row;
+            AudioSessionsContainer.Children.Add(card);
+        }
+
+        var radioOn = await Platform.Devices.BluetoothCompanionProvider.IsBluetoothRadioEnabledAsync();
+        var devices = await _service.BluetoothProvider.GetConnectedDevicesAsync();
+        BluetoothDevicesContainer.Children.Clear();
+        BtEmptyText.Text = radioOn
+            ? "No connected Bluetooth peripherals reported."
+            : "Bluetooth is turned off in Windows.";
+        BtEmptyText.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var dev in devices.Take(5))
+        {
+            var btCard = new Border
+            {
+                Padding = new Thickness(10, 6, 10, 6),
+                CornerRadius = new CornerRadius(8),
+                Background = subBgBrush,
+                BorderBrush = subBorderBrush,
+                BorderThickness = new Thickness(1)
+            };
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            row.Children.Add(new TextBlock
+            {
+                Text = $"{dev.Name} ({dev.TransportKind})",
+                FontSize = 11.5,
+                Foreground = primaryBrush,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var batText = new TextBlock
+            {
+                Text = dev.BatteryPercent is int pct ? $"{pct}%" : "Connected",
+                FontSize = 11,
+                Foreground = secondaryBrush
+            };
+            Grid.SetColumn(batText, 1);
+            row.Children.Add(batText);
+
+            btCard.Child = row;
+            BluetoothDevicesContainer.Children.Add(btCard);
+        }
+    }
+
+    private void RefreshDropZoneUi()
+    {
+        var p = ResolvePalette(_effectiveConfig);
+        var shellPalette = ResolveShellPaletteIfFollowing(_effectiveConfig);
+        var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
+        var primaryBrush = new SolidColorBrush(p.PrimaryText);
+        var secondaryBrush = new SolidColorBrush(p.SecondaryText);
+        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+
+        DropZoneItemsContainer.Children.Clear();
+        var items = _service.DropZoneService.Items;
+
+        if (items.Count == 0)
+        {
+            DropZoneItemsContainer.Children.Add(new TextBlock
+            {
+                Text = "Drop files or folders anywhere onto the Dynamic Island to stage them here.",
+                FontSize = 11.5,
+                Foreground = secondaryBrush,
+                TextWrapping = TextWrapping.Wrap
+            });
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            var card = new Border
+            {
+                Padding = new Thickness(10, 7, 10, 7),
+                CornerRadius = new CornerRadius(8),
+                Background = subBgBrush,
+                BorderBrush = subBorderBrush,
+                BorderThickness = new Thickness(1),
+                CanDrag = true
+            };
+
+            card.DragStarting += async (_, args) =>
+            {
+                var deferral = args.GetDeferral();
+                try
+                {
+                    if (item.IsDirectory)
+                    {
+                        var folder = await StorageFolder.GetFolderFromPathAsync(item.FullPath);
+                        args.Data.SetStorageItems([folder]);
+                    }
+                    else
+                    {
+                        var file = await StorageFile.GetFileFromPathAsync(item.FullPath);
+                        args.Data.SetStorageItems([file]);
+                    }
+                    args.Data.RequestedOperation = DataPackageOperation.Copy | DataPackageOperation.Move;
+                }
+                catch { }
+                finally
+                {
+                    deferral.Complete();
+                }
+            };
+
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var sizeLabel = item.IsDirectory ? "Folder" : $"{Math.Max(1, item.SizeBytes / 1024)} KB";
+            var info = new StackPanel();
+            info.Children.Add(new TextBlock { Text = item.FileName, FontSize = 11.5, Foreground = primaryBrush, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(new TextBlock { Text = sizeLabel, FontSize = 10, Foreground = secondaryBrush });
+            row.Children.Add(info);
+
+            var openBtn = new Button { Content = "Open", Padding = new Thickness(7, 2, 7, 2), FontSize = 10.5 };
+            openBtn.Click += (_, _) => _service.ShortcutExecutor.ExecuteTarget(item.FullPath);
+            Grid.SetColumn(openBtn, 1);
+            row.Children.Add(openBtn);
+
+            var remBtn = new Button { Content = "×", Padding = new Thickness(7, 2, 7, 2), FontSize = 10.5 };
+            remBtn.Click += (_, _) => _service.DropZoneService.Remove(item.Id);
+            Grid.SetColumn(remBtn, 2);
+            row.Children.Add(remBtn);
+
+            card.Child = row;
+            DropZoneItemsContainer.Children.Add(card);
+        }
+    }
+
+    private void RenderTelemetry(SystemTelemetrySnapshot t)
+    {
+        MetricCpuText.Text = $"{t.CpuPercent:F0}%";
+        MetricRamText.Text = $"{t.RamPercent:F0}%";
+        MetricRamSubText.Text = $"{t.RamUsedGb:F1}/{t.RamTotalGb:F0} GB";
+        MetricBatteryText.Text = t.BatteryPercent is int pct ? $"{pct}%" : "AC";
+        MetricBatterySubText.Text = t.IsOnAcPower ? "Plugged in" : (t.IsBatterySaverOn ? "Battery Saver" : "On Battery");
+        MetricNetDownText.Text = t.NetworkDownloadKbps >= 1024
+            ? $"↓ {t.NetworkDownloadKbps / 1024.0:F1} MB/s"
+            : $"↓ {t.NetworkDownloadKbps:F0} KB/s";
+        MetricNetUpText.Text = $"↑ {t.NetworkUploadKbps:F0} KB/s";
+        MetricGpuText.Text = t.GpuPercent is double gpu ? $"{gpu:F0}%" : "N/A";
+        MetricTempText.Text = t.TemperatureCelsius is double temp ? $"{temp:F0}°C" : "N/A";
+        MetricTempSubText.Text = t.TemperatureStatusNote;
+    }
+
+    private void UpdateVisualizerBars()
+    {
+        var peak = _service.AudioMeter.GetCurrentPeakLevel();
+        var bars = new[] { VisBar1, VisBar2, VisBar3, VisBar4, VisBar5, VisBar6 };
+        for (var i = 0; i < bars.Length; i++)
+        {
+            var jitter = 0.72 + (_rng.NextDouble() * 0.48);
+            var target = Math.Clamp(peak * VisEnvelope[i] * jitter, 0.06, 1.0);
+            _visLevels[i] += (target - _visLevels[i]) * 0.55;
+            bars[i].Height = Math.Round(3.0 + (_visLevels[i] * 11.0), 1);
+        }
+
+        _visTickCount++;
+        if (_isExpanded && _activeTab == "Live" && MediaCard.Visibility == Visibility.Visible && (_visTickCount % 3) == 0)
+        {
+            var media = _service.MediaProvider.Current;
+            if (media.IsPlaying)
+            {
+                var frac = media.Duration.TotalSeconds > 1
+                    ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
+                    : 0.35;
+                var pal = ResolvePalette(_effectiveConfig);
+                var playedColor = pal.IsLight ? Color.FromArgb(240, 56, 54, 48) : pal.ReadableAccent;
+                var unplayedColor = pal.IsLight ? Color.FromArgb(65, 56, 54, 48) : Color.FromArgb(72, 240, 232, 224);
+                MediaWaveformHost.Child = WaveformPathHelper.BuildOrganicWaveform(290, 22, frac, peak, playedColor, unplayedColor);
+            }
+        }
+    }
+
+    private async Task UpdateThumbnailAsync(Border container, Image image, FontIcon fallbackIcon, Border idleOrb, bool hasGlyphOrArt, byte[]? bytes)
+    {
+        if (bytes is null || bytes.Length == 0)
+        {
+            container.Visibility = Visibility.Collapsed;
+            fallbackIcon.Visibility = hasGlyphOrArt ? Visibility.Visible : Visibility.Collapsed;
+            idleOrb.Visibility = hasGlyphOrArt ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
+
+        try
+        {
+            var bmp = new BitmapImage();
+            using var ras = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(ras.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(bytes);
+                await writer.StoreAsync();
+                writer.DetachStream();
+            }
+
+            ras.Seek(0);
+            await bmp.SetSourceAsync(ras);
+            image.Source = bmp;
+            container.Visibility = Visibility.Visible;
+            fallbackIcon.Visibility = Visibility.Collapsed;
+            idleOrb.Visibility = Visibility.Collapsed;
+        }
+        catch
+        {
+            container.Visibility = Visibility.Collapsed;
+            fallbackIcon.Visibility = hasGlyphOrArt ? Visibility.Visible : Visibility.Collapsed;
+            idleOrb.Visibility = hasGlyphOrArt ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private async Task UpdateExpandedAlbumArtAsync(byte[]? bytes)
+    {
+        if (bytes is null || bytes.Length == 0)
+        {
+            ExpandedAlbumArt.Source = null;
+            return;
+        }
+
+        try
+        {
+            var bmp = new BitmapImage();
+            using var ras = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(ras.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(bytes);
+                await writer.StoreAsync();
+                writer.DetachStream();
+            }
+
+            ras.Seek(0);
+            await bmp.SetSourceAsync(ras);
+            ExpandedAlbumArt.Source = bmp;
+        }
+        catch
+        {
+            ExpandedAlbumArt.Source = null;
+        }
+    }
+
+    private async Task LoadShortcutsAsync()
+    {
+        try
+        {
+            var shortcuts = await _service.PresetStorage.GetCustomShortcutsAsync();
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ShortcutsWrapPanel.Children.Clear();
+                foreach (var sc in shortcuts.Take(5))
+                {
+                    var btn = new Button { Content = sc.Label, Padding = new Thickness(8, 4, 8, 4), FontSize = 11 };
+                    btn.Click += (_, _) => _service.ShortcutExecutor.ExecuteTarget(sc.Target, sc.Arguments);
+                    IslandMotionHelper.AttachTactilePop(btn, () => _effectiveConfig.ExpansionSpeed, pressScale: 0.92f, hoverScale: 1.04f);
+                    ShortcutsWrapPanel.Children.Add(btn);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(nameof(DynamicIslandWindow), $"Failed loading shortcuts: {ex.Message}");
+        }
+    }
+
+    private void RefreshClipboardUi()
+    {
+        ClipboardListPanel.Children.Clear();
+        foreach (var item in _service.ClipboardMonitor.History.Take(3))
+        {
+            var btn = new Button
+            {
+                Content = item.PreviewText,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(8, 4, 8, 4),
+                FontSize = 11
+            };
+            btn.Click += (_, _) =>
+            {
+                var pkg = new DataPackage();
+                pkg.SetText(item.FullText);
+                Clipboard.SetContent(pkg);
+            };
+            IslandMotionHelper.AttachTactilePop(btn, () => _effectiveConfig.ExpansionSpeed, pressScale: 0.96f, hoverScale: 1.02f);
+            ClipboardListPanel.Children.Add(btn);
+        }
+    }
+
+    private void UpdateTelemetrySubscription()
+    {
+        var needVitals = (_isExpanded && _activeTab == "Stats")
+                         || (!_isExpanded && _isShowing && CompactLenses[_compactLensIndex] == "Vitals");
+        if (needVitals)
+        {
+            _telemetrySubscription ??= _service.SharedMonitor.AcquireSubscription();
+            if (_isExpanded && _activeTab == "Stats")
+            {
+                RenderTelemetry(_service.SharedMonitor.LatestSnapshot);
+            }
+        }
+        else
+        {
+            ReleaseTelemetrySubscription();
+        }
+    }
+
+    private void ReleaseTelemetrySubscription()
+    {
+        _telemetrySubscription?.Dispose();
+        _telemetrySubscription = null;
+    }
+
+    private bool IsModuleEnabled(IslandModuleId moduleId) =>
+        _effectiveConfig.Modules.FirstOrDefault(m => m.ModuleId == moduleId)?.IsEnabled ?? true;
+
+    private void RestartAutoCollapseTimer()
+    {
+        _autoCollapseTimer.Stop();
+        if (_isExpanded && _effectiveConfig.AutoCollapseSeconds > 0)
+        {
+            _autoCollapseTimer.Interval = TimeSpan.FromSeconds(_effectiveConfig.AutoCollapseSeconds);
+            _autoCollapseTimer.Start();
+        }
+    }
+
+    private void RefreshCompactIdleLabel()
+    {
+        var lens = CompactLenses[_compactLensIndex];
+        var now = DateTime.Now;
+        var timeStr = App.Services.DesktopShell?.Use24HourClock == true
+            ? now.ToString("HH:mm")
+            : now.ToString("h:mm tt");
+
+        switch (lens)
+        {
+            case "Media":
+            {
+                var media = _service.MediaProvider.Current;
+                CompactTitleText.Text = media.HasActiveSession ? media.Title : "No Media Playing";
+                CompactIdleDateText.Text = media.IsPlaying ? "PLAY" : "MEDIA";
+                CompactGlyphIcon.Glyph = "\uE8D6";
+                break;
+            }
+            case "Vitals":
+            {
+                var t = _service.SharedMonitor.LatestSnapshot;
+                CompactTitleText.Text = $"CPU {t.CpuPercent:F0}% • {t.RamUsedGb:F1}G";
+                CompactIdleDateText.Text = "LIVE";
+                CompactGlyphIcon.Glyph = "\uE9D9";
+                break;
+            }
+            case "Focus":
+            {
+                var running = _service.TimerEngine.IsRunning || _service.TimerEngine.CurrentDisplayTime > TimeSpan.Zero;
+                CompactTitleText.Text = running
+                    ? $"Focus {TimerStopwatchEngine.FormatDuration(_service.TimerEngine.CurrentDisplayTime)}"
+                    : "25:00 Focus";
+                CompactIdleDateText.Text = _service.TimerEngine.IsRunning ? "RUN" : "POMO";
+                CompactGlyphIcon.Glyph = "\uE916";
+                break;
+            }
+            case "Weather":
+            {
+                CompactTitleText.Text = $"26° Clear • {now:ddd}";
+                CompactIdleDateText.Text = "LOCAL";
+                CompactGlyphIcon.Glyph = "\uE753";
+                break;
+            }
+            default:
+            {
+                CompactIdleDateText.Text = now.ToString("ddd d");
+                if (_service.FocusEngine.IsActive)
+                {
+                    CompactTitleText.Text = $"Focus • {timeStr}";
+                    CompactGlyphIcon.Glyph = "\uE708";
+                }
+                else
+                {
+                    CompactTitleText.Text = timeStr;
+                }
+                break;
+            }
+        }
+    }
+
+    private void SwitchExpandedTab(string tab)
+    {
+        _activeTab = tab;
+        LiveTabPanel.Visibility = tab == "Live" ? Visibility.Visible : Visibility.Collapsed;
+        MixerTabPanel.Visibility = tab == "Mixer" ? Visibility.Visible : Visibility.Collapsed;
+        FilesTabPanel.Visibility = tab == "Files" ? Visibility.Visible : Visibility.Collapsed;
+        StatsTabPanel.Visibility = tab == "Stats" ? Visibility.Visible : Visibility.Collapsed;
+        ToolsTabPanel.Visibility = tab == "Tools" ? Visibility.Visible : Visibility.Collapsed;
+
+        UpdateTabButtonStyles(tab);
+        UpdateTelemetrySubscription();
+        if (tab == "Mixer") _ = RefreshMixerAndBluetoothAsync();
+        if (tab == "Files") RefreshDropZoneUi();
+
+        if (_isExpanded)
+        {
+            FrameworkElement activePanel = tab switch
+            {
+                "Mixer" => MixerTabPanel,
+                "Files" => FilesTabPanel,
+                "Stats" => StatsTabPanel,
+                "Tools" => ToolsTabPanel,
+                _ => LiveTabPanel
+            };
+            IslandMotionHelper.AnimateTabReveal(activePanel, _effectiveConfig.ExpansionSpeed);
+        }
+
+        RestartAutoCollapseTimer();
+    }
+
+    private void UpdateTabButtonStyles(string activeTab)
+    {
+        var p = ResolvePalette(_effectiveConfig);
+        var activeBg = new SolidColorBrush(p.Accent);
+        var activeBorder = new SolidColorBrush(p.ReadableAccent);
+        var activeFg = new SolidColorBrush(ColorConversionHelper.IsLightColor(p.Accent)
+            ? Color.FromArgb(255, 9, 37, 28)
+            : Color.FromArgb(255, 248, 234, 220));
+        var idleBg = new SolidColorBrush(Colors.Transparent);
+        var idleBorder = new SolidColorBrush(Colors.Transparent);
+        var idleFg = new SolidColorBrush(p.SecondaryText);
+
+        var tabs = new (string Name, Button Btn)[]
+        {
+            ("Live", TabLiveButton),
+            ("Mixer", TabMixerButton),
+            ("Files", TabFilesButton),
+            ("Stats", TabStatsButton),
+            ("Tools", TabToolsButton)
+        };
+
+        foreach (var (name, btn) in tabs)
+        {
+            var isSelected = string.Equals(name, activeTab, StringComparison.Ordinal);
+            btn.Background = isSelected ? activeBg : idleBg;
+            btn.BorderBrush = isSelected ? activeBorder : idleBorder;
+            btn.BorderThickness = new Thickness(1);
+            btn.Foreground = isSelected ? activeFg : idleFg;
+        }
+    }
+
+    private void RootGrid_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            _isDragOverActive = true;
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            if (!_isExpanded) _service.ToggleExpanded(true);
+        }
+    }
+
+    private void RootGrid_DragLeave(object sender, DragEventArgs e)
+    {
+        _isDragOverActive = false;
+    }
+
+    private async void RootGrid_Drop(object sender, DragEventArgs e)
+    {
+        _isDragOverActive = false;
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+
+        var items = await e.DataView.GetStorageItemsAsync();
+        var paths = items.Select(i => i.Path).Where(p => !string.IsNullOrWhiteSpace(p));
+        _service.DropZoneService.AddPaths(paths);
+        SwitchExpandedTab("Files");
+        if (!_isExpanded) _service.ToggleExpanded(true);
+    }
+
+    private void CompactView_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(CompactView).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (GetCursorPos(out var pt))
+        {
+            _isCompactPointerDown = true;
+            _isCompactDragging = false;
+            _compactDragStartCursor = pt;
+            _compactDragStartWinPos = AppWindow.Position;
+            CompactView.CapturePointer(e.Pointer);
+        }
+        else
+        {
+            _service.ToggleExpanded(true);
+        }
+    }
+
+    private void CompactView_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isCompactPointerDown || !GetCursorPos(out var pt))
+        {
+            return;
+        }
+
+        var dx = pt.X - _compactDragStartCursor.X;
+        var dy = pt.Y - _compactDragStartCursor.Y;
+        if (!_isCompactDragging && (Math.Abs(dx) >= 6 || Math.Abs(dy) >= 6))
+        {
+            _isCompactDragging = true;
+        }
+
+        if (_isCompactDragging)
+        {
+            _hasCustomDraggedPos = true;
+            AppWindow.Move(new PointInt32(_compactDragStartWinPos.X + dx, _compactDragStartWinPos.Y + dy));
+        }
+    }
+
+    private void CompactView_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isCompactPointerDown)
+        {
+            return;
+        }
+
+        var wasDragging = _isCompactDragging;
+        _isCompactPointerDown = false;
+        _isCompactDragging = false;
+        CompactView.ReleasePointerCapture(e.Pointer);
+
+        if (!wasDragging)
+        {
+            ExpandToPreferredLensTab();
+        }
+    }
+
+    private void ExpandToPreferredLensTab()
+    {
+        _activeTab = CompactLenses[_compactLensIndex] switch
+        {
+            "Vitals" => "Stats",
+            "Focus" => "Tools",
+            _ => "Live"
+        };
+        _service.ToggleExpanded(true);
+    }
+
+    private void CompactView_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if ((DateTimeOffset.UtcNow - _lastWheelSwitchUtc).TotalMilliseconds < 150) return;
+        var delta = e.GetCurrentPoint(CompactView).Properties.MouseWheelDelta;
+        if (delta == 0) return;
+
+        e.Handled = true;
+        _lastWheelSwitchUtc = DateTimeOffset.UtcNow;
+        var step = delta < 0 ? 1 : -1;
+        _compactLensIndex = (_compactLensIndex + step + CompactLenses.Length) % CompactLenses.Length;
+
+        UpdateTelemetrySubscription();
+        RefreshAllContent();
+        IslandMotionHelper.AnimateLensSwitch(CompactTitleText, _effectiveConfig.ExpansionSpeed, next: delta < 0);
+        IslandMotionHelper.AnimateLensSwitch(CompactIdleDateBadge, _effectiveConfig.ExpansionSpeed, next: delta < 0);
+    }
+
+    private void SegmentedTrackBorder_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isExpanded || (DateTimeOffset.UtcNow - _lastWheelSwitchUtc).TotalMilliseconds < 160) return;
+        var delta = e.GetCurrentPoint(SegmentedTrackBorder).Properties.MouseWheelDelta;
+        if (delta == 0) return;
+
+        e.Handled = true;
+        _lastWheelSwitchUtc = DateTimeOffset.UtcNow;
+        var idx = Array.IndexOf(ExpandedTabs, _activeTab);
+        if (idx < 0) idx = 0;
+        var step = delta < 0 ? 1 : -1;
+        var nextTab = ExpandedTabs[(idx + step + ExpandedTabs.Length) % ExpandedTabs.Length];
+        SwitchExpandedTab(nextTab);
+    }
+
+    private void CompactView_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        _isCompactPointerDown = false;
+        _isCompactDragging = false;
+    }
+
+    private void CollapseButton_Click(object sender, RoutedEventArgs e) => _service.ToggleExpanded(false);
+    private async void HideButton_Click(object sender, RoutedEventArgs e) => await _service.SetIslandVisibleAsync(false);
+
+    private void RootGrid_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        _isPointerHovering = true;
+        _autoCollapseTimer.Stop();
+        ApplyAppearance();
+
+        if (!_isExpanded && _effectiveConfig.ExpandOnHover && !_isCompactDragging)
+        {
+            _hoverExpandTimer.Stop();
+            _hoverExpandTimer.Start();
+        }
+    }
+
+    private void RootGrid_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _isPointerHovering = false;
+        _hoverExpandTimer.Stop();
+        ApplyAppearance();
+        RestartAutoCollapseTimer();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out POINT lpPoint);
+
+    private void TabLive_Click(object sender, RoutedEventArgs e) => SwitchExpandedTab("Live");
+    private void TabMixer_Click(object sender, RoutedEventArgs e) => SwitchExpandedTab("Mixer");
+    private void TabFiles_Click(object sender, RoutedEventArgs e) => SwitchExpandedTab("Files");
+    private void TabStats_Click(object sender, RoutedEventArgs e) => SwitchExpandedTab("Stats");
+    private void TabTools_Click(object sender, RoutedEventArgs e) => SwitchExpandedTab("Tools");
+
+    private async void RefreshMixerAndBt_Click(object sender, RoutedEventArgs e) => await RefreshMixerAndBluetoothAsync();
+    private void ClearDropZone_Click(object sender, RoutedEventArgs e) => _service.DropZoneService.Clear();
+
+    private void FocusQuickButton_Click(object sender, RoutedEventArgs e) => _service.FocusEngine.Toggle();
+    private async void PrevMedia_Click(object sender, RoutedEventArgs e) => await _service.MediaProvider.PreviousTrackAsync();
+    private async void PlayPauseMedia_Click(object sender, RoutedEventArgs e) => await _service.MediaProvider.TogglePlayPauseAsync();
+    private async void NextMedia_Click(object sender, RoutedEventArgs e) => await _service.MediaProvider.NextTrackAsync();
+    private void CompactUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        App.Services.DesktopShell?.TogglePopup(ShellPopupKind.Updates, this);
+    }
+
+    private static string FormatShortTime(TimeSpan ts) =>
+        ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss");
+
+    private void ExpandLyrics_Click(object sender, RoutedEventArgs e) => App.Services.DesktopShell?.ShowLyricsOverlay();
+
+    private void TimerPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string minsStr } && int.TryParse(minsStr, out var mins))
+        {
+            _service.TimerEngine.ConfigureCountdown(TimeSpan.FromMinutes(mins));
+            _service.TimerEngine.StartOrResume();
+        }
+    }
+
+    private void StopwatchMode_Click(object sender, RoutedEventArgs e)
+    {
+        _service.TimerEngine.ConfigureStopwatch();
+        _service.TimerEngine.StartOrResume();
+    }
+
+    private void TimerStartPause_Click(object sender, RoutedEventArgs e)
+    {
+        if (_service.TimerEngine.IsRunning) _service.TimerEngine.Pause();
+        else _service.TimerEngine.StartOrResume();
+    }
+
+    private void TimerReset_Click(object sender, RoutedEventArgs e) => _service.TimerEngine.StopAndReset();
+    private void CalcEval_Click(object sender, RoutedEventArgs e) => EvaluateCalculator();
+
+    private void CalcInputBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter) EvaluateCalculator();
+    }
+
+    private void EvaluateCalculator()
+    {
+        var (ok, _, display) = QuickCalculatorEngine.Evaluate(CalcInputBox.Text);
+        CalcResultText.Visibility = Visibility.Visible;
+        CalcResultText.Text = ok ? $"= {display}" : display;
+    }
+
+    private void Screenshot_Click(object sender, RoutedEventArgs e)
+    {
+        _service.ToggleExpanded(false);
+        _ = _service.ShortcutExecutor.TriggerScreenshotOverlay();
+    }
+
+    private void ClearClipboard_Click(object sender, RoutedEventArgs e) => _service.ClipboardMonitor.ClearHistory();
+
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (!_allowClose)
+        {
+            args.Cancel = true;
+            HideIsland();
+        }
+    }
+}

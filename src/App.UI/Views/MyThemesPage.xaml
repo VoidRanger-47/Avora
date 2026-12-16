@@ -1,0 +1,93 @@
+<Page
+    x:Class="WinPersonalization.App.Views.MyThemesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:WinPersonalization.App.Controls"
+    xmlns:models="using:WinPersonalization.Core.Models">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
+            <StackPanel Spacing="4">
+                <TextBlock Text="My Themes" Style="{StaticResource StudioPageTitleStyle}" />
+                <TextBlock
+                    Text="Browse themes stored in SQLite, preview layouts, duplicate customizations, and inspect structured v1.0.0 JSON manifests."
+                    Style="{StaticResource StudioBodySecondaryStyle}" />
+            </StackPanel>
+
+            <controls:PhaseStatusBanner
+                Title="Local Theme Library &amp; Windows Apply"
+                PhaseLabel="SQLite + v1.0.0 Schema"
+                Description="Starter, Studio-saved, Composer-mixed, and imported themes are stored locally in SQLite with automatic OS rollback snapshots before applying." />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="320" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Theme List -->
+                <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Stored Themes" Style="{StaticResource StudioSectionTitleStyle}" />
+                        <ListView
+                            x:Name="ThemesListView"
+                            SelectionMode="Single"
+                            SelectionChanged="ThemesListView_SelectionChanged">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="models:ThemeManifest">
+                                    <StackPanel Padding="4,8" Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource StudioBodyStrongStyle}" />
+                                        <TextBlock Text="{x:Bind Category}" Style="{StaticResource StudioCaptionStyle}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
+
+                <!-- Inspector + Preview -->
+                <StackPanel Grid.Column="1" Spacing="16">
+                    <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock x:Name="SelectedThemeTitle" Style="{StaticResource StudioSectionTitleStyle}" />
+                                    <TextBlock x:Name="SelectedThemeMeta" Style="{StaticResource StudioCaptionStyle}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Set Active" Click="ActivateButton_Click" />
+                                    <Button Content="Apply to Windows" Click="ApplyToWindowsButton_Click" />
+                                    <Button Content="Rollback OS" Click="RollbackOsButton_Click" />
+                                    <Button Content="Edit in Studio" Click="EditStudioButton_Click" />
+                                    <Button Content="Duplicate" Click="DuplicateButton_Click" />
+                                    <Button x:Name="DeleteThemeButton" Content="Delete" Click="DeleteButton_Click" />
+                                </StackPanel>
+                            </Grid>
+
+                            <controls:DesktopPreviewControl x:Name="ThemePreviewControl" ShowCapabilityBadges="False" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Structured JSON Manifest (v1.0.0)" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Auto">
+                                <TextBox
+                                    x:Name="JsonManifestTextBox"
+                                    IsReadOnly="True"
+                                    AcceptsReturn="True"
+                                    FontFamily="Cascadia Mono, Consolas"
+                                    FontSize="11.5"
+                                    BorderThickness="0"
+                                    Background="Transparent" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock x:Name="StatusText" Style="{StaticResource StudioCaptionStyle}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

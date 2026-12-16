@@ -1,0 +1,86 @@
+<Window
+    x:Class="WinPersonalization.App.FloatingHud.GamingHudWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:island="using:WinPersonalization.App.FloatingIsland">
+
+    <Window.SystemBackdrop>
+        <island:TransparentIslandBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid" Background="Transparent">
+        <Border
+            x:Name="HudContainer"
+            Background="#EB09251C"
+            BorderBrush="#4DF3D2AF"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="12,8">
+            <StackPanel Spacing="6">
+                <!-- Draggable Header -->
+                <Grid
+                    x:Name="HeaderDragArea"
+                    ColumnDefinitions="Auto,*,Auto"
+                    ColumnSpacing="8"
+                    Background="Transparent"
+                    PointerPressed="HeaderDragArea_PointerPressed"
+                    PointerMoved="HeaderDragArea_PointerMoved"
+                    PointerReleased="HeaderDragArea_PointerReleased"
+                    PointerCaptureLost="HeaderDragArea_PointerCaptureLost">
+                    <FontIcon x:Name="HudHeaderIcon" Glyph="&#xE7FC;" FontSize="12" Foreground="#F3D2AF" VerticalAlignment="Center" />
+                    <TextBlock
+                        x:Name="SessionTitleText"
+                        Grid.Column="1"
+                        Text="Gaming HUD • Idle"
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Foreground="#F8EADC"
+                        TextTrimming="CharacterEllipsis"
+                        VerticalAlignment="Center" />
+                    <Button
+                        x:Name="HudCloseButton"
+                        Grid.Column="2"
+                        Content="×"
+                        Padding="6,1"
+                        FontSize="11"
+                        Foreground="#F3D2AF"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ToolTipService.ToolTip="Hide Gaming HUD"
+                        Click="HideHud_Click" />
+                </Grid>
+
+                <!-- Telemetry Strip -->
+                <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="1">
+                        <TextBlock x:Name="CpuLabelText" Text="CPU" FontSize="10" Foreground="#F3D2AF" />
+                        <TextBlock x:Name="CpuValueText" Text="--%" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8EADC" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="1">
+                        <TextBlock x:Name="GpuLabelText" Text="GPU" FontSize="10" Foreground="#F3D2AF" />
+                        <TextBlock x:Name="GpuValueText" Text="N/A" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8EADC" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="1">
+                        <TextBlock x:Name="RamLabelText" Text="RAM" FontSize="10" Foreground="#F3D2AF" />
+                        <TextBlock x:Name="RamValueText" Text="--%" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8EADC" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Spacing="1">
+                        <TextBlock x:Name="TempLabelText" Text="TEMP" FontSize="10" Foreground="#F3D2AF" />
+                        <TextBlock x:Name="TempValueText" Text="N/A" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8EADC" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Spacing="1">
+                        <TextBlock x:Name="NetLabelText" Text="NET DN" FontSize="10" Foreground="#F3D2AF" />
+                        <TextBlock x:Name="NetValueText" Text="0 KB/s" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8EADC" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock
+                    x:Name="CapabilityFooterText"
+                    Text="FPS unavailable — optional DXGI/PresentMon ETW adapter required (zero injection)"
+                    FontSize="10"
+                    Foreground="#DFC3A5"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

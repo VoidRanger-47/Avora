@@ -1,0 +1,150 @@
+<Page
+    x:Class="WinPersonalization.App.Views.DeveloperPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:WinPersonalization.App.Controls"
+    xmlns:local="using:WinPersonalization.App.Views">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
+
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Developer Companion &amp; Local Repository Inspector" Style="{StaticResource StudioPageTitleStyle}" />
+                    <TextBlock
+                        Text="Track coding agents (Claude Code, OpenAI Codex, CI builds) through the Universal Activity Engine and run read-only local Git repository checks offline."
+                        Style="{StaticResource StudioBodySecondaryStyle}" />
+                </StackPanel>
+                <controls:CapabilityBadge Grid.Column="1" Tier="OfficialApi" CustomText="Named Pipe IPC + Read-Only Git" />
+            </Grid>
+
+            <InfoBar
+                x:Name="StatusInfoBar"
+                IsOpen="False"
+                IsClosable="True"
+                Severity="Informational" />
+
+            <!-- Local Named-Pipe IPC Summary -->
+            <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Local Activity Pipe Endpoint" Style="{StaticResource StudioSectionTitleStyle}" />
+                    <TextBlock x:Name="IpcEndpointText" Style="{StaticResource StudioMonoValueStyle}" />
+                    <TextBlock
+                        Text="External scripts and IDE hooks can publish JSON payloads offline to this current-user Named Pipe without opening network ports."
+                        Style="{StaticResource StudioCaptionStyle}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Coding Agent Tracker | Git Repository Inspector -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Publish & Track Coding Agent Sessions -->
+                <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Coding Agent &amp; Build Session Tracker" Style="{StaticResource StudioSectionTitleStyle}" />
+
+                        <ComboBox
+                            x:Name="AgentCombo"
+                            Header="Agent / Tool"
+                            IsEditable="True"
+                            HorizontalAlignment="Stretch">
+                            <ComboBoxItem Content="Claude Code" IsSelected="True" />
+                            <ComboBoxItem Content="OpenAI Codex" />
+                            <ComboBoxItem Content="GitHub Copilot" />
+                            <ComboBoxItem Content="dotnet build / test" />
+                        </ComboBox>
+
+                        <TextBox
+                            x:Name="RepoNameBox"
+                            Header="Workspace / Repository"
+                            Text="os_uiux" />
+
+                        <TextBox
+                            x:Name="AgentStatusBox"
+                            Header="Current Task / Status"
+                            Text="Running solution build and unit tests" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Style="{StaticResource AccentButtonStyle}" Content="Track Active" Click="TrackActive_Click" />
+                            <Button Content="Mark Completed" Click="TrackCompleted_Click" />
+                            <Button Content="Mark Failed" Click="TrackFailed_Click" />
+                        </StackPanel>
+
+                        <TextBlock Text="Recent Tracked Sessions (Synced to Dynamic Island &amp; Activity Hub)" Style="{StaticResource StudioBodyStrongStyle}" Margin="0,6,0,0" />
+                        <ItemsControl x:Name="SessionsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:DeveloperSessionRow">
+                                    <Border
+                                        Padding="12,8"
+                                        Margin="0,0,0,8"
+                                        CornerRadius="6"
+                                        Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                                        BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                                        BorderThickness="1">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{x:Bind Header}" Style="{StaticResource StudioBodyStrongStyle}" />
+                                                <TextBlock Text="{x:Bind StatusText}" Style="{StaticResource StudioCaptionStyle}" />
+                                            </StackPanel>
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{x:Bind StateText}"
+                                                Style="{StaticResource StudioMonoValueStyle}"
+                                                VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="NoSessionsText" Text="No coding-agent sessions tracked in this run yet." Style="{StaticResource StudioCaptionStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: Read-Only Local Git Repository Inspector -->
+                <Border Grid.Column="1" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Read-Only Local Git Repository Inspector" Style="{StaticResource StudioSectionTitleStyle}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox
+                                x:Name="GitRepoPathBox"
+                                Header="Local Repository Folder"
+                                PlaceholderText="C:\path\to\repo" />
+                            <Button
+                                Grid.Column="1"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Content="Inspect Git"
+                                VerticalAlignment="Bottom"
+                                Click="InspectGit_Click" />
+                        </Grid>
+
+                        <Border
+                            Padding="12"
+                            CornerRadius="6"
+                            Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                            BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                            BorderThickness="1">
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="GitBranchSummaryText" Text="Not inspected yet" Style="{StaticResource StudioBodyStrongStyle}" />
+                                <TextBlock x:Name="GitStatusDetailText" Text="Executes read-only 'git status --short --branch' locally with no network access." Style="{StaticResource StudioCaptionStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <ItemsControl x:Name="GitChangesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{x:Bind}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Margin="0,2" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

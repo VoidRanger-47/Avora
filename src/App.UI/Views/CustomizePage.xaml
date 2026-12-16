@@ -1,0 +1,62 @@
+<Page
+    x:Class="WinPersonalization.App.Views.CustomizePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:WinPersonalization.App.Controls">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Theme Component Composer" Style="{StaticResource StudioPageTitleStyle}" />
+                    <TextBlock
+                        Text="Mix and match independent components across themes—combine Colors from Theme A, Typography from Theme B, Window Chrome from Theme C, and pair any Dynamic Island preset."
+                        Style="{StaticResource StudioBodySecondaryStyle}" />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Content="Save &amp; Activate Composed Theme"
+                    VerticalAlignment="Center"
+                    Click="SaveComposed_Click" />
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="360" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Component Sources" Style="{StaticResource StudioSectionTitleStyle}" />
+
+                        <TextBox x:Name="ComposedNameBox" Header="Composed Theme Name" Text="Custom Mixed Theme" />
+
+                        <ComboBox x:Name="ColorsSourceCombo" Header="Colors &amp; Palette" DisplayMemberPath="Name" HorizontalAlignment="Stretch" SelectionChanged="SourceCombo_SelectionChanged" />
+                        <ComboBox x:Name="TypographySourceCombo" Header="Typography" DisplayMemberPath="Name" HorizontalAlignment="Stretch" SelectionChanged="SourceCombo_SelectionChanged" />
+                        <ComboBox x:Name="WindowSourceCombo" Header="Window Chrome &amp; Transparency" DisplayMemberPath="Name" HorizontalAlignment="Stretch" SelectionChanged="SourceCombo_SelectionChanged" />
+                        <ComboBox x:Name="WallpaperSourceCombo" Header="Wallpaper Tone" DisplayMemberPath="Name" HorizontalAlignment="Stretch" SelectionChanged="SourceCombo_SelectionChanged" />
+                        <ComboBox x:Name="WidgetsSourceCombo" Header="Widget Styling" DisplayMemberPath="Name" HorizontalAlignment="Stretch" SelectionChanged="SourceCombo_SelectionChanged" />
+                        <ComboBox x:Name="IslandPresetCombo" Header="Paired Dynamic Island Preset" DisplayMemberPath="Name" HorizontalAlignment="Stretch" SelectionChanged="IslandPresetCombo_SelectionChanged" />
+
+                        <Border Style="{StaticResource StudioElevatedCardStyle}">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Compatibility &amp; Contrast Check" Style="{StaticResource StudioCaptionStyle}" />
+                                <TextBlock x:Name="DependencyNoteText" Style="{StaticResource StudioBodySecondaryStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Live Composed Preview" Style="{StaticResource StudioSectionTitleStyle}" />
+                        <controls:DesktopPreviewControl x:Name="ComposedPreviewControl" />
+                        <TextBlock x:Name="StatusText" Style="{StaticResource StudioCaptionStyle}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

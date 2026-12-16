@@ -1,0 +1,48 @@
+<UserControl
+    x:Class="WinPersonalization.App.Controls.PhaseStatusBanner"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border
+        Background="{ThemeResource StudioSurfacePrimaryBrush}"
+        BorderBrush="{ThemeResource StudioCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="8"
+        Padding="16,14">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+            <Border
+                Width="32"
+                Height="32"
+                CornerRadius="6"
+                Background="{ThemeResource StudioAccentSubtleBrush}"
+                VerticalAlignment="Top">
+                <FontIcon
+                    Glyph="&#xE946;"
+                    FontSize="15"
+                    Foreground="{ThemeResource StudioAccentBrush}" />
+            </Border>
+
+            <StackPanel Grid.Column="1" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock
+                        x:Name="TitleText"
+                        Style="{StaticResource StudioBodyStrongStyle}"
+                        VerticalAlignment="Center" />
+                    <Border
+                        Padding="7,2"
+                        CornerRadius="4"
+                        Background="{ThemeResource StudioSurfaceSubtleBrush}">
+                        <TextBlock
+                            x:Name="PhaseBadgeText"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock
+                    x:Name="DescriptionText"
+                    Style="{StaticResource StudioBodySecondaryStyle}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

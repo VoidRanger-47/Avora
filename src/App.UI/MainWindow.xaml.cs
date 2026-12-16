@@ -1,0 +1,308 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
+using WinPersonalization.App.Controls;
+using WinPersonalization.App.Helpers;
+using WinPersonalization.App.ViewModels;
+using WinPersonalization.Core;
+using WinPersonalization.Core.Interfaces;
+using WinPersonalization.Core.Models;
+using WinPersonalization.Platform.Performance;
+using WinRT.Interop;
+
+namespace WinPersonalization.App;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly AppServices _services;
+    private readonly MainShellViewModel _viewModel;
+    private bool _isSyncingSelection;
+
+    public MainWindow(AppServices services)
+    {
+        _services = services;
+        _viewModel = services.CreateMainShellViewModel();
+
+        InitializeComponent();
+
+        Title = AppMetadata.ApplicationDisplayName;
+        TitleBarAppName.Text = AppMetadata.CompactDisplayName;
+
+        ConfigureWindowChrome();
+
+        _services.AppearanceService.AttachWindow(this, RootShellGrid);
+        _services.NavigationService.AttachFrame(ContentFrame);
+        _services.AttachFloatingControllers(DispatcherQueue);
+        _services.DesktopShell?.AttachStudioWindow(this);
+        _services.NavigationService.Navigated += OnNavigated;
+        _services.ThemeEngine.ActiveThemeChanged += (_, theme) =>
+        {
+            DispatcherQueue.TryEnqueue(() => TitleBarActiveThemeText.Text = $"Active: {theme.Name}");
+        };
+        _services.ThemeEngine.PreviewThemeChanged += (_, theme) =>
+        {
+            DispatcherQueue.TryEnqueue(() => TitleBarActiveThemeText.Text = $"Preview: {theme.Name}");
+        };
+        _services.DynamicIslandService.VisibilityChanged += (_, visible) =>
+        {
+            DispatcherQueue.TryEnqueue(() => UpdateTitleBarIslandPill(visible));
+        };
+
+        var hotkeys = _services.ResolvePhaseService<IGlobalHotkeyService>();
+        if (hotkeys is not null)
+        {
+            hotkeys.AttachWindow(WindowNative.GetWindowHandle(this));
+            hotkeys.HotkeyPressed += OnGlobalHotkeyPressed;
+            hotkeys.RegisterDefaultHotkeys();
+        }
+
+        RootShellGrid.Loaded += async (_, _) => await InitializeShellAsync();
+        RootShellGrid.SizeChanged += (_, _) => UpdateTitleBarInsets();
+        Closed += (_, _) => _services.DisposeFloatingControllers();
+        if (AppWindow is not null)
+        {
+            AppWindow.Changed += OnMainWindowChanged;
+        }
+    }
+
+    private void OnMainWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidPresenterChange &&
+            sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+        {
+            ProcessMemoryOptimizer.TrimWorkingSet(includeGcCollect: true, compactLargeObjectHeap: true, force: true);
+        }
+    }
+
+    private bool _isCommandDialogOpen;
+
+    private void ConfigureWindowChrome()
+    {
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
+        if (AppWindow is not null)
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var scale = Helpers.WindowChromeUtility.GetScaleForWindow(hwnd, null);
+            var areas = Helpers.WindowChromeUtility.GetOrderedDisplayAreas();
+            var work = areas.Count > 0 ? areas[0].WorkArea : DisplayArea.Primary.WorkArea;
+            var targetW = Math.Clamp((int)Math.Round(1180 * scale), 960, (int)Math.Round(work.Width * 0.94));
+            var targetH = Math.Clamp((int)Math.Round(760 * scale), 640, (int)Math.Round(work.Height * 0.94));
+            AppWindow.Resize(new SizeInt32(targetW, targetH));
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.IsMaximizable = true;
+                presenter.IsMinimizable = true;
+            }
+        }
+    }
+
+    private async Task InitializeShellAsync()
+    {
+        UpdateTitleBarInsets();
+        await _viewModel.InitializeAsync();
+
+        TitleBarActiveThemeText.Text = $"Active: {_services.ThemeEngine.ActiveTheme.Name}";
+        UpdateTitleBarIslandPill(_services.DynamicIslandService.IsIslandVisible);
+        SelectNavItem("Home");
+        _services.NavigationService.NavigateTo("Home");
+
+        if (Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--audit-pages", StringComparison.OrdinalIgnoreCase)))
+        {
+            var settings = await _services.SettingsStore.LoadAsync();
+            var labeled = AccessibilityAuditHelper.ApplyAndAuditTree(RootShellGrid, settings.Accessibility);
+            _services.Logger.Info(nameof(MainWindow), $"AUDIT_ACCESSIBILITY labeledControls={labeled} reduceMotion={settings.Accessibility.ReduceMotion}");
+            await RunPageAuditAsync();
+        }
+        else
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (args[i].Equals("--look-style", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
+                    Enum.TryParse<ShellStylePreset>(args[i + 1], ignoreCase: true, out var stylePreset) &&
+                    _services.DesktopShell is not null)
+                {
+                    var preferLight = args.Any(a => string.Equals(a, "--light-mode", StringComparison.OrdinalIgnoreCase))
+                        || (!args.Any(a => string.Equals(a, "--dark-mode", StringComparison.OrdinalIgnoreCase))
+                            && stylePreset == ShellStylePreset.WabiSabi);
+                    var applyWallpaper = args.Any(a => string.Equals(a, "--apply-wallpaper", StringComparison.OrdinalIgnoreCase));
+                    await _services.DesktopShell.ApplyLookStyleAsync(stylePreset, lightMode: preferLight, applyGeneratedWallpaper: applyWallpaper);
+                    TitleBarActiveThemeText.Text = $"Active: {_services.ThemeEngine.ActiveTheme.Name}";
+                }
+                else if (args[i].Equals("--open-popup", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
+                         Enum.TryParse<Services.ShellPopupKind>(args[i + 1], ignoreCase: true, out var popupKind) &&
+                         _services.DesktopShell is not null)
+                {
+                    var anchor = popupKind == Services.ShellPopupKind.Apps
+                        ? _services.ResolvePhaseService<FloatingDock.AppDockWindow>() as Window ?? this
+                        : this;
+                    _services.DesktopShell.TogglePopup(popupKind, anchor);
+                }
+            }
+
+            if (args.Any(a => string.Equals(a, "--expand-island", StringComparison.OrdinalIgnoreCase)))
+            {
+                _services.DynamicIslandService.ToggleExpanded(true);
+            }
+        }
+
+        var loadedSettings = await _services.SettingsStore.LoadAsync();
+        _ = AccessibilityAuditHelper.ApplyAndAuditTree(RootShellGrid, loadedSettings.Accessibility);
+        ProcessMemoryOptimizer.ScheduleDelayedTrim(delayMs: 2600, compactLargeObjectHeap: true);
+    }
+
+    private void OnGlobalHotkeyPressed(object? sender, HotkeyAction action)
+    {
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            switch (action)
+            {
+                case HotkeyAction.OpenCommandPalette:
+                    Activate();
+                    await OpenCommandPaletteAsync();
+                    break;
+
+                case HotkeyAction.ToggleDynamicIsland:
+                    await _services.DynamicIslandService.SetIslandVisibleAsync(!_services.DynamicIslandService.IsIslandVisible);
+                    break;
+
+                case HotkeyAction.ToggleTopShellBars:
+                    if (_services.DesktopShell is not null)
+                    {
+                        await _services.DesktopShell.SetTopShellBarsVisibleAsync(!_services.DesktopShell.AreBarsVisible);
+                    }
+                    break;
+            }
+        });
+    }
+
+    private async Task RunPageAuditAsync()
+    {
+        var tags = new[]
+        {
+            "DynamicIsland", "ActivityHub", "ThemeStudio", "MyThemes", "Customize",
+            "DesktopModes", "Widgets", "Wallpapers", "Productivity", "Automation",
+            "Gaming", "Developer", "DeviceHub", "Plugins", "Marketplace", "Settings", "Home"
+        };
+
+        foreach (var tag in tags)
+        {
+            _services.NavigationService.NavigateTo(tag);
+            await Task.Delay(180);
+        }
+
+        await _services.DynamicIslandService.SetIslandVisibleAsync(true);
+        await Task.Delay(250);
+        _services.DynamicIslandService.ToggleExpanded(true);
+        await Task.Delay(250);
+        _services.DynamicIslandService.ToggleExpanded(false);
+        await Task.Delay(150);
+
+        _services.Logger.Info(nameof(MainWindow), $"AUDIT_PAGES_OK visited={tags.Length} islandVisible={_services.DynamicIslandService.IsIslandVisible}");
+        Close();
+    }
+
+    private void UpdateTitleBarIslandPill(bool visible)
+    {
+        TitleBarIslandText.Text = visible ? "Island: On" : "Island: Off";
+        var dotBrushKey = visible ? "StudioSuccessDotBrush" : "StudioTextMutedBrush";
+        if (Application.Current.Resources.TryGetValue(dotBrushKey, out var brushObj) && brushObj is Brush brush)
+        {
+            TitleBarIslandDot.Fill = brush;
+        }
+    }
+
+    private async void TitleBarIslandToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var next = !_services.DynamicIslandService.IsIslandVisible;
+        await _services.DynamicIslandService.SetIslandVisibleAsync(next);
+        UpdateTitleBarIslandPill(_services.DynamicIslandService.IsIslandVisible);
+    }
+
+    private async void OpenCommandPalette_Click(object sender, RoutedEventArgs e) =>
+        await OpenCommandPaletteAsync();
+
+    private async void CommandPaletteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await OpenCommandPaletteAsync();
+    }
+
+    public async Task OpenCommandPaletteAsync()
+    {
+        if (_isCommandDialogOpen || RootShellGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        _isCommandDialogOpen = true;
+        try
+        {
+            var palette = _services.ResolvePhaseService<ICommandPaletteService>();
+            var dialog = new CommandPaletteDialog(palette)
+            {
+                XamlRoot = RootShellGrid.XamlRoot
+            };
+            await dialog.ShowAsync();
+        }
+        finally
+        {
+            _isCommandDialogOpen = false;
+        }
+    }
+
+    private void UpdateTitleBarInsets()
+    {
+        if (AppWindow?.TitleBar is not null)
+        {
+            var rightInset = Math.Max(144, AppWindow.TitleBar.RightInset + 16);
+            TitleBarContainer.Padding = new Thickness(16, 0, rightInset, 0);
+        }
+    }
+
+    private void RootNavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (_isSyncingSelection)
+        {
+            return;
+        }
+
+        if (args.SelectedItemContainer?.Tag is string tag)
+        {
+            _services.NavigationService.NavigateTo(tag);
+        }
+    }
+
+    private async void OnNavigated(object? sender, string pageTag)
+    {
+        SelectNavItem(pageTag);
+        var settings = await _services.SettingsStore.LoadAsync();
+        _ = AccessibilityAuditHelper.ApplyAndAuditTree(RootShellGrid, settings.Accessibility);
+    }
+
+    private void SelectNavItem(string tag)
+    {
+        _isSyncingSelection = true;
+        try
+        {
+            foreach (var item in RootNavigationView.MenuItems.OfType<NavigationViewItem>()
+                         .Concat(RootNavigationView.FooterMenuItems.OfType<NavigationViewItem>()))
+            {
+                if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    RootNavigationView.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _isSyncingSelection = false;
+        }
+    }
+}
