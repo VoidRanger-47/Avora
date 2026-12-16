@@ -745,7 +745,7 @@ public sealed partial class DynamicIslandWindow : Window
             PlayPauseGlyph.Glyph = media.IsPlaying ? "\uE769" : "\uE768";
 
             UpdateMediaTimelineVisuals(media);
-            LrcLyricsHelper.TryAutoLoadLocalSidecar(media.Title, media.Artist);
+            _ = LrcLyricsHelper.EnsureLyricsForTrackAsync(media.Title, media.Artist, media.AlbumTitle, media.Duration);
             RenderInlineLyrics(GetLiveMediaPosition(media));
             _ = UpdateExpandedAlbumArtAsync(media.ThumbnailBytes);
         }
@@ -1670,13 +1670,13 @@ public sealed partial class DynamicIslandWindow : Window
     private void LyricsOffsetMinus_Click(object sender, RoutedEventArgs e)
     {
         LrcLyricsHelper.NudgeOffset(-0.25);
-        RenderInlineLyrics(_service.MediaProvider.Current.Position);
+        RenderInlineLyrics(GetLiveMediaPosition(_service.MediaProvider.Current));
     }
 
     private void LyricsOffsetPlus_Click(object sender, RoutedEventArgs e)
     {
         LrcLyricsHelper.NudgeOffset(0.25);
-        RenderInlineLyrics(_service.MediaProvider.Current.Position);
+        RenderInlineLyrics(GetLiveMediaPosition(_service.MediaProvider.Current));
     }
 
     private async void LoadInlineLrc_Click(object sender, RoutedEventArgs e)
@@ -1700,8 +1700,12 @@ public sealed partial class DynamicIslandWindow : Window
         var (prev, curr, next, hasLyrics) = LrcLyricsHelper.GetThreeLineTriplet(position);
         if (!hasLyrics)
         {
+            var current = _service.MediaProvider.Current;
+            var fetching = LrcLyricsHelper.IsFetchingForTrack(current.Title, current.Artist);
             LyricPrevText.Text = string.Empty;
-            LyricCurrentText.Text = "Load a local .LRC file to sync live lyrics";
+            LyricCurrentText.Text = fetching
+                ? "Fetching synced lyrics..."
+                : "No synced lyrics found — click ☰ to load local .LRC";
             LyricNextText.Text = string.Empty;
             return;
         }

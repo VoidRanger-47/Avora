@@ -211,7 +211,7 @@
                                     </LinearGradientBrush>
                                 </Border.BorderBrush>
 
-                                <StackPanel Spacing="10">
+                                <StackPanel Spacing="6">
                                     <!-- Top Row: Peeking Vinyl + Album Cover | Source Pill + Offset + Visualizer + Title/Artist -->
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                                         <!-- Peeking Vinyl + Album Art Sleeve -->
@@ -335,22 +335,22 @@
                                     </Grid>
 
                                     <!-- 3-Line Centered Synced Lyrics Stage + Subtle Transport Pill -->
-                                    <StackPanel Spacing="3" Margin="0,2,0,0">
-                                        <TextBlock x:Name="LyricPrevText" Text="" FontSize="12" Foreground="#78C2D6EE" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock x:Name="LyricCurrentText" Text="Click the lyrics button above to sync a local .LRC file" FontSize="14.5" FontWeight="SemiBold" Foreground="#F8FBFF" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" />
-                                        <TextBlock x:Name="LyricNextText" Text="" FontSize="12" Foreground="#78C2D6EE" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Spacing="2" Margin="0">
+                                        <TextBlock x:Name="LyricPrevText" Text="" FontSize="11.5" Foreground="#78C2D6EE" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="LyricCurrentText" Text="Searching synced lyrics..." FontSize="14.5" FontWeight="SemiBold" Foreground="#F8FBFF" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="LyricNextText" Text="" FontSize="11.5" Foreground="#78C2D6EE" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
 
                                     <!-- Subtle Centered Transport Controls -->
-                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,1,0,0">
-                                        <Button x:Name="PrevMediaButton" Width="30" Height="26" Padding="0" CornerRadius="13" BorderThickness="1" Click="PrevMedia_Click">
-                                            <FontIcon Glyph="&#xE892;" FontSize="10.5" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0">
+                                        <Button x:Name="PrevMediaButton" Width="28" Height="24" Padding="0" CornerRadius="12" BorderThickness="1" Click="PrevMedia_Click">
+                                            <FontIcon Glyph="&#xE892;" FontSize="10" />
                                         </Button>
-                                        <Button x:Name="PlayPauseHeroButton" Width="34" Height="26" Padding="0" CornerRadius="13" BorderThickness="1" Click="PlayPauseMedia_Click">
-                                            <FontIcon x:Name="PlayPauseGlyph" Glyph="&#xE768;" FontSize="11.5" />
+                                        <Button x:Name="PlayPauseHeroButton" Width="32" Height="24" Padding="0" CornerRadius="12" BorderThickness="1" Click="PlayPauseMedia_Click">
+                                            <FontIcon x:Name="PlayPauseGlyph" Glyph="&#xE768;" FontSize="11" />
                                         </Button>
-                                        <Button x:Name="NextMediaButton" Width="30" Height="26" Padding="0" CornerRadius="13" BorderThickness="1" Click="NextMedia_Click">
-                                            <FontIcon Glyph="&#xE893;" FontSize="10.5" />
+                                        <Button x:Name="NextMediaButton" Width="28" Height="24" Padding="0" CornerRadius="12" BorderThickness="1" Click="NextMedia_Click">
+                                            <FontIcon Glyph="&#xE893;" FontSize="10" />
                                         </Button>
                                     </StackPanel>
                                 </StackPanel>

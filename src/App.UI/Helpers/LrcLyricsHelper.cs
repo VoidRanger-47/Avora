@@ -1,11 +1,17 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using WinPersonalization.Core;
 
 namespace WinPersonalization.App.Helpers;
 
 /// <summary>
-/// Shared local .LRC lyrics parser, sidecar auto-matcher, and sync-offset store
-/// shared between the Dynamic Island inline lyrics view and the full-screen LyricsOverlayWindow.
+/// Shared .LRC lyrics parser, local cache, Music-folder sidecar auto-matcher,
+/// and automatic keyless LRCLIB synced-lyrics fetcher.
 /// </summary>
 public static partial class LrcLyricsHelper
 {
@@ -14,7 +20,11 @@ public static partial class LrcLyricsHelper
     private static readonly object Sync = new();
     private static readonly List<LrcLine> LoadedLines = [];
     private static string _loadedTrackKey = string.Empty;
+    private static string _inFlightTrackKey = string.Empty;
+    private static bool _isFetching;
     private static TimeSpan _syncOffset = TimeSpan.Zero;
+
+    private static readonly HttpClient Http = CreateHttpClient();
 
     public static event EventHandler? LyricsChanged;
 
@@ -26,6 +36,15 @@ public static partial class LrcLyricsHelper
     public static bool HasLoadedLyrics
     {
         get { lock (Sync) return LoadedLines.Count > 0; }
+    }
+
+    public static bool IsFetchingForTrack(string? title, string? artist)
+    {
+        var key = BuildTrackKey(title, artist);
+        lock (Sync)
+        {
+            return _isFetching && string.Equals(_inFlightTrackKey, key, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     public static void NudgeOffset(double deltaSeconds)
@@ -66,7 +85,7 @@ public static partial class LrcLyricsHelper
     {
         if (string.IsNullOrWhiteSpace(title)) return false;
 
-        var trackKey = $"{artist}|{title}".Trim();
+        var trackKey = BuildTrackKey(title, artist);
         lock (Sync)
         {
             if (string.Equals(_loadedTrackKey, trackKey, StringComparison.OrdinalIgnoreCase) && LoadedLines.Count > 0)
@@ -77,36 +96,41 @@ public static partial class LrcLyricsHelper
 
         try
         {
-            var musicDir = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
-            if (string.IsNullOrWhiteSpace(musicDir) || !Directory.Exists(musicDir)) return false;
-
-            var safeTitle = SanitizeFileToken(title);
-            var safeArtist = SanitizeFileToken(artist ?? string.Empty);
-
-            var candidates = new List<string>
+            // 1. Check Avora's local lyrics cache first (instant offline hit).
+            var cachedPath = GetCacheFilePath(trackKey);
+            if (File.Exists(cachedPath))
             {
-                Path.Combine(musicDir, $"{safeTitle}.lrc")
-            };
-            if (!string.IsNullOrWhiteSpace(safeArtist))
-            {
-                candidates.Insert(0, Path.Combine(musicDir, $"{safeArtist} - {safeTitle}.lrc"));
+                var parsed = ParseLrcLines(File.ReadAllLines(cachedPath));
+                if (parsed.Count > 0)
+                {
+                    SetLoadedLyrics(trackKey, parsed);
+                    return true;
+                }
             }
 
-            foreach (var candidate in candidates)
+            // 2. Check user's Music folder for matching .lrc sidecar files.
+            var musicDir = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+            if (!string.IsNullOrWhiteSpace(musicDir) && Directory.Exists(musicDir))
             {
-                if (File.Exists(candidate))
+                var safeTitle = SanitizeFileToken(title);
+                var safeArtist = SanitizeFileToken(artist ?? string.Empty);
+
+                var candidates = new List<string> { Path.Combine(musicDir, $"{safeTitle}.lrc") };
+                if (!string.IsNullOrWhiteSpace(safeArtist))
                 {
-                    var parsed = ParseLrcLines(File.ReadAllLines(candidate));
-                    if (parsed.Count > 0)
+                    candidates.Insert(0, Path.Combine(musicDir, $"{safeArtist} - {safeTitle}.lrc"));
+                }
+
+                foreach (var candidate in candidates)
+                {
+                    if (File.Exists(candidate))
                     {
-                        lock (Sync)
+                        var parsed = ParseLrcLines(File.ReadAllLines(candidate));
+                        if (parsed.Count > 0)
                         {
-                            LoadedLines.Clear();
-                            LoadedLines.AddRange(parsed);
-                            _loadedTrackKey = trackKey;
+                            SetLoadedLyrics(trackKey, parsed);
+                            return true;
                         }
-                        LyricsChanged?.Invoke(null, EventArgs.Empty);
-                        return true;
                     }
                 }
             }
@@ -117,6 +141,148 @@ public static partial class LrcLyricsHelper
         }
 
         return false;
+    }
+
+    public static async Task EnsureLyricsForTrackAsync(
+        string? title,
+        string? artist,
+        string? album,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return;
+        if (TryAutoLoadLocalSidecar(title, artist)) return;
+
+        var trackKey = BuildTrackKey(title, artist);
+        lock (Sync)
+        {
+            if (string.Equals(_loadedTrackKey, trackKey, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            if (_isFetching && string.Equals(_inFlightTrackKey, trackKey, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Clear stale lyrics from the previous track immediately so old lines don't linger.
+            LoadedLines.Clear();
+            _loadedTrackKey = string.Empty;
+            _inFlightTrackKey = trackKey;
+            _isFetching = true;
+        }
+
+        LyricsChanged?.Invoke(null, EventArgs.Empty);
+
+        try
+        {
+            var rawLrc = await FetchFromLrcLibAsync(title, artist, album, duration, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(rawLrc))
+            {
+                var parsed = ParseLrcLines(rawLrc.Split('\n'));
+                if (parsed.Count > 0)
+                {
+                    TryWriteCache(trackKey, rawLrc);
+                    SetLoadedLyrics(trackKey, parsed);
+                    return;
+                }
+            }
+
+            // Mark track attempted so we don't hammer the API on every UI refresh.
+            lock (Sync)
+            {
+                if (string.Equals(_inFlightTrackKey, trackKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    _loadedTrackKey = trackKey;
+                }
+            }
+        }
+        catch
+        {
+            // Network/timeout failure falls back cleanly to offline state.
+        }
+        finally
+        {
+            lock (Sync)
+            {
+                if (string.Equals(_inFlightTrackKey, trackKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    _isFetching = false;
+                }
+            }
+            LyricsChanged?.Invoke(null, EventArgs.Empty);
+        }
+    }
+
+    private static async Task<string?> FetchFromLrcLibAsync(
+        string title,
+        string? artist,
+        string? album,
+        TimeSpan duration,
+        CancellationToken ct)
+    {
+        var cleanTitle = CleanTrackTitle(title);
+        var cleanArtist = (artist ?? string.Empty).Split([',', '&'], 2)[0].Trim();
+
+        // 1. Exact endpoint with full or cleaned metadata
+        if (!string.IsNullOrWhiteSpace(cleanArtist))
+        {
+            var durParam = duration.TotalSeconds > 5 ? $"&duration={(int)Math.Round(duration.TotalSeconds)}" : string.Empty;
+            var albumParam = !string.IsNullOrWhiteSpace(album) ? $"&album_name={Uri.EscapeDataString(album)}" : string.Empty;
+            var url = $"https://lrclib.net/api/get?artist_name={Uri.EscapeDataString(cleanArtist)}&track_name={Uri.EscapeDataString(cleanTitle)}{albumParam}{durParam}";
+            var synced = await TryGetSyncedFieldAsync(url, ct).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(synced)) return synced;
+        }
+
+        // 2. Search endpoint fallback (handles soundtrack suffixes like "Sunflower - Spider-Man: Into the...")
+        var query = string.IsNullOrWhiteSpace(cleanArtist) ? cleanTitle : $"{cleanArtist} {cleanTitle}";
+        var searchUrl = $"https://lrclib.net/api/search?q={Uri.EscapeDataString(query)}";
+        using var resp = await Http.GetAsync(searchUrl, ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode) return null;
+
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            if (item.TryGetProperty("syncedLyrics", out var syncedProp) &&
+                syncedProp.ValueKind == JsonValueKind.String)
+            {
+                var lrc = syncedProp.GetString();
+                if (!string.IsNullOrWhiteSpace(lrc)) return lrc;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task<string?> TryGetSyncedFieldAsync(string url, CancellationToken ct)
+    {
+        using var resp = await Http.GetAsync(url, ct).ConfigureAwait(false);
+        if (resp.StatusCode == HttpStatusCode.NotFound || !resp.IsSuccessStatusCode) return null;
+
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+        if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+            doc.RootElement.TryGetProperty("syncedLyrics", out var syncedProp) &&
+            syncedProp.ValueKind == JsonValueKind.String)
+        {
+            return syncedProp.GetString();
+        }
+        return null;
+    }
+
+    private static string CleanTrackTitle(string title)
+    {
+        // Strip common Spotify/YouTube suffixes such as " - From ...", " - Spider-Man...", "(feat. ...)"
+        var t = ParenSuffixRegex().Replace(title, string.Empty).Trim();
+        var dashIdx = t.IndexOf(" - ", StringComparison.Ordinal);
+        if (dashIdx > 2)
+        {
+            t = t[..dashIdx].Trim();
+        }
+        return string.IsNullOrWhiteSpace(t) ? title.Trim() : t;
     }
 
     public static (IReadOnlyList<LrcLine> Lines, int ActiveIndex) GetWindowedState(TimeSpan playbackPosition)
@@ -174,6 +340,51 @@ public static partial class LrcLyricsHelper
         return list;
     }
 
+    private static void SetLoadedLyrics(string trackKey, List<LrcLine> parsed)
+    {
+        lock (Sync)
+        {
+            LoadedLines.Clear();
+            LoadedLines.AddRange(parsed);
+            _loadedTrackKey = trackKey;
+        }
+        LyricsChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    private static string BuildTrackKey(string? title, string? artist) =>
+        $"{(artist ?? string.Empty).Trim()}|{(title ?? string.Empty).Trim()}";
+
+    private static string GetCacheFilePath(string trackKey)
+    {
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            AppMetadata.LocalDataFolderName,
+            "lyrics");
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(trackKey.ToLowerInvariant())))[..16];
+        return Path.Combine(dir, $"{hash}.lrc");
+    }
+
+    private static void TryWriteCache(string trackKey, string rawLrc)
+    {
+        try
+        {
+            var path = GetCacheFilePath(trackKey);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, rawLrc);
+        }
+        catch
+        {
+            // Cache write failures are non-fatal.
+        }
+    }
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Avora", AppMetadata.AppVersion));
+        return client;
+    }
+
     private static string SanitizeFileToken(string value)
     {
         var invalid = Path.GetInvalidFileNameChars();
@@ -182,4 +393,7 @@ public static partial class LrcLyricsHelper
 
     [GeneratedRegex(@"\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)")]
     private static partial Regex LrcTagRegex();
+
+    [GeneratedRegex(@"\s*[\(\[].*?[\)\]]")]
+    private static partial Regex ParenSuffixRegex();
 }
