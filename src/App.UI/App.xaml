@@ -8,25 +8,25 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="Themes/DesignTokens.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Color x:Key="SystemAccentColor">#A55704</Color>
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#A55704" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#BF680B" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#874603" />
-            <SolidColorBrush x:Key="AccentButtonBackground" Color="#A55704" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#C26B0E" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#844403" />
-            <SolidColorBrush x:Key="AccentButtonForeground" Color="#F8EADC" />
-            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#F8EADC" />
-            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#F3D2AF" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#A55704" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#C26B0E" />
-            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#844403" />
-            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#F8EADC" />
-            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#A55704" />
-            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#C26B0E" />
-            <SolidColorBrush x:Key="SliderThumbBackground" Color="#F3D2AF" />
-            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#F8EADC" />
-            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#D67A19" />
+            <Color x:Key="SystemAccentColor">#D71920</Color>
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#D71920" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E62B32" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#B3141A" />
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#D71920" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#EB2D34" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#B01319" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFE4E6" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#D71920" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#EB2D34" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#B01319" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#D71920" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#EB2D34" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#F4F4F6" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#D71920" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>
