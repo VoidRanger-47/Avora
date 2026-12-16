@@ -164,129 +164,176 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- EXPANDED MODE: Flagship Command Card -->
+                <!-- EXPANDED MODE: Avora Glass Deck + Vinyl Music Stage + Bottom Pill Bar -->
                 <Grid
                     x:Name="ExpandedView"
                     Visibility="Collapsed"
-                    Padding="14,12,14,12"
-                    RowSpacing="10">
+                    Padding="12,12,12,10"
+                    RowSpacing="8">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- Top Bar: Segmented Pill Track + Circular Utility Buttons -->
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Border
-                            x:Name="SegmentedTrackBorder"
-                            Padding="3"
-                            CornerRadius="11"
-                            Background="#16F3D2AF"
-                            BorderBrush="#24F3D2AF"
-                            BorderThickness="1"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            PointerWheelChanged="SegmentedTrackBorder_PointerWheelChanged">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button x:Name="TabLiveButton" Content="Now" Padding="9,3" FontSize="11" FontWeight="SemiBold" CornerRadius="8" Click="TabLive_Click" />
-                                <Button x:Name="TabMixerButton" Content="Audio" Padding="9,3" FontSize="11" FontWeight="SemiBold" CornerRadius="8" Click="TabMixer_Click" />
-                                <Button x:Name="TabFilesButton" Content="Drop" Padding="9,3" FontSize="11" FontWeight="SemiBold" CornerRadius="8" Click="TabFiles_Click" />
-                                <Button x:Name="TabStatsButton" Content="Vitals" Padding="9,3" FontSize="11" FontWeight="SemiBold" CornerRadius="8" Click="TabStats_Click" />
-                                <Button x:Name="TabToolsButton" Content="Quick" Padding="9,3" FontSize="11" FontWeight="SemiBold" CornerRadius="8" Click="TabTools_Click" />
-                            </StackPanel>
-                        </Border>
-
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <Border
-                                x:Name="ExpandedPrivacyPill"
-                                Padding="7,2"
-                                CornerRadius="9"
-                                Background="#A55704"
-                                Visibility="Collapsed"
-                                VerticalAlignment="Center">
-                                <TextBlock x:Name="ExpandedPrivacyText" FontSize="10" FontWeight="SemiBold" Foreground="#F8EADC" MaxWidth="64" TextTrimming="CharacterEllipsis" />
-                            </Border>
-                            <Button x:Name="FocusQuickButton" ToolTipService.ToolTip="Toggle Focus Mode" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16F3D2AF" BorderThickness="0" Click="FocusQuickButton_Click">
-                                <FontIcon Glyph="&#xE708;" FontSize="11" />
-                            </Button>
-                            <Button x:Name="CollapseButton" ToolTipService.ToolTip="Collapse to Pill" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16F3D2AF" BorderThickness="0" Click="CollapseButton_Click">
-                                <FontIcon Glyph="&#xE70E;" FontSize="11" />
-                            </Button>
-                            <Button x:Name="HideButton" ToolTipService.ToolTip="Hide Island" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16F3D2AF" BorderThickness="0" Click="HideButton_Click">
-                                <FontIcon Glyph="&#xE711;" FontSize="10.5" />
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- TAB 1: NOW (Media Hero + Activity Cards + Interactive Idle Deck) -->
-                    <ScrollViewer Grid.Row="1" x:Name="LiveTabPanel" VerticalScrollBarVisibility="Auto">
+                    <!-- TAB 1: NOW / MEDIA (Vinyl + Synced Lyrics Hero + Activity Cards + Idle Deck) -->
+                    <ScrollViewer Grid.Row="0" x:Name="LiveTabPanel" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="8">
                             <Border
                                 x:Name="MediaCard"
-                                Padding="12"
-                                CornerRadius="16"
-                                Background="#0F2D23"
-                                BorderBrush="#28F3D2AF"
+                                Padding="14,12"
+                                CornerRadius="20"
                                 BorderThickness="1"
                                 Visibility="Collapsed">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                                    <Border
-                                        x:Name="MediaArtContainer"
-                                        Width="86"
-                                        Height="86"
-                                        CornerRadius="14"
-                                        Background="#28A55704"
-                                        BorderBrush="#38F3D2AF"
-                                        BorderThickness="1"
-                                        VerticalAlignment="Center">
-                                        <Grid>
-                                            <FontIcon x:Name="MediaArtFallbackIcon" Glyph="&#xE8D6;" FontSize="24" Foreground="#F3D2AF" />
-                                            <Image x:Name="ExpandedAlbumArt" Stretch="UniformToFill" />
-                                        </Grid>
-                                    </Border>
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#CC183A4E" Offset="0.0" />
+                                        <GradientStop Color="#D6122138" Offset="0.55" />
+                                        <GradientStop Color="#DF0B1528" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.BorderBrush>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#44FFFFFF" Offset="0.0" />
+                                        <GradientStop Color="#14FFFFFF" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.BorderBrush>
 
-                                    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" VerticalAlignment="Center">
-                                        <!-- Top Row: Title / Artist + Square Lyrics/Expand Buttons -->
-                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <StackPanel Spacing="1" VerticalAlignment="Center">
-                                                <TextBlock x:Name="MediaTitleText" FontSize="14" FontWeight="SemiBold" Foreground="#F8EADC" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="MediaArtistText" FontSize="11.5" Foreground="#F3D2AF" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Top">
-                                                <Button x:Name="ExpandFocusMediaButton" Width="28" Height="28" Padding="0" CornerRadius="8" Background="#1BF3D2AF" BorderThickness="0" ToolTipService.ToolTip="Full-Screen Player" Click="ExpandLyrics_Click">
-                                                    <FontIcon Glyph="&#xE740;" FontSize="11" />
-                                                </Button>
-                                                <Button x:Name="ExpandLyricsButton" Width="28" Height="28" Padding="0" CornerRadius="8" Background="#1BF3D2AF" BorderThickness="0" ToolTipService.ToolTip="Synced Lyrics" Click="ExpandLyrics_Click">
-                                                    <TextBlock Text="“" FontSize="15" FontWeight="Bold" Margin="0,1,0,0" />
-                                                </Button>
-                                            </StackPanel>
+                                <StackPanel Spacing="10">
+                                    <!-- Top Row: Peeking Vinyl + Album Cover | Source Pill + Offset + Visualizer + Title/Artist -->
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                        <!-- Peeking Vinyl + Album Art Sleeve -->
+                                        <Grid Width="102" Height="76" VerticalAlignment="Center">
+                                            <Border
+                                                x:Name="MediaVinylDisc"
+                                                Width="68"
+                                                Height="68"
+                                                CornerRadius="34"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,2,0"
+                                                Background="#121419"
+                                                BorderBrush="#36FFFFFF"
+                                                BorderThickness="1"
+                                                RenderTransformOrigin="0.5,0.5">
+                                                <Border.RenderTransform>
+                                                    <RotateTransform x:Name="VinylSpinTransform" Angle="0" />
+                                                </Border.RenderTransform>
+                                                <Grid>
+                                                    <Ellipse Width="56" Height="56" Stroke="#24FFFFFF" StrokeThickness="1" />
+                                                    <Ellipse Width="42" Height="42" Stroke="#1CFFFFFF" StrokeThickness="1" />
+                                                    <Ellipse x:Name="VinylCenterLabel" Width="24" Height="24" Fill="#4CA5FF" />
+                                                    <Ellipse Width="7" Height="7" Fill="#121419" />
+                                                </Grid>
+                                            </Border>
+
+                                            <Border
+                                                x:Name="MediaArtContainer"
+                                                Width="76"
+                                                Height="76"
+                                                CornerRadius="14"
+                                                HorizontalAlignment="Left"
+                                                Background="#284CA5FF"
+                                                BorderBrush="#42FFFFFF"
+                                                BorderThickness="1">
+                                                <Grid>
+                                                    <FontIcon x:Name="MediaArtFallbackIcon" Glyph="&#xE8D6;" FontSize="24" Foreground="#DCEBFF" />
+                                                    <Image x:Name="ExpandedAlbumArt" Stretch="UniformToFill" />
+                                                </Grid>
+                                            </Border>
                                         </Grid>
 
-                                        <!-- Middle Row: Smooth Organic Filled Waveform Scrubber -->
-                                        <Border
-                                            x:Name="MediaWaveformHost"
-                                            Grid.Row="1"
-                                            Height="24"
-                                            Background="Transparent" />
+                                        <!-- Metadata & Controls Column -->
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                            <!-- Top Pill Row: Source App | Offset - 0.00s + | Lyrics | Visualizer -->
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                <Border
+                                                    x:Name="MediaSourcePill"
+                                                    Padding="8,3"
+                                                    CornerRadius="11"
+                                                    Background="#26FFFFFF"
+                                                    BorderBrush="#18FFFFFF"
+                                                    BorderThickness="1"
+                                                    VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                        <FontIcon Glyph="&#xE8D6;" FontSize="10" Foreground="#5CAEFF" />
+                                                        <TextBlock x:Name="MediaSourceText" Text="Media" FontSize="10.5" FontWeight="SemiBold" Foreground="#EAF2FF" MaxWidth="74" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Border>
 
-                                        <!-- Bottom Row: Time Elapsed | Transport Controls | Total Time -->
-                                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                            <TextBlock x:Name="MediaElapsedText" Grid.Column="0" Text="0:00" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                                                <Button x:Name="PrevMediaButton" Width="32" Height="30" Padding="0" CornerRadius="9" BorderThickness="1" Click="PrevMedia_Click">
-                                                    <FontIcon Glyph="&#xE892;" FontSize="11" />
-                                                </Button>
-                                                <Button x:Name="PlayPauseHeroButton" Width="34" Height="30" Padding="0" CornerRadius="9" Background="#A55704" BorderThickness="1" Click="PlayPauseMedia_Click">
-                                                    <FontIcon x:Name="PlayPauseGlyph" Glyph="&#xE768;" FontSize="12" Foreground="#F8EADC" />
-                                                </Button>
-                                                <Button x:Name="NextMediaButton" Width="32" Height="30" Padding="0" CornerRadius="9" BorderThickness="1" Click="NextMedia_Click">
-                                                    <FontIcon Glyph="&#xE893;" FontSize="11" />
-                                                </Button>
-                                            </StackPanel>
-                                            <TextBlock x:Name="MediaDurationText" Grid.Column="2" Text="0:00" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" VerticalAlignment="Center" />
-                                        </Grid>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <!-- Lyrics Sync Offset Stepper (- 0.00s +) -->
+                                                    <Border
+                                                        x:Name="LyricsOffsetPill"
+                                                        Padding="4,2"
+                                                        CornerRadius="11"
+                                                        Background="#20FFFFFF"
+                                                        BorderBrush="#16FFFFFF"
+                                                        BorderThickness="1"
+                                                        ToolTipService.ToolTip="Adjust .lrc lyrics sync offset (±0.25s)">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                            <Button Width="18" Height="18" Padding="0" CornerRadius="9" Background="Transparent" BorderThickness="0" Click="LyricsOffsetMinus_Click">
+                                                                <TextBlock Text="−" FontSize="11" Foreground="#C8D6EA" Margin="0,-2,0,0" />
+                                                            </Button>
+                                                            <TextBlock x:Name="LyricsOffsetText" Text="0.00s" FontFamily="Cascadia Mono, Consolas" FontSize="10" Foreground="#E4EEFF" VerticalAlignment="Center" />
+                                                            <Button Width="18" Height="18" Padding="0" CornerRadius="9" Background="Transparent" BorderThickness="0" Click="LyricsOffsetPlus_Click">
+                                                                <TextBlock Text="+" FontSize="11" Foreground="#C8D6EA" Margin="0,-2,0,0" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <Button x:Name="ExpandLyricsButton" Width="24" Height="24" Padding="0" CornerRadius="12" Background="#284CA5FF" BorderThickness="0" ToolTipService.ToolTip="Load Local .LRC Lyrics" Click="LoadInlineLrc_Click">
+                                                        <FontIcon Glyph="&#xE8FD;" FontSize="11" Foreground="#EAF2FF" />
+                                                    </Button>
+                                                    <Button x:Name="ExpandFocusMediaButton" Width="24" Height="24" Padding="0" CornerRadius="12" Background="#1EFFFFFF" BorderThickness="0" ToolTipService.ToolTip="Full-Screen Lyrics Player" Click="ExpandLyrics_Click">
+                                                        <FontIcon Glyph="&#xE740;" FontSize="10.5" Foreground="#DCEBFF" />
+                                                    </Button>
+
+                                                    <!-- Live Expanded Audio Visualizer -->
+                                                    <StackPanel x:Name="ExpandedVisualizerPanel" Orientation="Horizontal" Spacing="2" Height="14" VerticalAlignment="Center">
+                                                        <Border x:Name="ExpVisBar1" Width="2.5" Height="5" CornerRadius="1.2" Background="#4CA5FF" VerticalAlignment="Center" />
+                                                        <Border x:Name="ExpVisBar2" Width="2.5" Height="10" CornerRadius="1.2" Background="#4CA5FF" VerticalAlignment="Center" />
+                                                        <Border x:Name="ExpVisBar3" Width="2.5" Height="13" CornerRadius="1.2" Background="#4CA5FF" VerticalAlignment="Center" />
+                                                        <Border x:Name="ExpVisBar4" Width="2.5" Height="9" CornerRadius="1.2" Background="#4CA5FF" VerticalAlignment="Center" />
+                                                        <Border x:Name="ExpVisBar5" Width="2.5" Height="6" CornerRadius="1.2" Background="#4CA5FF" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <TextBlock x:Name="MediaTitleText" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                            <TextBlock x:Name="MediaArtistText" FontSize="12.5" Foreground="#B4C6DE" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
                                     </Grid>
-                                </Grid>
+
+                                    <!-- Sleek Pill Timeline Scrubber Row (0:43 ===== -2:33) -->
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <TextBlock x:Name="MediaElapsedText" Grid.Column="0" Text="0:00" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="#C4D4EA" VerticalAlignment="Center" />
+                                        <Grid Grid.Column="1" Height="6" VerticalAlignment="Center">
+                                            <Border x:Name="MediaProgressTrack" Height="5" CornerRadius="2.5" Background="#28FFFFFF" />
+                                            <Border x:Name="MediaProgressFill" Height="5" CornerRadius="2.5" HorizontalAlignment="Left" Width="90" Background="#4CA5FF" />
+                                        </Grid>
+                                        <TextBlock x:Name="MediaDurationText" Grid.Column="2" Text="-0:00" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="#C4D4EA" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <!-- 3-Line Centered Synced Lyrics Stage + Subtle Transport Pill -->
+                                    <StackPanel Spacing="3" Margin="0,2,0,0">
+                                        <TextBlock x:Name="LyricPrevText" Text="" FontSize="12" Foreground="#78C2D6EE" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="LyricCurrentText" Text="Click the lyrics button above to sync a local .LRC file" FontSize="14.5" FontWeight="SemiBold" Foreground="#F8FBFF" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" />
+                                        <TextBlock x:Name="LyricNextText" Text="" FontSize="12" Foreground="#78C2D6EE" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <!-- Subtle Centered Transport Controls -->
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,1,0,0">
+                                        <Button x:Name="PrevMediaButton" Width="30" Height="26" Padding="0" CornerRadius="13" BorderThickness="1" Click="PrevMedia_Click">
+                                            <FontIcon Glyph="&#xE892;" FontSize="10.5" />
+                                        </Button>
+                                        <Button x:Name="PlayPauseHeroButton" Width="34" Height="26" Padding="0" CornerRadius="13" BorderThickness="1" Click="PlayPauseMedia_Click">
+                                            <FontIcon x:Name="PlayPauseGlyph" Glyph="&#xE768;" FontSize="11.5" />
+                                        </Button>
+                                        <Button x:Name="NextMediaButton" Width="30" Height="26" Padding="0" CornerRadius="13" BorderThickness="1" Click="NextMedia_Click">
+                                            <FontIcon Glyph="&#xE893;" FontSize="10.5" />
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
 
                             <StackPanel x:Name="ActivitiesContainer" Spacing="6" />
@@ -375,7 +422,7 @@
                     </ScrollViewer>
 
                     <!-- TAB 2: PER-APP VOLUME MIXER & BLUETOOTH COMPANION -->
-                    <ScrollViewer Grid.Row="1" x:Name="MixerTabPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="0" x:Name="MixerTabPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="10">
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock x:Name="AudioOutputHeaderText" Text="App Volume Mixer" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8EADC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -394,7 +441,7 @@
                     </ScrollViewer>
 
                     <!-- TAB 3: FILE DROP ZONE -->
-                    <Grid Grid.Row="1" x:Name="FilesTabPanel" Visibility="Collapsed" RowSpacing="8">
+                    <Grid Grid.Row="0" x:Name="FilesTabPanel" Visibility="Collapsed" RowSpacing="8">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
@@ -417,7 +464,7 @@
                     </Grid>
 
                     <!-- TAB 4: SHARED TELEMETRY METRICS -->
-                    <Grid Grid.Row="1" x:Name="StatsTabPanel" Visibility="Collapsed" RowSpacing="8" ColumnSpacing="8">
+                    <Grid Grid.Row="0" x:Name="StatsTabPanel" Visibility="Collapsed" RowSpacing="8" ColumnSpacing="8">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="*" />
@@ -472,7 +519,7 @@
                     </Grid>
 
                     <!-- TAB 5: TOOLS (Timer, Calc, Screenshot, Shortcuts, Clipboard) -->
-                    <ScrollViewer Grid.Row="1" x:Name="ToolsTabPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="0" x:Name="ToolsTabPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="8">
                             <Border x:Name="TimerCard" Padding="8,6" CornerRadius="8" Background="#1CF3D2AF" BorderBrush="#26F3D2AF" BorderThickness="1">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -517,6 +564,73 @@
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
+
+                    <!-- BOTTOM BAR: Sleek Floating Pill Dock + Utility Controls -->
+                    <Border
+                        x:Name="SegmentedTrackBorder"
+                        Grid.Row="1"
+                        Padding="6,4"
+                        CornerRadius="16"
+                        Background="#18FFFFFF"
+                        BorderBrush="#22FFFFFF"
+                        BorderThickness="1"
+                        PointerWheelChanged="SegmentedTrackBorder_PointerWheelChanged">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button x:Name="TabLiveButton" Padding="10,4" CornerRadius="12" Click="TabLive_Click" ToolTipService.ToolTip="Media &amp; Live">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE8D6;" FontSize="11.5" />
+                                        <TextBlock Text="Media" FontSize="11" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TabMixerButton" Padding="9,4" CornerRadius="12" Click="TabMixer_Click" ToolTipService.ToolTip="Audio Mixer &amp; Bluetooth">
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE767;" FontSize="11.5" />
+                                        <TextBlock Text="Audio" FontSize="10.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TabFilesButton" Padding="9,4" CornerRadius="12" Click="TabFiles_Click" ToolTipService.ToolTip="File Shelf">
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="11.5" />
+                                        <TextBlock Text="Drop" FontSize="10.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TabStatsButton" Padding="9,4" CornerRadius="12" Click="TabStats_Click" ToolTipService.ToolTip="System Vitals">
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE9D9;" FontSize="11.5" />
+                                        <TextBlock Text="Vitals" FontSize="10.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TabToolsButton" Padding="9,4" CornerRadius="12" Click="TabTools_Click" ToolTipService.ToolTip="Quick Tools">
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE713;" FontSize="11.5" />
+                                        <TextBlock Text="Quick" FontSize="10.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Border
+                                    x:Name="ExpandedPrivacyPill"
+                                    Padding="7,2"
+                                    CornerRadius="9"
+                                    Background="#A55704"
+                                    Visibility="Collapsed"
+                                    VerticalAlignment="Center">
+                                    <TextBlock x:Name="ExpandedPrivacyText" FontSize="10" FontWeight="SemiBold" Foreground="#F8EADC" MaxWidth="56" TextTrimming="CharacterEllipsis" />
+                                </Border>
+                                <Button x:Name="FocusQuickButton" ToolTipService.ToolTip="Toggle Focus Mode" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16FFFFFF" BorderThickness="0" Click="FocusQuickButton_Click">
+                                    <FontIcon Glyph="&#xE708;" FontSize="11" />
+                                </Button>
+                                <Button x:Name="CollapseButton" ToolTipService.ToolTip="Collapse to Pill" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16FFFFFF" BorderThickness="0" Click="CollapseButton_Click">
+                                    <FontIcon Glyph="&#xE70E;" FontSize="11" />
+                                </Button>
+                                <Button x:Name="HideButton" ToolTipService.ToolTip="Hide Island" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16FFFFFF" BorderThickness="0" Click="HideButton_Click">
+                                    <FontIcon Glyph="&#xE711;" FontSize="10.5" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
         </Border>

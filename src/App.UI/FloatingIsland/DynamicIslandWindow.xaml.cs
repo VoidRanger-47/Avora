@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.Storage;
+using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
 using Windows.UI;
 using WinPersonalization.App.Helpers;
@@ -133,6 +134,7 @@ public sealed partial class DynamicIslandWindow : Window
         _service.DropZoneService.ItemsChanged += OnDropZoneChanged;
         _service.SharedMonitor.SnapshotUpdated += OnTelemetryUpdated;
         _service.WingetUpdatesChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshAllContent);
+        LrcLyricsHelper.LyricsChanged += (_, _) => DispatcherQueue.TryEnqueue(RefreshAllContent);
 
         Activated += OnWindowActivated;
         AppWindow.Closing += OnAppWindowClosing;
@@ -172,7 +174,6 @@ public sealed partial class DynamicIslandWindow : Window
         _idleClockTimer.Stop();
         ReleaseTelemetrySubscription();
         ActivitiesContainer.Children.Clear();
-        MediaWaveformHost.Child = null;
         AppWindow.Hide();
         ProcessMemoryOptimizer.TrimWorkingSet(includeGcCollect: true, compactLargeObjectHeap: false);
     }
@@ -410,10 +411,14 @@ public sealed partial class DynamicIslandWindow : Window
             bar.Background = readableAccentBrush;
         }
 
-        MediaCard.Background = subBgBrush;
-        MediaCard.BorderBrush = subBorderBrush;
         MediaArtContainer.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.25));
         MediaArtFallbackIcon.Foreground = secondaryBrush;
+        VinylCenterLabel.Fill = readableAccentBrush;
+        MediaProgressFill.Background = readableAccentBrush;
+        foreach (var bar in new[] { ExpVisBar1, ExpVisBar2, ExpVisBar3, ExpVisBar4, ExpVisBar5 })
+        {
+            bar.Background = readableAccentBrush;
+        }
         MediaTitleText.Foreground = primaryBrush;
         MediaArtistText.Foreground = secondaryBrush;
         MediaElapsedText.Foreground = mutedBrush;
@@ -424,13 +429,13 @@ public sealed partial class DynamicIslandWindow : Window
         NextMediaButton.Background = subtleChipBg;
         NextMediaButton.BorderBrush = subBorderBrush;
         NextMediaButton.Foreground = primaryBrush;
-        PlayPauseHeroButton.Background = subBgBrush;
+        PlayPauseHeroButton.Background = accentFillBrush;
         PlayPauseHeroButton.BorderBrush = new SolidColorBrush(p.ReadableAccent);
-        PlayPauseGlyph.Foreground = primaryBrush;
+        PlayPauseGlyph.Foreground = accentFillFgBrush;
         ExpandFocusMediaButton.Background = subtleChipBg;
         ExpandFocusMediaButton.Foreground = secondaryBrush;
-        ExpandLyricsButton.Background = subtleChipBg;
-        ExpandLyricsButton.Foreground = secondaryBrush;
+        ExpandLyricsButton.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.28));
+        ExpandLyricsButton.Foreground = primaryBrush;
 
         IdleDropBanner.Background = subBgBrush;
         IdleDropBanner.BorderBrush = subBorderBrush;
@@ -705,30 +710,32 @@ public sealed partial class DynamicIslandWindow : Window
             MediaCard.Visibility = Visibility.Visible;
             MediaTitleText.Text = media.Title;
             MediaArtistText.Text = string.IsNullOrWhiteSpace(media.Artist) ? media.SourceAppId : media.Artist;
+            MediaSourceText.Text = FormatMediaSourceLabel(media.SourceAppId);
             PlayPauseGlyph.Glyph = media.IsPlaying ? "\uE769" : "\uE768";
+
             var frac = media.Duration.TotalSeconds > 1
                 ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
                 : 0.35;
             MediaElapsedText.Text = FormatShortTime(media.Position);
-            MediaDurationText.Text = media.Duration.TotalSeconds > 1 ? FormatShortTime(media.Duration) : "--:--";
-            if (_isExpanded && _activeTab == "Live")
+            if (media.Duration.TotalSeconds > 1)
             {
-                var pal = ResolvePalette(_effectiveConfig);
-                var playedColor = pal.IsLight ? Color.FromArgb(240, 56, 54, 48) : pal.ReadableAccent;
-                var unplayedColor = pal.IsLight ? Color.FromArgb(65, 56, 54, 48) : Color.FromArgb(72, 240, 232, 224);
-                var peak = media.IsPlaying ? _service.AudioMeter.GetCurrentPeakLevel() : 0f;
-                MediaWaveformHost.Child = WaveformPathHelper.BuildOrganicWaveform(290, 22, frac, peak, playedColor, unplayedColor);
+                var remaining = media.Duration - media.Position;
+                if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+                MediaDurationText.Text = $"-{FormatShortTime(remaining)}";
             }
             else
             {
-                MediaWaveformHost.Child = null;
+                MediaDurationText.Text = "--:--";
             }
+
+            UpdateMediaProgressWidth(frac);
+            LrcLyricsHelper.TryAutoLoadLocalSidecar(media.Title, media.Artist);
+            RenderInlineLyrics(media.Position);
             _ = UpdateExpandedAlbumArtAsync(media.ThumbnailBytes);
         }
         else
         {
             MediaCard.Visibility = Visibility.Collapsed;
-            MediaWaveformHost.Child = null;
         }
 
         ActivitiesContainer.Children.Clear();
@@ -1071,27 +1078,35 @@ public sealed partial class DynamicIslandWindow : Window
     {
         var peak = _service.AudioMeter.GetCurrentPeakLevel();
         var bars = new[] { VisBar1, VisBar2, VisBar3, VisBar4, VisBar5, VisBar6 };
+        var expBars = new[] { ExpVisBar1, ExpVisBar2, ExpVisBar3, ExpVisBar4, ExpVisBar5 };
         for (var i = 0; i < bars.Length; i++)
         {
             var jitter = 0.72 + (_rng.NextDouble() * 0.48);
             var target = Math.Clamp(peak * VisEnvelope[i] * jitter, 0.06, 1.0);
             _visLevels[i] += (target - _visLevels[i]) * 0.55;
-            bars[i].Height = Math.Round(3.0 + (_visLevels[i] * 11.0), 1);
+            var h = Math.Round(3.0 + (_visLevels[i] * 11.0), 1);
+            bars[i].Height = h;
+            if (i < expBars.Length)
+            {
+                expBars[i].Height = h;
+            }
         }
 
         _visTickCount++;
-        if (_isExpanded && _activeTab == "Live" && MediaCard.Visibility == Visibility.Visible && (_visTickCount % 3) == 0)
+        if (_isExpanded && _activeTab == "Live" && MediaCard.Visibility == Visibility.Visible)
         {
             var media = _service.MediaProvider.Current;
             if (media.IsPlaying)
             {
-                var frac = media.Duration.TotalSeconds > 1
-                    ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
-                    : 0.35;
-                var pal = ResolvePalette(_effectiveConfig);
-                var playedColor = pal.IsLight ? Color.FromArgb(240, 56, 54, 48) : pal.ReadableAccent;
-                var unplayedColor = pal.IsLight ? Color.FromArgb(65, 56, 54, 48) : Color.FromArgb(72, 240, 232, 224);
-                MediaWaveformHost.Child = WaveformPathHelper.BuildOrganicWaveform(290, 22, frac, peak, playedColor, unplayedColor);
+                VinylSpinTransform.Angle = (VinylSpinTransform.Angle + 1.8) % 360.0;
+                if ((_visTickCount % 4) == 0)
+                {
+                    var frac = media.Duration.TotalSeconds > 1
+                        ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1)
+                        : 0.35;
+                    UpdateMediaProgressWidth(frac);
+                    RenderInlineLyrics(media.Position);
+                }
             }
         }
     }
@@ -1559,6 +1574,71 @@ public sealed partial class DynamicIslandWindow : Window
         ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss");
 
     private void ExpandLyrics_Click(object sender, RoutedEventArgs e) => App.Services.DesktopShell?.ShowLyricsOverlay();
+
+    private void LyricsOffsetMinus_Click(object sender, RoutedEventArgs e)
+    {
+        LrcLyricsHelper.NudgeOffset(-0.25);
+        RenderInlineLyrics(_service.MediaProvider.Current.Position);
+    }
+
+    private void LyricsOffsetPlus_Click(object sender, RoutedEventArgs e)
+    {
+        LrcLyricsHelper.NudgeOffset(0.25);
+        RenderInlineLyrics(_service.MediaProvider.Current.Position);
+    }
+
+    private async void LoadInlineLrc_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker();
+        picker.FileTypeFilter.Add(".lrc");
+        picker.FileTypeFilter.Add(".txt");
+        InitializeWithWindow.Initialize(picker, _hwnd);
+        var file = await picker.PickSingleFileAsync();
+        if (file is null) return;
+
+        var current = _service.MediaProvider.Current;
+        var trackKey = $"{current.Artist}|{current.Title}".Trim();
+        await LrcLyricsHelper.LoadFromFileAsync(file.Path, trackKey);
+        RenderInlineLyrics(current.Position);
+    }
+
+    private void RenderInlineLyrics(TimeSpan position)
+    {
+        LyricsOffsetText.Text = $"{LrcLyricsHelper.SyncOffset.TotalSeconds:+0.00;-0.00;0.00}s";
+        var (prev, curr, next, hasLyrics) = LrcLyricsHelper.GetThreeLineTriplet(position);
+        if (!hasLyrics)
+        {
+            LyricPrevText.Text = string.Empty;
+            LyricCurrentText.Text = "Load a local .LRC file to sync live lyrics";
+            LyricNextText.Text = string.Empty;
+            return;
+        }
+
+        LyricPrevText.Text = prev;
+        LyricCurrentText.Text = curr;
+        LyricNextText.Text = next;
+    }
+
+    private void UpdateMediaProgressWidth(double fraction)
+    {
+        var trackWidth = MediaProgressTrack.ActualWidth > 20 ? MediaProgressTrack.ActualWidth : 280;
+        MediaProgressFill.Width = Math.Clamp(trackWidth * fraction, 6, trackWidth);
+    }
+
+    private static string FormatMediaSourceLabel(string? appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId)) return "Media";
+        var clean = appId.Trim();
+        if (clean.Contains("spotify", StringComparison.OrdinalIgnoreCase)) return "Spotify";
+        if (clean.Contains("edge", StringComparison.OrdinalIgnoreCase)) return "Edge";
+        if (clean.Contains("chrome", StringComparison.OrdinalIgnoreCase)) return "Chrome";
+        if (clean.Contains("vlc", StringComparison.OrdinalIgnoreCase)) return "VLC";
+        if (clean.Contains("music", StringComparison.OrdinalIgnoreCase)) return "Music";
+        var dot = clean.LastIndexOf('.');
+        if (dot >= 0 && dot + 1 < clean.Length) clean = clean[(dot + 1)..];
+        clean = clean.Replace(".exe", "", StringComparison.OrdinalIgnoreCase);
+        return clean.Length > 14 ? clean[..14] : clean;
+    }
 
     private void TimerPreset_Click(object sender, RoutedEventArgs e)
     {

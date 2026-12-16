@@ -22,7 +22,6 @@ public sealed partial class LyricsOverlayWindow : Window
     private readonly IThemeEngine _themeEngine;
     private readonly DynamicIslandService _islandService;
     private readonly IntPtr _hwnd;
-    private readonly List<(TimeSpan Timestamp, string Line)> _syncedLines = [];
     private bool _allowClose;
     private bool _isShowing;
 
@@ -42,6 +41,10 @@ public sealed partial class LyricsOverlayWindow : Window
         };
 
         _islandService.MediaProvider.MediaChanged += OnMediaChanged;
+        LrcLyricsHelper.LyricsChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isShowing) ApplyThemeAndRender(_islandService.MediaProvider.Current);
+        });
         AppWindow.Closing += (_, args) =>
         {
             if (!_allowClose)
@@ -127,7 +130,8 @@ public sealed partial class LyricsOverlayWindow : Window
     private void RenderLyricsLines(ResolvedShellPalette p, TimeSpan position)
     {
         LyricsLinesHost.Children.Clear();
-        if (_syncedLines.Count == 0)
+        var (lines, activeIndex) = LrcLyricsHelper.GetWindowedState(position);
+        if (lines.Count == 0 || activeIndex < 0)
         {
             LyricsLinesHost.Children.Add(new TextBlock
             {
@@ -146,17 +150,14 @@ public sealed partial class LyricsOverlayWindow : Window
             return;
         }
 
-        var activeIndex = _syncedLines.FindLastIndex(l => l.Timestamp <= position);
-        if (activeIndex < 0) activeIndex = 0;
-
         var start = Math.Max(0, activeIndex - 3);
-        var end = Math.Min(_syncedLines.Count - 1, activeIndex + 5);
+        var end = Math.Min(lines.Count - 1, activeIndex + 5);
         for (var i = start; i <= end; i++)
         {
             var isCurrent = i == activeIndex;
             LyricsLinesHost.Children.Add(new TextBlock
             {
-                Text = _syncedLines[i].Line,
+                Text = lines[i].Text,
                 FontSize = isCurrent ? 28 : 19,
                 FontWeight = isCurrent ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
                 Foreground = isCurrent ? p.PrimaryBrush : p.MutedBrush,
@@ -207,25 +208,9 @@ public sealed partial class LyricsOverlayWindow : Window
         var file = await picker.PickSingleFileAsync();
         if (file is null) return;
 
-        var lines = await File.ReadAllLinesAsync(file.Path);
-        _syncedLines.Clear();
-        var regex = new Regex(@"\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)");
-        foreach (var raw in lines)
-        {
-            var m = regex.Match(raw);
-            if (m.Success &&
-                int.TryParse(m.Groups[1].Value, out var mins) &&
-                double.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var secs))
-            {
-                var lyric = m.Groups[3].Value.Trim();
-                if (!string.IsNullOrWhiteSpace(lyric))
-                {
-                    _syncedLines.Add((TimeSpan.FromMinutes(mins) + TimeSpan.FromSeconds(secs), lyric));
-                }
-            }
-        }
-
-        _syncedLines.Sort((a, b) => a.Timestamp.CompareTo(b.Timestamp));
+        var current = _islandService.MediaProvider.Current;
+        var trackKey = $"{current.Artist}|{current.Title}".Trim();
+        await LrcLyricsHelper.LoadFromFileAsync(file.Path, trackKey);
         ApplyThemeAndRender(_islandService.MediaProvider.Current);
     }
 
