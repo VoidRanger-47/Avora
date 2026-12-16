@@ -77,7 +77,7 @@ public sealed partial class TopRightBarWindow : Window
     {
         var p = ShellThemePalette.Resolve(theme);
         RootGrid.RequestedTheme = p.Theme;
-        OrbGlyph.Foreground = p.PrimaryBrush;
+        ShellThemePalette.ApplyDropletOrbAppearance(BarCapsule, OrbGlyph, NotifyUnreadDot, theme);
     }
 
     public RectInt32 GetWindowBounds() => new(

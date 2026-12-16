@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.UI;
 using WinPersonalization.App.Helpers;
@@ -372,5 +374,41 @@ internal static class ShellThemePalette
             customSurfaceBrush,
             customCardBrush,
             customBorderBrush);
+    }
+
+    public static void ApplyDropletOrbAppearance(
+        Border capsule,
+        FontIcon glyph,
+        Ellipse? notificationDot,
+        ThemeManifest? theme)
+    {
+        var p = Resolve(theme);
+
+        // Specular radial droplet sheen blending subtle top-left highlight into the active theme's surface
+        var sheenColor = p.IsLight
+            ? Color.FromArgb(245, 255, 255, 255)
+            : Color.FromArgb(52, 255, 255, 255);
+        var midColor = Color.FromArgb(p.IsLight ? (byte)238 : (byte)232, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
+        var edgeColor = Color.FromArgb(248, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
+
+        var bg = new RadialGradientBrush
+        {
+            Center = new Point(0.32, 0.28),
+            GradientOrigin = new Point(0.32, 0.28),
+            RadiusX = 0.88,
+            RadiusY = 0.88
+        };
+        bg.GradientStops.Add(new GradientStop { Color = sheenColor, Offset = 0.0 });
+        bg.GradientStops.Add(new GradientStop { Color = midColor, Offset = 0.45 });
+        bg.GradientStops.Add(new GradientStop { Color = edgeColor, Offset = 1.0 });
+
+        capsule.Background = bg;
+        capsule.BorderBrush = p.BorderBrush;
+        capsule.BorderThickness = new Thickness(p.OuterBorderThickness);
+        glyph.Foreground = p.PrimaryBrush;
+        if (notificationDot is not null)
+        {
+            notificationDot.Fill = p.AccentBrush;
+        }
     }
 }

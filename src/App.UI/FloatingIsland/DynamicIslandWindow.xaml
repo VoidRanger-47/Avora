@@ -21,8 +21,8 @@
 
         <Border
             x:Name="IslandCapsule"
-            Background="#EB061812"
-            BorderBrush="#38F3D2AF"
+            Background="#F208080A"
+            BorderBrush="#36FFFFFF"
             BorderThickness="1"
             CornerRadius="17">
 

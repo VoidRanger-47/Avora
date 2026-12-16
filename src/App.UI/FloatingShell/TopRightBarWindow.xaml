@@ -16,16 +16,16 @@
             CornerRadius="15"
             BorderThickness="1.2">
             <Border.Background>
-                <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.85" RadiusY="0.85">
-                    <GradientStop Color="#44FFFFFF" Offset="0.0" />
-                    <GradientStop Color="#CC091B15" Offset="0.55" />
-                    <GradientStop Color="#E8061410" Offset="1.0" />
+                <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.88" RadiusY="0.88">
+                    <GradientStop Color="#34FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#E80A0A0D" Offset="0.45" />
+                    <GradientStop Color="#F8040406" Offset="1.0" />
                 </RadialGradientBrush>
             </Border.Background>
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#88FFFFFF" Offset="0.0" />
-                    <GradientStop Color="#22FFFFFF" Offset="1.0" />
+                    <GradientStop Color="#66FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#1EFFFFFF" Offset="1.0" />
                 </LinearGradientBrush>
             </Border.BorderBrush>
 
@@ -57,7 +57,7 @@
                             x:Name="NotifyUnreadDot"
                             Width="6"
                             Height="6"
-                            Fill="#E87D1E"
+                            Fill="#D71920"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
                             Margin="0,5,5,0"
