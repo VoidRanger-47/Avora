@@ -31,23 +31,73 @@ internal static class IslandMotionHelper
                 _ => 1.0
             };
 
+    public static void PrepareMacWindowOpen(
+        UIElement element,
+        IslandExpansionSpeed speed,
+        double knownWidth = 0,
+        double knownHeight = 0,
+        double? originX = null,
+        double? originY = null,
+        float startScale = 0.76f)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (GetSpeedMultiplier(speed) <= 0)
+        {
+            visual.Opacity = 1f;
+            visual.Scale = Vector3.One;
+            return;
+        }
+
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        SetExplicitCenterPoint(element, visual, knownWidth, knownHeight, originX, originY, centerTop: originY is 0);
+        visual.Opacity = 0f;
+        visual.Scale = new Vector3(startScale, startScale, 1f);
+    }
+
     public static void AnimateMacWindowOpen(
         UIElement element,
         IslandExpansionSpeed speed,
         bool fromTop = false,
-        bool fromBottom = false)
+        bool fromBottom = false,
+        double knownWidth = 0,
+        double knownHeight = 0,
+        double? originX = null,
+        double? originY = null)
     {
-        var startScale = fromTop || fromBottom ? 0.68f : 0.78f;
-        var offsetY = fromTop ? -14f : (fromBottom ? 18f : 14f);
-        AnimatePopIn(element, speed, startScale: startScale, offsetY: offsetY, centerTop: fromTop);
+        var startScale = fromTop || fromBottom ? 0.74f : 0.84f;
+        var offsetY = fromTop ? -10f : (fromBottom ? 12f : 10f);
+        AnimatePopIn(element, speed, startScale: startScale, offsetY: offsetY, centerTop: fromTop,
+            knownWidth: knownWidth, knownHeight: knownHeight, originX: originX, originY: originY);
+    }
+
+    public static void AnimateOpacityFadeIn(UIElement element, IslandExpansionSpeed speed, int durationMs = 150)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var mult = GetSpeedMultiplier(speed);
+        if (mult <= 0)
+        {
+            visual.Opacity = 1f;
+            return;
+        }
+
+        var compositor = visual.Compositor;
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0f, 0f);
+        fade.InsertKeyFrame(1f, 1f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1f), new Vector2(0.36f, 1f)));
+        fade.Duration = TimeSpan.FromMilliseconds(Math.Max(60, Math.Round(durationMs * mult)));
+        visual.StartAnimation("Opacity", fade);
     }
 
     public static void AnimatePopIn(
         UIElement element,
         IslandExpansionSpeed speed,
-        float startScale = 0.80f,
+        float startScale = 0.82f,
         float offsetY = -8f,
-        bool centerTop = false)
+        bool centerTop = false,
+        double knownWidth = 0,
+        double knownHeight = 0,
+        double? originX = null,
+        double? originY = null)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
         var mult = GetSpeedMultiplier(speed);
@@ -59,21 +109,22 @@ internal static class IslandMotionHelper
         }
 
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
-        UpdateCenterPoint(element, visual, centerTop);
+        SetExplicitCenterPoint(element, visual, knownWidth, knownHeight, originX, originY, centerTop);
 
         var compositor = visual.Compositor;
 
+        // GPU/DWM Composition animations pace natively to display VSync up to 340Hz+.
         var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.InsertKeyFrame(0f, 0f);
-        fade.InsertKeyFrame(1f, 1f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1f), new Vector2(0.36f, 1f)));
-        fade.Duration = TimeSpan.FromMilliseconds(Math.Round(190 * mult));
+        fade.InsertKeyFrame(1f, 1f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.20f, 1f), new Vector2(0.34f, 1f)));
+        fade.Duration = TimeSpan.FromMilliseconds(Math.Round(180 * mult));
         visual.StartAnimation("Opacity", fade);
 
         var spring = compositor.CreateSpringVector3Animation();
         spring.InitialValue = new Vector3(startScale, startScale, 1f);
         spring.FinalValue = Vector3.One;
-        spring.DampingRatio = 0.64f;
-        spring.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(66 * mult)));
+        spring.DampingRatio = 0.80f;
+        spring.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(92 * mult)));
         visual.StartAnimation("Scale", spring);
 
         if (Math.Abs(offsetY) > 0.1f)
@@ -81,8 +132,8 @@ internal static class IslandMotionHelper
             var slide = compositor.CreateSpringVector3Animation();
             slide.InitialValue = new Vector3(0f, offsetY, 0f);
             slide.FinalValue = Vector3.Zero;
-            slide.DampingRatio = 0.70f;
-            slide.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(64 * mult)));
+            slide.DampingRatio = 0.82f;
+            slide.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(88 * mult)));
             visual.StartAnimation("Translation", slide);
         }
     }
@@ -91,7 +142,9 @@ internal static class IslandMotionHelper
         UIElement element,
         IslandExpansionSpeed speed,
         bool expanding,
-        bool anchorBottom)
+        bool anchorBottom,
+        double knownWidth = 0,
+        double knownHeight = 0)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
         var mult = GetSpeedMultiplier(speed);
@@ -103,26 +156,26 @@ internal static class IslandMotionHelper
         }
 
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
-        UpdateCenterPoint(element, visual, centerTop: !anchorBottom, centerBottom: anchorBottom);
+        SetExplicitCenterPoint(element, visual, knownWidth, knownHeight, null, anchorBottom ? knownHeight : 0, centerTop: !anchorBottom);
 
         var compositor = visual.Compositor;
 
         var scaleSpring = compositor.CreateSpringVector3Animation();
         scaleSpring.InitialValue = expanding
-            ? new Vector3(0.76f, 0.56f, 1f)
-            : new Vector3(1.12f, 1.16f, 1f);
+            ? new Vector3(0.80f, 0.64f, 1f)
+            : new Vector3(1.08f, 1.12f, 1f);
         scaleSpring.FinalValue = Vector3.One;
-        scaleSpring.DampingRatio = expanding ? 0.63f : 0.68f;
-        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(66 * mult)));
+        scaleSpring.DampingRatio = expanding ? 0.78f : 0.82f;
+        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(94 * mult)));
         visual.StartAnimation("Scale", scaleSpring);
 
         var translateSpring = compositor.CreateSpringVector3Animation();
         translateSpring.InitialValue = expanding
-            ? new Vector3(0f, anchorBottom ? 10f : -10f, 0f)
-            : new Vector3(0f, anchorBottom ? -4f : 4f, 0f);
+            ? new Vector3(0f, anchorBottom ? 8f : -8f, 0f)
+            : new Vector3(0f, anchorBottom ? -3f : 3f, 0f);
         translateSpring.FinalValue = Vector3.Zero;
-        translateSpring.DampingRatio = 0.70f;
-        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(32, Math.Round(62 * mult)));
+        translateSpring.DampingRatio = 0.82f;
+        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(45, Math.Round(90 * mult)));
         visual.StartAnimation("Translation", translateSpring);
     }
 
@@ -286,10 +339,27 @@ internal static class IslandMotionHelper
 
     private static void UpdateCenterPoint(UIElement element, Visual visual, bool centerTop, bool centerBottom = false)
     {
-        if (element is FrameworkElement fe && fe.ActualWidth > 0 && fe.ActualHeight > 0)
-        {
-            var cy = centerTop ? 0f : (centerBottom ? (float)fe.ActualHeight : (float)fe.ActualHeight / 2f);
-            visual.CenterPoint = new Vector3((float)fe.ActualWidth / 2f, cy, 0f);
-        }
+        SetExplicitCenterPoint(element, visual, 0, 0, null, null, centerTop, centerBottom);
+    }
+
+    private static void SetExplicitCenterPoint(
+        UIElement element,
+        Visual visual,
+        double knownWidth,
+        double knownHeight,
+        double? originX,
+        double? originY,
+        bool centerTop,
+        bool centerBottom = false)
+    {
+        var w = element is FrameworkElement fe && fe.ActualWidth > 0 ? fe.ActualWidth : knownWidth;
+        var h = element is FrameworkElement fe2 && fe2.ActualHeight > 0 ? fe2.ActualHeight : knownHeight;
+        if (w <= 0 || h <= 0) return;
+
+        var cx = originX.HasValue ? (float)Math.Clamp(originX.Value, 0, w) : (float)(w / 2.0);
+        var cy = originY.HasValue
+            ? (float)Math.Clamp(originY.Value, 0, h)
+            : (centerTop ? 0f : (centerBottom ? (float)h : (float)(h / 2.0)));
+        visual.CenterPoint = new Vector3(cx, cy, 0f);
     }
 }

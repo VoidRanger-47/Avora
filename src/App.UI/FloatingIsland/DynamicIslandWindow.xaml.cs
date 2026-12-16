@@ -201,7 +201,9 @@ public sealed partial class DynamicIslandWindow : Window
         PositionAndResizeWindow();
 
         var isBottom = _effectiveConfig.Anchor == IslandAnchorPosition.BottomCenter;
-        IslandMotionHelper.AnimateMorphSettle(IslandCapsule, _effectiveConfig.ExpansionSpeed, expanding: expand, anchorBottom: isBottom);
+        var morphW = expand ? _effectiveConfig.ExpandedWidth : _effectiveConfig.CompactWidth;
+        var morphH = expand ? _effectiveConfig.ExpandedHeight : _effectiveConfig.CompactHeight;
+        IslandMotionHelper.AnimateMorphSettle(IslandCapsule, _effectiveConfig.ExpansionSpeed, expanding: expand, anchorBottom: isBottom, knownWidth: morphW, knownHeight: morphH);
 
         if (expand)
         {
@@ -212,7 +214,7 @@ public sealed partial class DynamicIslandWindow : Window
             UpdateTelemetrySubscription();
             if (_activeTab == "Mixer") _ = RefreshMixerAndBluetoothAsync();
             if (_activeTab == "Files") RefreshDropZoneUi();
-            IslandMotionHelper.AnimatePopIn(ExpandedView, _effectiveConfig.ExpansionSpeed, startScale: 0.95f, offsetY: isBottom ? 4f : -4f);
+            IslandMotionHelper.AnimateOpacityFadeIn(ExpandedView, _effectiveConfig.ExpansionSpeed, durationMs: 145);
             InstallOutsideClickHook();
             Activate();
         }
@@ -225,7 +227,7 @@ public sealed partial class DynamicIslandWindow : Window
             _autoCollapseTimer.Stop();
             SwitchExpandedTab("Live");
             RefreshAllContent();
-            IslandMotionHelper.AnimatePopIn(CompactView, _effectiveConfig.ExpansionSpeed, startScale: 1.05f, offsetY: isBottom ? -2f : 2f);
+            IslandMotionHelper.AnimateOpacityFadeIn(CompactView, _effectiveConfig.ExpansionSpeed, durationMs: 130);
         }
     }
 

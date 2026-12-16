@@ -104,7 +104,11 @@ public sealed partial class MainWindow : Window
     private async Task InitializeShellAsync()
     {
         UpdateTitleBarInsets();
-        IslandMotionHelper.AnimateMacWindowOpen(RootShellGrid, _services.DynamicIslandService.GetEffectiveConfig().ExpansionSpeed);
+        IslandMotionHelper.AnimateMacWindowOpen(
+            RootShellGrid,
+            _services.DynamicIslandService.GetEffectiveConfig().ExpansionSpeed,
+            knownWidth: RootShellGrid.ActualWidth > 0 ? RootShellGrid.ActualWidth : 1180,
+            knownHeight: RootShellGrid.ActualHeight > 0 ? RootShellGrid.ActualHeight : 760);
         await _viewModel.InitializeAsync();
 
         TitleBarActiveThemeText.Text = $"Active: {_services.ThemeEngine.ActiveTheme.Name}";

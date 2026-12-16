@@ -81,7 +81,7 @@ public sealed partial class ShellPopupWindow : Window
         _calendarMonthOffset = 0;
 
         var (widthDip, heightDip) = GetPopupDimensions(kind);
-        PositionPopup(kind, anchorBounds, widthDip, heightDip);
+        var (originXDip, originYDip) = PositionPopup(kind, anchorBounds, widthDip, heightDip);
 
         FloatingWindowHelper.SetNoActivate(_hwnd, false);
         _isShowing = true;
@@ -99,18 +99,27 @@ public sealed partial class ShellPopupWindow : Window
 
         await RebuildContentAsync();
 
+        var speed = _islandService.GetEffectiveConfig().ExpansionSpeed;
+        var isCentered = IsCenteredPopup(kind);
+        var isBottomAnchored = _currentKind == ShellPopupKind.Apps && _anchorBounds.Y > 400;
+        var startScale = (!isCentered && !isBottomAnchored) || isBottomAnchored ? 0.74f : 0.84f;
+
+        // Prepare Composition origin & 0 opacity BEFORE Show() so there is zero first-frame flash at 340Hz.
+        IslandMotionHelper.PrepareMacWindowOpen(PopupCapsule, speed, widthDip, heightDip, originXDip, originYDip, startScale);
+
         AppWindow.Show(true);
         Activate();
         InstallOutsideClickHook();
 
-        var speed = _islandService.GetEffectiveConfig().ExpansionSpeed;
-        var isCentered = IsCenteredPopup(kind);
-        var isBottomAnchored = _currentKind == ShellPopupKind.Apps && _anchorBounds.Y > 400;
         IslandMotionHelper.AnimateMacWindowOpen(
             PopupCapsule,
             speed,
             fromTop: !isCentered && !isBottomAnchored,
-            fromBottom: isBottomAnchored);
+            fromBottom: isBottomAnchored,
+            knownWidth: widthDip,
+            knownHeight: heightDip,
+            originX: originXDip,
+            originY: originYDip);
     }
 
     public void HidePopup()
@@ -165,7 +174,7 @@ public sealed partial class ShellPopupWindow : Window
         _ => (360, 300)
     };
 
-    private void PositionPopup(ShellPopupKind kind, RectInt32 anchorBounds, double widthDip, double heightDip)
+    private (double OriginXDip, double OriginYDip) PositionPopup(ShellPopupKind kind, RectInt32 anchorBounds, double widthDip, double heightDip)
     {
         var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
         var pxW = (int)Math.Round(widthDip * scale);
@@ -216,6 +225,17 @@ public sealed partial class ShellPopupWindow : Window
         x = Math.Clamp(x, work.X + margin, Math.Max(work.X + margin, work.X + work.Width - pxW - margin));
         y = Math.Clamp(y, work.Y + margin, Math.Max(work.Y + margin, work.Y + work.Height - pxH - margin));
         AppWindow.MoveAndResize(new RectInt32(x, y, pxW, pxH));
+
+        if (IsCenteredPopup(kind))
+        {
+            return (widthDip / 2.0, heightDip / 2.0);
+        }
+
+        var safeScale = scale > 0.1 ? scale : 1.0;
+        var anchorCenterX = anchorBounds.X + (anchorBounds.Width / 2.0);
+        var originX = Math.Clamp((anchorCenterX - x) / safeScale, 16.0, Math.Max(16.0, widthDip - 16.0));
+        var originY = (kind == ShellPopupKind.Apps && anchorBounds.Y > work.Y + (work.Height / 2)) ? heightDip : 0.0;
+        return (originX, originY);
     }
 
     private async Task RebuildContentAsync()
