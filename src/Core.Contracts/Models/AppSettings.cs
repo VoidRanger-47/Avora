@@ -36,7 +36,9 @@ public enum ShellStylePreset
     Glass,
     Windows11,
     Neo,
-    Nothing
+    Nothing,
+    Arcade,
+    Material
 }
 
 /// <summary>

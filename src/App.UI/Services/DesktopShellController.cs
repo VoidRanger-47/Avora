@@ -271,7 +271,7 @@ public sealed class DesktopShellController : IDisposable
         settings.General.WindowBackdrop = preset switch
         {
             ShellStylePreset.Glass => AppBackdropKind.Acrylic,
-            ShellStylePreset.Matte or ShellStylePreset.Nothing or ShellStylePreset.Neo => AppBackdropKind.Solid,
+            ShellStylePreset.Matte or ShellStylePreset.Nothing or ShellStylePreset.Neo or ShellStylePreset.Arcade => AppBackdropKind.Solid,
             _ => AppBackdropKind.Mica
         };
         await _settingsStore.SaveAsync(settings);

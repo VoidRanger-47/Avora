@@ -108,6 +108,8 @@ internal static class ShellThemePalette
         if (id.Contains("glass", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Glass;
         if (id.Contains("nothing", StringComparison.OrdinalIgnoreCase) ||
             id.Equals("obsidian-linear", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Nothing;
+        if (id.Contains("arcade", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Arcade;
+        if (id.Contains("material", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Material;
         if (id.Contains("neo", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Neo;
         if (id.Contains("win11", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Windows11;
         return ShellStylePreset.ForestAmber;
@@ -120,6 +122,8 @@ internal static class ShellThemePalette
         ShellStylePreset.Glass => preferLight ? "look-glass-light" : "look-glass-dark",
         ShellStylePreset.Nothing => "look-nothing-dark",
         ShellStylePreset.Neo => "look-neo-dark",
+        ShellStylePreset.Arcade => "look-arcade-dark",
+        ShellStylePreset.Material => preferLight ? "look-material-light" : "look-material-dark",
         ShellStylePreset.Windows11 => "look-win11-dark",
         _ => preferLight ? "daylight-paper" : "obsidian-linear"
     };
@@ -195,6 +199,51 @@ internal static class ShellThemePalette
                 muted: Color.FromArgb(255, 140, 140, 140),
                 borderThickness: 1.0,
                 radius: 18),
+
+            ShellStylePreset.Arcade => Build(
+                isLight: false,
+                style: style,
+                surface: Color.FromArgb(252, 17, 21, 28),
+                card: Color.FromArgb(255, 24, 30, 40),
+                pillIdle: Color.FromArgb(255, 34, 42, 56),
+                border: Color.FromArgb(255, 51, 65, 92),
+                accent: Color.FromArgb(255, 255, 107, 158),
+                secondaryAccent: Color.FromArgb(255, 76, 201, 240),
+                primary: Color.FromArgb(255, 248, 250, 252),
+                secondary: Color.FromArgb(255, 203, 213, 225),
+                muted: Color.FromArgb(255, 148, 163, 184),
+                borderThickness: 2.0,
+                radius: 6),
+
+            ShellStylePreset.Material when isLight => Build(
+                isLight: true,
+                style: style,
+                surface: Color.FromArgb(245, 240, 245, 236),
+                card: Color.FromArgb(255, 248, 251, 245),
+                pillIdle: Color.FromArgb(30, 59, 110, 40),
+                border: Color.FromArgb(145, 184, 204, 172),
+                accent: Color.FromArgb(255, 59, 110, 40),
+                secondaryAccent: Color.FromArgb(255, 104, 159, 56),
+                primary: Color.FromArgb(255, 27, 36, 24),
+                secondary: Color.FromArgb(255, 62, 78, 56),
+                muted: Color.FromArgb(255, 104, 120, 96),
+                borderThickness: 1.0,
+                radius: 20),
+
+            ShellStylePreset.Material => Build(
+                isLight: false,
+                style: style,
+                surface: Color.FromArgb(246, 31, 39, 26),
+                card: Color.FromArgb(255, 40, 51, 34),
+                pillIdle: Color.FromArgb(36, 158, 227, 125),
+                border: Color.FromArgb(128, 78, 102, 66),
+                accent: Color.FromArgb(255, 158, 227, 125),
+                secondaryAccent: Color.FromArgb(255, 118, 204, 164),
+                primary: Color.FromArgb(255, 242, 246, 238),
+                secondary: Color.FromArgb(255, 200, 216, 192),
+                muted: Color.FromArgb(255, 148, 166, 140),
+                borderThickness: 1.0,
+                radius: 20),
 
             ShellStylePreset.Neo => Build(
                 isLight: false,

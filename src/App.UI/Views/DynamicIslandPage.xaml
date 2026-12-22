@@ -108,6 +108,26 @@
                                 <TextBlock Text="Forest Amber" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
+                        <Button Tag="Arcade" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <Border Width="48" Height="28" CornerRadius="4" Background="#11151C" BorderBrush="#33415C" BorderThickness="1.8">
+                                    <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="8" Height="8" Background="#FF6B9E" />
+                                        <Border Width="8" Height="8" Background="#4CC9F0" />
+                                        <Border Width="8" Height="8" Background="#FFE066" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Arcade" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Tag="Material" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <Border Width="48" Height="28" CornerRadius="14" Background="#1F271A" BorderBrush="#3E4F36" BorderThickness="1">
+                                    <Ellipse Width="10" Height="10" Fill="#9EE37D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Material" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </StackPanel>
             </Border>

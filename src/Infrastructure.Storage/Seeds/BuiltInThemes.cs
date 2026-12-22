@@ -531,6 +531,127 @@ public static class BuiltInThemes
                     FitMode = "Fill"
                 },
                 Widgets = new WidgetLayoutSettings { PresetName = "Windows 11 Native", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.92, CornerRadius = 10 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-arcade-dark",
+                Name = "Arcade Pop",
+                Description = "Chunky retro arcade boxes (#11151C) with hot pink (#FF6B9E), electric cyan (#4CC9F0), sunny yellow, and crisp monospace type.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#181E28",
+                    Secondary = "#232B3A",
+                    Accent = "#FF6B9E",
+                    Background = "#0C0F14",
+                    Surface = "#11151C",
+                    Text = "#F8FAFC"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 6,
+                    BorderThickness = 2,
+                    BorderColor = "#33415C",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.99, TaskbarOpacity = 0.98, BlurIntensity = 0.0 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 6, Opacity = 0.45 }
+                },
+                Typography = new TypographySettings { FontFamily = "Cascadia Mono, Consolas" },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#191229",
+                    SecondaryColor = "#F07178",
+                    AccentGlowColor = "#FFE066",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Arcade Chunky", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.98, CornerRadius = 6 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-material-dark",
+                Name = "Material Sage",
+                Description = "Soft, rounded botanical dark sage (#1F271A) panels with pistachio green (#9EE37D) accents and wallpaper-inspired warmth.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#283322",
+                    Secondary = "#34422D",
+                    Accent = "#9EE37D",
+                    Background = "#151B12",
+                    Surface = "#1F271A",
+                    Text = "#F2F6EE"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 18,
+                    BorderThickness = 1,
+                    BorderColor = "#3E4F36",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.95, TaskbarOpacity = 0.90, BlurIntensity = 0.55 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.34 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#172014",
+                    SecondaryColor = "#2E4025",
+                    AccentGlowColor = "#9EE37D",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Material Soft", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.95, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-material-light",
+                Name = "Material Meadow",
+                Description = "Soft sunlit sage-tinted paper (#F0F5EC) with crisp forest green (#3B6E28) accents and pill-round surfaces.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Light,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#E5ECE0",
+                    Secondary = "#D5E2CC",
+                    Accent = "#3B6E28",
+                    Background = "#F0F5EC",
+                    Surface = "#F7FAF4",
+                    Text = "#1B2418"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 18,
+                    BorderThickness = 1,
+                    BorderColor = "#C8D5BF",
+                    BackdropStyle = BackdropStyle.Mica,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.92, BlurIntensity = 0.50 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 12, Opacity = 0.14 }
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#E6EFE0",
+                    SecondaryColor = "#C3D8B8",
+                    AccentGlowColor = "#3B6E28",
+                    FitMode = "Fill"
+                },
+                Widgets = new WidgetLayoutSettings { PresetName = "Material Meadow", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
             }
         ];
     }

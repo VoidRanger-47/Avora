@@ -27,6 +27,8 @@ public static class ProceduralWallpaperGenerator
             ShellStylePreset.Glass => isLight ? "liquid-glass-light" : "liquid-glass-dark",
             ShellStylePreset.Nothing => "nothing-dark",
             ShellStylePreset.Neo => "neo-dark",
+            ShellStylePreset.Arcade => "arcade-dark",
+            ShellStylePreset.Material => isLight ? "material-light" : "material-dark",
             ShellStylePreset.Windows11 => "win11-dark",
             _ => isLight ? "ivory-botanical" : "forest-amber"
         };
@@ -171,6 +173,26 @@ public static class ProceduralWallpaperGenerator
                     return (215, 25, 33); // Iconic Nothing Red dot cluster
                 }
                 return isDot ? ((byte)38, (byte)38, (byte)38) : ((byte)7, (byte)7, (byte)7);
+            }
+            case ShellStylePreset.Arcade:
+            {
+                // Retro pixel-stepped sunset horizon + dark cityscape blocks
+                var qx = Math.Floor(nx * 48.0) / 48.0;
+                var qy = Math.Floor(ny * 27.0) / 27.0;
+                var sky = LerpRgb(108, 68, 138, 245, 166, 152, Math.Clamp(qy * 1.3, 0, 1));
+                var skylineH = 0.72 + 0.10 * Math.Sin(qx * 24.0) + 0.07 * Math.Cos(qx * 53.0);
+                return qy > skylineH ? ((byte)20, (byte)24, (byte)34) : sky;
+            }
+            case ShellStylePreset.Material when isLight:
+            {
+                var wave = Math.Sin(nx * 4.2 + ny * 2.6) * 0.5 + 0.5;
+                return LerpRgb(210, 226, 200, 242, 248, 238, wave);
+            }
+            case ShellStylePreset.Material:
+            {
+                var wave = Math.Sin(nx * 4.0 + ny * 2.5) * 0.5 + 0.5;
+                var glow = Math.Max(0, 1.0 - Hypot(nx - 0.62, ny - 0.42) * 1.35);
+                return LerpRgb(22, 30, 18, 56, 78, 44, Math.Clamp(wave * 0.55 + glow * 0.35, 0, 1));
             }
             case ShellStylePreset.Neo:
             {

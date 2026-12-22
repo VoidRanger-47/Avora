@@ -1521,18 +1521,20 @@ public sealed partial class ShellPopupWindow : Window
         stack.Children.Add(new TextBlock { Text = "Look Styles (generates matching wallpaper & updates entire shell)", FontSize = 12, Foreground = p.SecondaryBrush });
 
         var presetGrid = new Grid { RowSpacing = 8, ColumnSpacing = 8 };
-        for (var i = 0; i < 4; i++) presetGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < 5; i++) presetGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         presetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         presetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var presets = new (string Name, string BgHex, string AccentHex, ShellStylePreset Style, bool Light)[]
         {
-            ("Warm Stone Paper", "#ECEAE2", "#C74B37", ShellStylePreset.WabiSabi, true),
-            ("Matte Obsidian", "#1C1D20", "#E06D53", ShellStylePreset.Matte, false),
-            ("Liquid Glass", "#12233C", "#38B6FF", ShellStylePreset.Glass, false),
-            ("Monochrome", "#0A0A0A", "#D71921", ShellStylePreset.Nothing, false),
-            ("Neo Lavender", "#181724", "#B8B3FF", ShellStylePreset.Neo, false),
+            ("Material", "#1F271A", "#9EE37D", ShellStylePreset.Material, false),
+            ("Arcade", "#11151C", "#FF6B9E", ShellStylePreset.Arcade, false),
             ("Windows 11", "#202124", "#60CDFF", ShellStylePreset.Windows11, false),
+            ("Neo Lavender", "#181724", "#B8B3FF", ShellStylePreset.Neo, false),
+            ("Monochrome", "#0A0A0A", "#D71921", ShellStylePreset.Nothing, false),
+            ("Matte Obsidian", "#1C1D20", "#E06D53", ShellStylePreset.Matte, false),
+            ("Liquid Glass", "#12233C", "#FFFFFF", ShellStylePreset.Glass, false),
+            ("Warm Stone", "#ECEAE2", "#C74B37", ShellStylePreset.WabiSabi, true),
             ("Forest Amber", "#09251C", "#A55704", ShellStylePreset.ForestAmber, false),
             ("Ivory Botanical", "#F8EADC", "#A55704", ShellStylePreset.ForestAmber, true)
         };
@@ -1559,8 +1561,8 @@ public sealed partial class ShellPopupWindow : Window
                 await RebuildContentAsync();
             };
             AttachButtonMotion(btn);
-            Grid.SetRow(btn, i / 4);
-            Grid.SetColumn(btn, i % 4);
+            Grid.SetRow(btn, i / 5);
+            Grid.SetColumn(btn, i % 5);
             presetGrid.Children.Add(btn);
         }
 
