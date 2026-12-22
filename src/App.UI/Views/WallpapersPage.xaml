@@ -9,22 +9,22 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
 
-            <!-- Header -->
+            <!-- Editorial Header -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="Wallpapers &amp; Theme Interop" Style="{StaticResource StudioPageTitleStyle}" />
-                        <controls:CapabilityBadge Tier="OfficialApi" CustomText="SPI_SETDESKWALLPAPER + JSON" />
-                    </StackPanel>
+                <StackPanel Spacing="5" VerticalAlignment="Center">
+                    <TextBlock Text="WALLPAPERS" Style="{StaticResource StudioEyebrowStyle}" />
+                    <TextBlock Text="Wallpaper Studio" Style="{StaticResource StudioPageTitleStyle}" />
                     <TextBlock
-                        Text="Apply static Windows desktop wallpapers safely, curate a local wallpaper playlist, schedule time-of-day and battery-saver themes, and import or export declarative ThemeManifest JSON."
+                        Text="Apply 4K desktop wallpapers, curate playlists, and schedule automatic theme switches."
                         Style="{StaticResource StudioBodySecondaryStyle}" />
                 </StackPanel>
 
                 <Button
                     Grid.Column="1"
-                    Content="Refresh OS Wallpaper"
-                    VerticalAlignment="Center"
+                    CornerRadius="8"
+                    Padding="14,7"
+                    Content="Refresh Wallpaper"
+                    VerticalAlignment="Bottom"
                     Click="RefreshOsWallpaper_Click" />
             </Grid>
 
@@ -40,21 +40,17 @@
                 <StackPanel Spacing="12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="Curated 4K Wallpaper Studio" Style="{StaticResource StudioSectionTitleStyle}" />
-                                <controls:CapabilityBadge Tier="OfficialApi" CustomText="18 Genres • 3840×2160 UHD PNG" />
-                            </StackPanel>
-                            <TextBlock
-                                Text="Original 4K Ultra HD studio wallpapers across Space, Nature, Liquid Glass, Cyberpunk, Minimal, Fluid, and Geometric genres."
-                                Style="{StaticResource StudioCaptionStyle}" />
+                            <TextBlock Text="CURATED COLLECTION • 3840×2160" Style="{StaticResource StudioEyebrowStyle}" />
+                            <TextBlock Text="4K Wallpaper Gallery" Style="{StaticResource StudioSectionTitleStyle}" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button x:Name="Open4kFolderButton" Content="Open 4K Folder" Click="Open4kFolder_Click" />
+                            <Button x:Name="Open4kFolderButton" CornerRadius="8" Padding="12,6" Content="Open Folder" Click="Open4kFolder_Click" />
                             <Button
                                 x:Name="GenerateAll4kButton"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Content="Generate All 4K PNGs"
+                                Style="{StaticResource StudioPrimaryButtonStyle}"
+                                Padding="14,6"
+                                Content="Generate All 4K"
                                 Click="GenerateAll4k_Click" />
                         </StackPanel>
                     </Grid>

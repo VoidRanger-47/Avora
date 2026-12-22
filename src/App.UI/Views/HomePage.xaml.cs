@@ -43,9 +43,23 @@ public sealed partial class HomePage : Page
         _isBindingList = true;
         try
         {
-            StarterThemesList.ItemsSource = _viewModel.StarterThemes;
-            StarterThemesList.SelectedItem = _viewModel.StarterThemes
-                .FirstOrDefault(t => t.Id == _viewModel.ActiveTheme.Id);
+            var featured = new List<ThemeManifest>();
+            var active = _viewModel.StarterThemes.FirstOrDefault(t => t.Id == _viewModel.ActiveTheme.Id);
+            if (active is not null)
+            {
+                featured.Add(active);
+            }
+            foreach (var theme in _viewModel.StarterThemes)
+            {
+                if (featured.Count >= 5) break;
+                if (featured.All(t => t.Id != theme.Id))
+                {
+                    featured.Add(theme);
+                }
+            }
+
+            StarterThemesList.ItemsSource = featured;
+            StarterThemesList.SelectedItem = active ?? featured.FirstOrDefault();
         }
         finally
         {
@@ -53,17 +67,38 @@ public sealed partial class HomePage : Page
         }
 
         UpdateIslandButtonLabel();
+        UpdateModeSegmentHighlight();
         UpdatePreviewBindings();
     }
 
     private void UpdatePreviewBindings()
     {
         ActiveThemeTitleText.Text = _viewModel.ActiveTheme.Name;
-        ActiveThemeCategoryText.Text = _viewModel.ActiveTheme.Category;
+        ActiveThemeCategoryText.Text = (_viewModel.ActiveTheme.Category ?? "Look").ToUpperInvariant();
 
         HomePreviewControl.ShowCapabilityBadges = false;
         HomePreviewControl.PreviewTheme = _viewModel.ActiveTheme;
         HomePreviewControl.RefreshVisuals();
+    }
+
+    private void UpdateModeSegmentHighlight()
+    {
+        var current = App.Services.AppearanceService.CurrentThemeMode;
+        var activeBg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["StudioPrimaryButtonBgBrush"];
+        var activeFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["StudioPrimaryButtonFgBrush"];
+        var idleBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var idleFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["StudioTextSecondaryBrush"];
+
+        void StyleBtn(Button btn, bool selected)
+        {
+            btn.Background = selected ? activeBg : idleBg;
+            btn.Foreground = selected ? activeFg : idleFg;
+            btn.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        }
+
+        StyleBtn(DarkModeButton, current == AppThemeMode.Dark);
+        StyleBtn(LightModeButton, current == AppThemeMode.Light);
+        StyleBtn(SystemModeButton, current == AppThemeMode.System);
     }
 
     private async void StarterThemesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -77,14 +112,23 @@ public sealed partial class HomePage : Page
         UpdatePreviewBindings();
     }
 
-    private async void SetDarkMode_Click(object sender, RoutedEventArgs e) =>
+    private async void SetDarkMode_Click(object sender, RoutedEventArgs e)
+    {
         await _viewModel.SetShellThemeModeAsync(AppThemeMode.Dark);
+        UpdateModeSegmentHighlight();
+    }
 
-    private async void SetLightMode_Click(object sender, RoutedEventArgs e) =>
+    private async void SetLightMode_Click(object sender, RoutedEventArgs e)
+    {
         await _viewModel.SetShellThemeModeAsync(AppThemeMode.Light);
+        UpdateModeSegmentHighlight();
+    }
 
-    private async void SetSystemMode_Click(object sender, RoutedEventArgs e) =>
+    private async void SetSystemMode_Click(object sender, RoutedEventArgs e)
+    {
         await _viewModel.SetShellThemeModeAsync(AppThemeMode.System);
+        UpdateModeSegmentHighlight();
+    }
 
     private void QuickAccent_Click(object sender, RoutedEventArgs e)
     {

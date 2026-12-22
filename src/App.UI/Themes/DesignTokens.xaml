@@ -4,72 +4,88 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#060608" />
-            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#E6101014" />
-            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#F218181D" />
-            <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#14FFFFFF" />
-            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#24FFFFFF" />
-            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#48FFFFFF" />
-            <SolidColorBrush x:Key="StudioDividerBrush" Color="#18FFFFFF" />
-            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#F6F6F8" />
-            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#A4A4AE" />
-            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#6E6E78" />
+            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#0E100F" />
+            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#EE141716" />
+            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#F51B1F1E" />
+            <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#10E8E5DA" />
+            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#1CE8E5DA" />
+            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#3CE8E5DA" />
+            <SolidColorBrush x:Key="StudioDividerBrush" Color="#1AE8E5DA" />
+            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#EDEAE0" />
+            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#A6A69E" />
+            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#6F726C" />
             <SolidColorBrush x:Key="StudioAccentBrush" Color="#D71920" />
-            <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#2CD71920" />
-            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#D71920" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#22FFFFFF" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#F6F6F8" />
-            <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#2ED71920" />
+            <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#24D71920" />
+            <SolidColorBrush x:Key="StudioPrimaryButtonBgBrush" Color="#EDEAE0" />
+            <SolidColorBrush x:Key="StudioPrimaryButtonFgBrush" Color="#121514" />
+            <SolidColorBrush x:Key="StudioPrimaryButtonHoverBrush" Color="#DEDBD0" />
+            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#34D399" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#16E8E5DA" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#EDEAE0" />
+            <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#24D71920" />
             <SolidColorBrush x:Key="StudioBadgeRegistryFgBrush" Color="#FFE4E6" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#18FFFFFF" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#B8B8C2" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#12E8E5DA" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#B6B6AE" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#F5F5F7" />
-            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#F2FFFFFF" />
-            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#FFF9F9FB" />
-            <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#0D000000" />
-            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#1C000000" />
-            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#3C000000" />
-            <SolidColorBrush x:Key="StudioDividerBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#0C0C0E" />
-            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#52525A" />
-            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#787882" />
+            <SolidColorBrush x:Key="StudioRootSolidFallbackBrush" Color="#DEDBD0" />
+            <SolidColorBrush x:Key="StudioSurfacePrimaryBrush" Color="#F2ECE9DF" />
+            <SolidColorBrush x:Key="StudioSurfaceElevatedBrush" Color="#FFF5F2E8" />
+            <SolidColorBrush x:Key="StudioSurfaceSubtleBrush" Color="#0F1B1E1C" />
+            <SolidColorBrush x:Key="StudioCardBorderBrush" Color="#1E1B1E1C" />
+            <SolidColorBrush x:Key="StudioCardBorderHoverBrush" Color="#3C1B1E1C" />
+            <SolidColorBrush x:Key="StudioDividerBrush" Color="#181B1E1C" />
+            <SolidColorBrush x:Key="StudioTextPrimaryBrush" Color="#1B1E1C" />
+            <SolidColorBrush x:Key="StudioTextSecondaryBrush" Color="#4F534F" />
+            <SolidColorBrush x:Key="StudioTextMutedBrush" Color="#777A74" />
             <SolidColorBrush x:Key="StudioAccentBrush" Color="#D71920" />
             <SolidColorBrush x:Key="StudioAccentSubtleBrush" Color="#1ED71920" />
-            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#D71920" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#0C0C0E" />
+            <SolidColorBrush x:Key="StudioPrimaryButtonBgBrush" Color="#1B1E1C" />
+            <SolidColorBrush x:Key="StudioPrimaryButtonFgBrush" Color="#EDEAE0" />
+            <SolidColorBrush x:Key="StudioPrimaryButtonHoverBrush" Color="#2D322F" />
+            <SolidColorBrush x:Key="StudioSuccessDotBrush" Color="#1F7A4D" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialBgBrush" Color="#121B1E1C" />
+            <SolidColorBrush x:Key="StudioBadgeOfficialFgBrush" Color="#1B1E1C" />
             <SolidColorBrush x:Key="StudioBadgeRegistryBgBrush" Color="#1ED71920" />
             <SolidColorBrush x:Key="StudioBadgeRegistryFgBrush" Color="#9E1117" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#3A3A42" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedBgBrush" Color="#121B1E1C" />
+            <SolidColorBrush x:Key="StudioBadgeSimulatedFgBrush" Color="#3E423E" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
     <!-- Shared Spacing & Geometry -->
-    <CornerRadius x:Key="StudioCardCornerRadius">14</CornerRadius>
-    <CornerRadius x:Key="StudioInnerCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="StudioCardCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="StudioInnerCornerRadius">8</CornerRadius>
     <Thickness x:Key="StudioCardBorderThickness">1</Thickness>
-    <Thickness x:Key="StudioCardPadding">22</Thickness>
-    <Thickness x:Key="StudioPagePadding">32,22,32,36</Thickness>
+    <Thickness x:Key="StudioCardPadding">20</Thickness>
+    <Thickness x:Key="StudioPagePadding">36,26,36,44</Thickness>
 
-    <!-- Typography Styles -->
+    <!-- Editorial Typography Styles (Drapeo-inspired tight display + mono eyebrows) -->
+    <Style x:Key="StudioEyebrowStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="CharacterSpacing" Value="120" />
+        <Setter Property="Foreground" Value="{ThemeResource StudioTextMutedBrush}" />
+    </Style>
+
     <Style x:Key="StudioPageTitleStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontSize" Value="30" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="-20" />
         <Setter Property="Foreground" Value="{ThemeResource StudioTextPrimaryBrush}" />
     </Style>
 
     <Style x:Key="StudioSectionTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="15.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="-8" />
         <Setter Property="Foreground" Value="{ThemeResource StudioTextPrimaryBrush}" />
     </Style>
 
     <Style x:Key="StudioBodyStrongStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource StudioTextPrimaryBrush}" />
     </Style>
@@ -88,25 +104,81 @@
 
     <Style x:Key="StudioMonoValueStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="11.5" />
         <Setter Property="Foreground" Value="{ThemeResource StudioTextSecondaryBrush}" />
     </Style>
 
-    <!-- Reusable Surface Card Style -->
+    <!-- Reusable Hairline Surface Cards -->
     <Style x:Key="StudioSurfaceCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource StudioSurfacePrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource StudioCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="14" />
-        <Setter Property="Padding" Value="22" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="20" />
     </Style>
 
     <Style x:Key="StudioElevatedCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource StudioSurfaceElevatedBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource StudioCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="14" />
-        <Setter Property="Padding" Value="18" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <!-- Drapeo-inspired Inverted Primary Button (bone on dark, ink on light) -->
+    <Style x:Key="StudioPrimaryButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource StudioPrimaryButtonBgBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource StudioPrimaryButtonFgBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Background">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource StudioPrimaryButtonHoverBrush}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Opacity" To="0.86" Duration="0:0:0.06" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0:0:0.06" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            x:Name="RootBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                            <ContentPresenter
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                ContentTransitions="{TemplateBinding ContentTransitions}"
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>

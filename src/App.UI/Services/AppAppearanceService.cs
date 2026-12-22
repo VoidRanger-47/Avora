@@ -149,6 +149,9 @@ public sealed class AppAppearanceService : IAppAppearanceService
             SetSolidBrush(dark, "StudioTextMutedBrush", Color.FromArgb(255, 152, 184, 218));
             SetSolidBrush(dark, "StudioAccentBrush", Color.FromArgb(255, 90, 200, 250));
             SetSolidBrush(dark, "StudioAccentSubtleBrush", Color.FromArgb(92, 10, 132, 255));
+            SetSolidBrush(dark, "StudioPrimaryButtonBgBrush", Color.FromArgb(245, 240, 248, 255));
+            SetSolidBrush(dark, "StudioPrimaryButtonFgBrush", Color.FromArgb(255, 10, 22, 38));
+            SetSolidBrush(dark, "StudioPrimaryButtonHoverBrush", Color.FromArgb(255, 214, 236, 255));
             SetSolidBrush(dark, "StudioSuccessDotBrush", Color.FromArgb(255, 48, 209, 88));
             SetSolidBrush(dark, "StudioBadgeOfficialBgBrush", Color.FromArgb(68, 48, 209, 88));
             SetSolidBrush(dark, "StudioBadgeOfficialFgBrush", Color.FromArgb(255, 242, 255, 247));
@@ -159,25 +162,28 @@ public sealed class AppAppearanceService : IAppAppearanceService
         }
         else
         {
-            SetSolidBrush(dark, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 6, 6, 8));
-            SetSolidBrush(dark, "StudioSurfacePrimaryBrush", Color.FromArgb(238, 14, 14, 18));
-            SetSolidBrush(dark, "StudioSurfaceElevatedBrush", Color.FromArgb(248, 22, 22, 27));
-            SetSolidBrush(dark, "StudioSurfaceSubtleBrush", Color.FromArgb(20, 255, 255, 255));
-            SetSolidBrush(dark, "StudioCardBorderBrush", Color.FromArgb(38, 255, 255, 255));
-            SetSolidBrush(dark, "StudioCardBorderHoverBrush", Color.FromArgb(72, 255, 255, 255));
-            SetSolidBrush(dark, "StudioDividerBrush", Color.FromArgb(24, 255, 255, 255));
-            SetSolidBrush(dark, "StudioTextPrimaryBrush", Color.FromArgb(255, 246, 246, 248));
-            SetSolidBrush(dark, "StudioTextSecondaryBrush", Color.FromArgb(255, 164, 164, 174));
-            SetSolidBrush(dark, "StudioTextMutedBrush", Color.FromArgb(255, 110, 110, 120));
+            SetSolidBrush(dark, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 14, 16, 15));
+            SetSolidBrush(dark, "StudioSurfacePrimaryBrush", Color.FromArgb(238, 20, 23, 22));
+            SetSolidBrush(dark, "StudioSurfaceElevatedBrush", Color.FromArgb(245, 27, 31, 30));
+            SetSolidBrush(dark, "StudioSurfaceSubtleBrush", Color.FromArgb(16, 232, 229, 218));
+            SetSolidBrush(dark, "StudioCardBorderBrush", Color.FromArgb(28, 232, 229, 218));
+            SetSolidBrush(dark, "StudioCardBorderHoverBrush", Color.FromArgb(60, 232, 229, 218));
+            SetSolidBrush(dark, "StudioDividerBrush", Color.FromArgb(26, 232, 229, 218));
+            SetSolidBrush(dark, "StudioTextPrimaryBrush", Color.FromArgb(255, 237, 234, 224));
+            SetSolidBrush(dark, "StudioTextSecondaryBrush", Color.FromArgb(255, 166, 166, 158));
+            SetSolidBrush(dark, "StudioTextMutedBrush", Color.FromArgb(255, 111, 114, 108));
             SetSolidBrush(dark, "StudioAccentBrush", Color.FromArgb(255, 215, 25, 32));
-            SetSolidBrush(dark, "StudioAccentSubtleBrush", Color.FromArgb(44, 215, 25, 32));
-            SetSolidBrush(dark, "StudioSuccessDotBrush", Color.FromArgb(255, 215, 25, 32));
-            SetSolidBrush(dark, "StudioBadgeOfficialBgBrush", Color.FromArgb(34, 255, 255, 255));
-            SetSolidBrush(dark, "StudioBadgeOfficialFgBrush", Color.FromArgb(255, 246, 246, 248));
-            SetSolidBrush(dark, "StudioBadgeRegistryBgBrush", Color.FromArgb(46, 215, 25, 32));
+            SetSolidBrush(dark, "StudioAccentSubtleBrush", Color.FromArgb(36, 215, 25, 32));
+            SetSolidBrush(dark, "StudioPrimaryButtonBgBrush", Color.FromArgb(255, 237, 234, 224));
+            SetSolidBrush(dark, "StudioPrimaryButtonFgBrush", Color.FromArgb(255, 18, 21, 20));
+            SetSolidBrush(dark, "StudioPrimaryButtonHoverBrush", Color.FromArgb(255, 222, 219, 208));
+            SetSolidBrush(dark, "StudioSuccessDotBrush", Color.FromArgb(255, 52, 211, 153));
+            SetSolidBrush(dark, "StudioBadgeOfficialBgBrush", Color.FromArgb(22, 232, 229, 218));
+            SetSolidBrush(dark, "StudioBadgeOfficialFgBrush", Color.FromArgb(255, 237, 234, 224));
+            SetSolidBrush(dark, "StudioBadgeRegistryBgBrush", Color.FromArgb(36, 215, 25, 32));
             SetSolidBrush(dark, "StudioBadgeRegistryFgBrush", Color.FromArgb(255, 255, 228, 230));
-            SetSolidBrush(dark, "StudioBadgeSimulatedBgBrush", Color.FromArgb(24, 255, 255, 255));
-            SetSolidBrush(dark, "StudioBadgeSimulatedFgBrush", Color.FromArgb(255, 184, 184, 194));
+            SetSolidBrush(dark, "StudioBadgeSimulatedBgBrush", Color.FromArgb(18, 232, 229, 218));
+            SetSolidBrush(dark, "StudioBadgeSimulatedFgBrush", Color.FromArgb(255, 182, 182, 174));
         }
     }
 
@@ -197,6 +203,9 @@ public sealed class AppAppearanceService : IAppAppearanceService
             SetSolidBrush(light, "StudioTextMutedBrush", Color.FromArgb(255, 82, 106, 132));
             SetSolidBrush(light, "StudioAccentBrush", Color.FromArgb(255, 0, 102, 214));
             SetSolidBrush(light, "StudioAccentSubtleBrush", Color.FromArgb(64, 0, 122, 255));
+            SetSolidBrush(light, "StudioPrimaryButtonBgBrush", Color.FromArgb(255, 13, 22, 34));
+            SetSolidBrush(light, "StudioPrimaryButtonFgBrush", Color.FromArgb(255, 245, 250, 255));
+            SetSolidBrush(light, "StudioPrimaryButtonHoverBrush", Color.FromArgb(255, 32, 48, 70));
             SetSolidBrush(light, "StudioSuccessDotBrush", Color.FromArgb(255, 36, 138, 61));
             SetSolidBrush(light, "StudioBadgeOfficialBgBrush", Color.FromArgb(36, 36, 138, 61));
             SetSolidBrush(light, "StudioBadgeOfficialFgBrush", Color.FromArgb(255, 13, 75, 34));
@@ -207,25 +216,28 @@ public sealed class AppAppearanceService : IAppAppearanceService
         }
         else
         {
-            SetSolidBrush(light, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 245, 245, 247));
-            SetSolidBrush(light, "StudioSurfacePrimaryBrush", Color.FromArgb(245, 255, 255, 255));
-            SetSolidBrush(light, "StudioSurfaceElevatedBrush", Color.FromArgb(255, 249, 249, 251));
-            SetSolidBrush(light, "StudioSurfaceSubtleBrush", Color.FromArgb(13, 0, 0, 0));
-            SetSolidBrush(light, "StudioCardBorderBrush", Color.FromArgb(28, 0, 0, 0));
-            SetSolidBrush(light, "StudioCardBorderHoverBrush", Color.FromArgb(60, 0, 0, 0));
-            SetSolidBrush(light, "StudioDividerBrush", Color.FromArgb(20, 0, 0, 0));
-            SetSolidBrush(light, "StudioTextPrimaryBrush", Color.FromArgb(255, 12, 12, 14));
-            SetSolidBrush(light, "StudioTextSecondaryBrush", Color.FromArgb(255, 82, 82, 90));
-            SetSolidBrush(light, "StudioTextMutedBrush", Color.FromArgb(255, 120, 120, 130));
+            SetSolidBrush(light, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 222, 219, 208));
+            SetSolidBrush(light, "StudioSurfacePrimaryBrush", Color.FromArgb(242, 236, 233, 223));
+            SetSolidBrush(light, "StudioSurfaceElevatedBrush", Color.FromArgb(255, 245, 242, 232));
+            SetSolidBrush(light, "StudioSurfaceSubtleBrush", Color.FromArgb(15, 27, 30, 28));
+            SetSolidBrush(light, "StudioCardBorderBrush", Color.FromArgb(30, 27, 30, 28));
+            SetSolidBrush(light, "StudioCardBorderHoverBrush", Color.FromArgb(60, 27, 30, 28));
+            SetSolidBrush(light, "StudioDividerBrush", Color.FromArgb(24, 27, 30, 28));
+            SetSolidBrush(light, "StudioTextPrimaryBrush", Color.FromArgb(255, 27, 30, 28));
+            SetSolidBrush(light, "StudioTextSecondaryBrush", Color.FromArgb(255, 79, 83, 79));
+            SetSolidBrush(light, "StudioTextMutedBrush", Color.FromArgb(255, 119, 122, 116));
             SetSolidBrush(light, "StudioAccentBrush", Color.FromArgb(255, 215, 25, 32));
             SetSolidBrush(light, "StudioAccentSubtleBrush", Color.FromArgb(30, 215, 25, 32));
-            SetSolidBrush(light, "StudioSuccessDotBrush", Color.FromArgb(255, 215, 25, 32));
-            SetSolidBrush(light, "StudioBadgeOfficialBgBrush", Color.FromArgb(20, 0, 0, 0));
-            SetSolidBrush(light, "StudioBadgeOfficialFgBrush", Color.FromArgb(255, 12, 12, 14));
+            SetSolidBrush(light, "StudioPrimaryButtonBgBrush", Color.FromArgb(255, 27, 30, 28));
+            SetSolidBrush(light, "StudioPrimaryButtonFgBrush", Color.FromArgb(255, 237, 234, 224));
+            SetSolidBrush(light, "StudioPrimaryButtonHoverBrush", Color.FromArgb(255, 45, 50, 47));
+            SetSolidBrush(light, "StudioSuccessDotBrush", Color.FromArgb(255, 31, 122, 77));
+            SetSolidBrush(light, "StudioBadgeOfficialBgBrush", Color.FromArgb(18, 27, 30, 28));
+            SetSolidBrush(light, "StudioBadgeOfficialFgBrush", Color.FromArgb(255, 27, 30, 28));
             SetSolidBrush(light, "StudioBadgeRegistryBgBrush", Color.FromArgb(30, 215, 25, 32));
             SetSolidBrush(light, "StudioBadgeRegistryFgBrush", Color.FromArgb(255, 158, 17, 23));
-            SetSolidBrush(light, "StudioBadgeSimulatedBgBrush", Color.FromArgb(20, 0, 0, 0));
-            SetSolidBrush(light, "StudioBadgeSimulatedFgBrush", Color.FromArgb(255, 58, 58, 66));
+            SetSolidBrush(light, "StudioBadgeSimulatedBgBrush", Color.FromArgb(18, 27, 30, 28));
+            SetSolidBrush(light, "StudioBadgeSimulatedFgBrush", Color.FromArgb(255, 62, 66, 62));
         }
     }
 
@@ -253,8 +265,8 @@ public sealed class AppAppearanceService : IAppAppearanceService
                     ? Color.FromArgb(255, 235, 243, 252)
                     : Color.FromArgb(255, 7, 19, 38))
                 : new SolidColorBrush(isLight
-                    ? Color.FromArgb(255, 245, 245, 247)
-                    : Color.FromArgb(255, 6, 6, 8));
+                    ? Color.FromArgb(255, 222, 219, 208)
+                    : Color.FromArgb(255, 14, 16, 15));
         }
         else
         {

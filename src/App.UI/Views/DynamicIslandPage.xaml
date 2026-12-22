@@ -8,123 +8,112 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
 
-            <!-- Header -->
-            <StackPanel Spacing="12">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Dynamic Island Studio" Style="{StaticResource StudioPageTitleStyle}" />
-                    <TextBlock
-                        Text="Configure your floating desktop pill, customize geometry and theme sync, manage all 20 built-in modules, and test live multi-activity prioritization."
-                        Style="{StaticResource StudioBodySecondaryStyle}" />
-                </StackPanel>
+            <!-- Editorial Header + Unified Power Strip -->
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Text="DYNAMIC ISLAND" Style="{StaticResource StudioEyebrowStyle}" />
+                        <TextBlock Text="Island Studio" Style="{StaticResource StudioPageTitleStyle}" />
+                        <TextBlock
+                            Text="Turn parts on or off, pick a look, and tune colors or icon spots live."
+                            Style="{StaticResource StudioBodySecondaryStyle}" />
+                    </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <ToggleSwitch
-                        x:Name="LiveIslandToggle"
-                        Header="Avora Island"
-                        OnContent="On"
-                        OffContent="Off"
-                        Toggled="LiveIslandToggle_Toggled" />
-                    <ToggleSwitch
-                        x:Name="LeftModuleToggle"
-                        Header="Left Module"
-                        OnContent="On"
-                        OffContent="Off"
-                        Toggled="LeftModuleToggle_Toggled" />
-                    <ToggleSwitch
-                        x:Name="RightModuleToggle"
-                        Header="Right Module"
-                        OnContent="On"
-                        OffContent="Off"
-                        Toggled="RightModuleToggle_Toggled" />
-                    <Button x:Name="ToggleAllModulesBtn" Content="Hide All" Click="ToggleAllModules_Click" VerticalAlignment="Bottom" Margin="4,0,0,2" />
-                    <Button Content="Toggle Live Expand" Click="ToggleLiveExpand_Click" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                    <Button Content="Save Preset Copy" Click="SaveCopy_Click" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                    <Button Style="{StaticResource AccentButtonStyle}" Content="Apply Preset" Click="ApplyPreset_Click" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                        <Button CornerRadius="8" Padding="12,7" Content="Expand Live" Click="ToggleLiveExpand_Click" />
+                        <Button CornerRadius="8" Padding="12,7" Content="Save Copy" Click="SaveCopy_Click" />
+                        <Button Style="{StaticResource StudioPrimaryButtonStyle}" Padding="16,7" Content="Apply" Click="ApplyPreset_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Sleek Recessed Module Power Bar -->
+                <Border
+                    Padding="14,8"
+                    CornerRadius="10"
+                    Background="{ThemeResource StudioSurfacePrimaryBrush}"
+                    BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                    BorderThickness="1">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                            <ToggleSwitch
+                                x:Name="LiveIslandToggle"
+                                Header="Avora Island"
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="LiveIslandToggle_Toggled" />
+                            <Border Width="1" Height="30" Background="{ThemeResource StudioDividerBrush}" VerticalAlignment="Center" />
+                            <ToggleSwitch
+                                x:Name="LeftModuleToggle"
+                                Header="Left Orb"
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="LeftModuleToggle_Toggled" />
+                            <Border Width="1" Height="30" Background="{ThemeResource StudioDividerBrush}" VerticalAlignment="Center" />
+                            <ToggleSwitch
+                                x:Name="RightModuleToggle"
+                                Header="Right Orb"
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="RightModuleToggle_Toggled" />
+                        </StackPanel>
+
+                        <Button
+                            x:Name="ToggleAllModulesBtn"
+                            Grid.Column="2"
+                            CornerRadius="8"
+                            Padding="14,6"
+                            Content="Hide All"
+                            Click="ToggleAllModules_Click"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
             </StackPanel>
 
-            <!-- Look & Visual Style Gallery (from wa.zip Look -> Style) -->
+            <!-- Look & Visual Style Gallery (Clean 2-row Grid so all 9 styles never clip!) -->
             <Border Style="{StaticResource StudioSurfaceCardStyle}">
-                <StackPanel Spacing="12">
+                <StackPanel Spacing="14">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Look &amp; Visual Style" Style="{StaticResource StudioSectionTitleStyle}" />
-                            <TextBlock
-                                Text="Applies cohesive shell materials, typography contrast, radii, and Dynamic Island styling instantly across desktop surfaces."
-                                Style="{StaticResource StudioCaptionStyle}" />
+                            <TextBlock Text="LOOKS" Style="{StaticResource StudioEyebrowStyle}" />
+                            <TextBlock Text="Visual style presets" Style="{StaticResource StudioSectionTitleStyle}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <CheckBox x:Name="ApplyStyleWallpaperCheck" Content="Also apply matching wallpaper" IsChecked="False" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <CheckBox x:Name="ApplyStyleWallpaperCheck" Content="Match wallpaper" IsChecked="False" />
                             <ToggleSwitch x:Name="LookPolaritySwitch" OnContent="Light" OffContent="Dark" Toggled="LookPolaritySwitch_Toggled" />
                         </StackPanel>
                     </Grid>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Tag="Windows11" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="6" Background="#252830" BorderBrush="#60CDFF" BorderThickness="1">
-                                    <FontIcon Glyph="&#xE770;" FontSize="13" Foreground="#60CDFF" />
-                                </Border>
-                                <TextBlock Text="Windows 11" FontSize="11" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="Neo" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="6" Background="#B8B3FF" BorderBrush="#12121A" BorderThickness="1.5">
-                                    <TextBlock Text="Aa" FontSize="12" FontWeight="Bold" Foreground="#12121A" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="Neo" FontSize="11" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="Nothing" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="14" Background="#080808" BorderBrush="#3A3A3A" BorderThickness="1">
-                                    <Ellipse Width="10" Height="10" Fill="#D71921" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="Monochrome" FontSize="11" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="WabiSabi" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="8" Background="#ECEAE2" BorderBrush="#B8B2A4" BorderThickness="1">
-                                    <TextBlock Text="〜" FontSize="15" FontWeight="Bold" Foreground="#3B3832" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="Warm Stone" FontSize="11" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="Matte" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="8" Background="#1C1D20" BorderBrush="#383A40" BorderThickness="1">
+                    <Grid ColumnDefinitions="*,*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Button Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" Tag="Glass" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="12" Background="#601A3658" BorderBrush="#AAFFFFFF" BorderThickness="1.2">
                                     <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Ellipse Width="6" Height="6" Fill="#E06D53" />
-                                        <Border Width="10" Height="3" CornerRadius="1.5" Background="#ECEEF2" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="Matte" FontSize="11" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="Glass" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="12" Background="#601A3658" BorderBrush="#AAFFFFFF" BorderThickness="1.2">
-                                    <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Ellipse Width="6" Height="6" Fill="#4CC2FF" />
-                                        <Border Width="10" Height="3" CornerRadius="1.5" Background="#D8F0FF" />
+                                        <Ellipse Width="6" Height="6" Fill="#FFFFFF" />
+                                        <Border Width="12" Height="3" CornerRadius="1.5" Background="#DCEEFF" />
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Text="Liquid Glass" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Tag="ForestAmber" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="8" Background="#09251C" BorderBrush="#F3D2AF" BorderThickness="1">
-                                    <Ellipse Width="8" Height="8" Fill="#A55704" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Button Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" Tag="Nothing" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="14" Background="#080808" BorderBrush="#3A3A3A" BorderThickness="1">
+                                    <Ellipse Width="9" Height="9" Fill="#D71921" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="Forest Amber" FontSize="11" HorizontalAlignment="Center" />
+                                <TextBlock Text="Monochrome" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Tag="Arcade" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="4" Background="#11151C" BorderBrush="#33415C" BorderThickness="1.8">
+                        <Button Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch" Tag="Material" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="14" Background="#1F271A" BorderBrush="#3E4F36" BorderThickness="1">
+                                    <Ellipse Width="10" Height="10" Fill="#9EE37D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Material" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="0" Grid.Column="3" HorizontalAlignment="Stretch" Tag="Arcade" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="4" Background="#11151C" BorderBrush="#33415C" BorderThickness="1.8">
                                     <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <Border Width="8" Height="8" Background="#FF6B9E" />
                                         <Border Width="8" Height="8" Background="#4CC9F0" />
@@ -134,15 +123,50 @@
                                 <TextBlock Text="Arcade" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Tag="Material" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">
-                            <StackPanel Spacing="3" HorizontalAlignment="Center">
-                                <Border Width="48" Height="28" CornerRadius="14" Background="#1F271A" BorderBrush="#3E4F36" BorderThickness="1">
-                                    <Ellipse Width="10" Height="10" Fill="#9EE37D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Button Grid.Row="0" Grid.Column="4" HorizontalAlignment="Stretch" Tag="Neo" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="6" Background="#B8B3FF" BorderBrush="#12121A" BorderThickness="1.5">
+                                    <TextBlock Text="Aa" FontSize="12" FontWeight="Bold" Foreground="#12121A" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="Material" FontSize="11" HorizontalAlignment="Center" />
+                                <TextBlock Text="Neo" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                        <Button Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch" Tag="Matte" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="8" Background="#1C1D20" BorderBrush="#383A40" BorderThickness="1">
+                                    <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" Fill="#E06D53" />
+                                        <Border Width="12" Height="3" CornerRadius="1.5" Background="#ECEEF2" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Matte" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Tag="Windows11" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="6" Background="#252830" BorderBrush="#60CDFF" BorderThickness="1">
+                                    <FontIcon Glyph="&#xE770;" FontSize="13" Foreground="#60CDFF" />
+                                </Border>
+                                <TextBlock Text="Windows 11" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" Tag="WabiSabi" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="8" Background="#ECEAE2" BorderBrush="#B8B2A4" BorderThickness="1">
+                                    <TextBlock Text="〜" FontSize="15" FontWeight="Bold" Foreground="#3B3832" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Warm Stone" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="3" HorizontalAlignment="Stretch" Tag="ForestAmber" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="8" Background="#09251C" BorderBrush="#F3D2AF" BorderThickness="1">
+                                    <Ellipse Width="8" Height="8" Fill="#A55704" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Forest Amber" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
             </Border>
 

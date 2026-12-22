@@ -760,14 +760,22 @@ public sealed partial class WallpapersPage : Page
             var pill = new Button
             {
                 Content = $"{genre} ({count})",
-                Padding = new Thickness(12, 6, 12, 6),
+                Padding = new Thickness(11, 5, 11, 5),
                 CornerRadius = new CornerRadius(14),
-                FontSize = 12
+                FontSize = 11.5
             };
 
             if (isSelected)
             {
-                pill.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+                pill.Style = (Style)Application.Current.Resources["StudioPrimaryButtonStyle"];
+                pill.Padding = new Thickness(11, 5, 11, 5);
+                pill.CornerRadius = new CornerRadius(14);
+            }
+            else
+            {
+                pill.Background = (Brush)Application.Current.Resources["StudioSurfaceSubtleBrush"];
+                pill.BorderBrush = (Brush)Application.Current.Resources["StudioCardBorderBrush"];
+                pill.BorderThickness = new Thickness(1);
             }
 
             pill.Click += (_, _) =>
@@ -929,9 +937,10 @@ public sealed partial class WallpapersPage : Page
             var applyBtn = new Button
             {
                 Content = "Apply 4K",
-                Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+                Style = (Style)Application.Current.Resources["StudioPrimaryButtonStyle"],
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(8, 5, 8, 5),
+                Padding = new Thickness(8, 6, 8, 6),
+                CornerRadius = new CornerRadius(8),
                 FontSize = 12,
                 IsEnabled = _wallpaperEngine is not null
             };
