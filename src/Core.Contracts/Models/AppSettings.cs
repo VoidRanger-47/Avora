@@ -62,6 +62,7 @@ public sealed class AppSettings
 public sealed class GeneralSettings
 {
     public bool LaunchOnStartup { get; set; }
+    public bool StartupHighPriority { get; set; }
     public string LanguageCode { get; set; } = "en-US";
     public AppThemeMode ApplicationTheme { get; set; } = AppThemeMode.Dark;
     public AppBackdropKind WindowBackdrop { get; set; } = AppBackdropKind.Mica;

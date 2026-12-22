@@ -77,6 +77,14 @@
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="2">
+                            <TextBlock Text="High-Priority Boot Startup" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <TextBlock Text="Launches Avora with Windows High process priority (--high-priority) for instant Dynamic Island &amp; orb responsiveness." Style="{StaticResource StudioCaptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="HighPriorityStartupToggle" Grid.Column="1" Toggled="GeneralToggle_Toggled" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="2">
                             <TextBlock Text="Top Floating Desktop Shell Bars" Style="{StaticResource StudioBodyStrongStyle}" />
                             <TextBlock Text="Shows the Top-Left quick capsule and Top-Right system/calendar capsule alongside Dynamic Island." Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>

@@ -49,6 +49,20 @@ public sealed class MainShellViewModel : ObservableBase
         try
         {
             var settings = await _settingsStore.LoadAsync();
+            var launchHighPriority = settings.General.StartupHighPriority ||
+                                     Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--high-priority", StringComparison.OrdinalIgnoreCase));
+            if (launchHighPriority)
+            {
+                try
+                {
+                    System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High;
+                    _logger.Info(nameof(MainShellViewModel), "Applied High process priority for Avora startup.");
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warning(nameof(MainShellViewModel), $"Could not raise process priority to High: {ex.Message}");
+                }
+            }
             _appearanceService.ApplyAppearance(settings.General.ApplicationTheme, settings.General.WindowBackdrop);
             await _themeEngine.InitializeAsync();
             var initialPreset = FloatingShell.ShellThemePalette.DetectPreset(_themeEngine.ActiveTheme);

@@ -39,6 +39,7 @@ public sealed partial class SettingsPage : Page
             SelectComboByTag(LanguageCombo, s.General.LanguageCode);
             StartupToggle.IsOn = App.Services.ResolvePhaseService<IWindowsPersonalizationService>()?.IsStartupEnabled()
                                  ?? s.General.LaunchOnStartup;
+            HighPriorityStartupToggle.IsOn = s.General.StartupHighPriority;
             NotificationsToggle.IsOn = s.General.EnableNotifications;
             TopShellBarsToggle.IsOn = App.Services.DesktopShell?.AreBarsVisible ?? s.DesktopShell.EnableTopShellBars;
             Use24HourClockToggle.IsOn = s.DesktopShell.Use24HourClock;
@@ -141,10 +142,18 @@ public sealed partial class SettingsPage : Page
     private async void GeneralToggle_Toggled(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _isBinding) return;
-        if (ReferenceEquals(sender, StartupToggle))
+        if (ReferenceEquals(sender, StartupToggle) || ReferenceEquals(sender, HighPriorityStartupToggle))
         {
             _viewModel.Settings.General.LaunchOnStartup = StartupToggle.IsOn;
-            _ = _viewModel.ApplyStartupRegistration(StartupToggle.IsOn);
+            _viewModel.Settings.General.StartupHighPriority = HighPriorityStartupToggle.IsOn;
+            if (StartupToggle.IsOn || ReferenceEquals(sender, StartupToggle))
+            {
+                _ = _viewModel.ApplyStartupRegistration(StartupToggle.IsOn, HighPriorityStartupToggle.IsOn);
+            }
+            else
+            {
+                _ = _viewModel.ApplyProcessPriority(HighPriorityStartupToggle.IsOn);
+            }
         }
         _viewModel.Settings.General.EnableNotifications = NotificationsToggle.IsOn;
         await _viewModel.SaveChangesAsync();

@@ -160,7 +160,7 @@ public sealed class SettingsViewModel : ObservableBase
         StatusMessage = "Settings reset to factory defaults.";
     }
 
-    public bool ApplyStartupRegistration(bool enabled)
+    public bool ApplyStartupRegistration(bool enabled, bool highPriority = false)
     {
         var personalization = App.Services.ResolvePhaseService<IWindowsPersonalizationService>();
         if (personalization is null)
@@ -170,11 +170,54 @@ public sealed class SettingsViewModel : ObservableBase
         }
 
         var exePath = System.Environment.ProcessPath ?? string.Empty;
-        var ok = personalization.SetStartupEnabled(enabled, exePath, "--show-island");
-        StatusMessage = ok
-            ? (enabled ? "Registered HKCU startup Run entry (--show-island)." : "Cleared Windows startup Run entry.")
-            : "Could not update HKCU startup Run entry.";
-        return ok;
+        var args = highPriority ? "--show-island --high-priority" : "--show-island";
+        var ok = personalization.SetStartupEnabled(enabled, exePath, args);
+        var priorityApplied = ApplyProcessPriority(highPriority);
+
+        if (!ok)
+        {
+            StatusMessage = "Could not update HKCU startup Run entry.";
+            return false;
+        }
+
+        if (enabled)
+        {
+            StatusMessage = highPriority
+                ? (priorityApplied
+                    ? "Registered startup with High process priority (--show-island --high-priority)."
+                    : "Registered startup (--high-priority); OS kept current priority class.")
+                : "Registered Windows startup Run entry (--show-island).";
+        }
+        else
+        {
+            StatusMessage = "Cleared Windows startup Run entry.";
+        }
+
+        return true;
+    }
+
+    public bool ApplyProcessPriority(bool highPriority)
+    {
+        try
+        {
+            var process = System.Diagnostics.Process.GetCurrentProcess();
+            var target = highPriority
+                ? System.Diagnostics.ProcessPriorityClass.High
+                : System.Diagnostics.ProcessPriorityClass.Normal;
+            if (process.PriorityClass != target)
+            {
+                process.PriorityClass = target;
+            }
+            StatusMessage = highPriority
+                ? "Process priority set to High."
+                : "Process priority restored to Normal.";
+            return true;
+        }
+        catch
+        {
+            StatusMessage = "Could not change process priority.";
+            return false;
+        }
     }
 
     public async Task RollbackLastOsSnapshotAsync()
