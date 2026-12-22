@@ -28,6 +28,7 @@ public sealed class TimerStopwatchEngine : IDisposable
 
     public bool IsRunning => _isRunning;
     public bool IsCountdownMode => _isCountdownMode;
+    public TimeSpan CountdownTarget => _countdownTarget;
 
     public TimeSpan CurrentDisplayTime
     {

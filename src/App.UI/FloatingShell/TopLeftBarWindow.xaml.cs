@@ -3,7 +3,10 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Windows.Graphics;
+using Windows.UI;
 using WinPersonalization.App.Helpers;
 using WinPersonalization.App.Services;
 using WinPersonalization.Core.Interfaces;
@@ -14,6 +17,13 @@ using WinRT.Interop;
 
 namespace WinPersonalization.App.FloatingShell;
 
+/// <summary>
+/// 4-in-1 Left Companion Orb combining:
+/// 1) Live System Vitals dual-arc gauge (CPU % left arc, RAM % / Focus Timer right arc)
+/// 2) Focus Timer / Pomodoro quick-toggle &amp; live radial countdown
+/// 3) Instant AI / Command Palette quick launch
+/// 4) Window Snap &amp; Quick Layout preset cycling
+/// </summary>
 public sealed partial class TopLeftBarWindow : Window
 {
     private const double WindowWidthDip = 44;
@@ -22,11 +32,20 @@ public sealed partial class TopLeftBarWindow : Window
     private const double PadXDip = (WindowWidthDip - OrbSizeDip) / 2.0;
     private const double PadYDip = (WindowHeightDip - OrbSizeDip) / 2.0;
 
+    private static readonly string[] OrbModes = ["Vitals", "Timer", "AI", "Snap"];
+
     private readonly DesktopShellController _controller;
     private readonly IThemeEngine _themeEngine;
     private readonly DynamicIslandService _islandService;
     private readonly IntPtr _hwnd;
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
+
+    private IDisposable? _monitorSubscription;
+    private SystemTelemetrySnapshot _telemetry = new(0, 0, 0, 0, null, null, string.Empty, null, true, false, 0, 0, DateTimeOffset.UtcNow);
+    private int _orbModeIndex;
+    private int _layoutPresetCursor;
+    private DateTimeOffset _lastWheelUtc;
+
     private bool _isLiquidActive;
     private bool _allowClose;
     private bool _isShowing;
@@ -45,23 +64,30 @@ public sealed partial class TopLeftBarWindow : Window
         _hwnd = WindowNative.GetWindowHandle(this);
         WindowChromeUtility.ConfigureFloatingToolWindow(AppWindow, _hwnd, isAlwaysOnTop: true);
 
+        _telemetry = _islandService.SharedMonitor.LatestSnapshot;
+
         RootGrid.Loaded += (_, _) =>
         {
             if (_isShowing)
             {
                 ApplyTheme(_themeEngine.ActiveTheme);
                 PositionWindow();
+                UpdateStatusVisuals();
             }
         };
 
         _islandService.TimerEngine.StateChanged += OnStatusChanged;
         _islandService.ActivityEngine.ActivitiesChanged += OnStatusChanged;
+        _islandService.SharedMonitor.SnapshotUpdated += OnTelemetryUpdated;
         AppWindow.Closing += OnClosing;
     }
 
     public void ShowBar()
     {
         _isShowing = true;
+        _monitorSubscription ??= _islandService.SharedMonitor.AcquireSubscription();
+        _telemetry = _islandService.SharedMonitor.LatestSnapshot;
+
         ApplyTheme(_themeEngine.ActiveTheme);
         UpdateStatusVisuals();
         PositionWindow();
@@ -75,6 +101,8 @@ public sealed partial class TopLeftBarWindow : Window
     public void HideBar()
     {
         _isShowing = false;
+        _monitorSubscription?.Dispose();
+        _monitorSubscription = null;
         AppWindow.Hide();
     }
 
@@ -82,39 +110,40 @@ public sealed partial class TopLeftBarWindow : Window
     {
         _allowClose = true;
         _isShowing = false;
+        _monitorSubscription?.Dispose();
+        _monitorSubscription = null;
         _islandService.TimerEngine.StateChanged -= OnStatusChanged;
         _islandService.ActivityEngine.ActivitiesChanged -= OnStatusChanged;
+        _islandService.SharedMonitor.SnapshotUpdated -= OnTelemetryUpdated;
     }
 
     public void ApplyTheme(ThemeManifest? theme)
     {
         var p = ShellThemePalette.Resolve(theme);
         RootGrid.RequestedTheme = p.Theme;
-        ShellThemePalette.ApplyDropletOrbAppearance(BarCapsule, InnerLensRing, HoverGlow, null, theme, _isHovered);
-
-        var isLive = _islandService.TimerEngine.IsRunning || _islandService.FocusEngine.IsActive;
-        DotTL.Fill = p.PrimaryBrush;
-        DotBL.Fill = p.PrimaryBrush;
-        DotBR.Fill = p.PrimaryBrush;
-        DotTR.Fill = (_isHovered || isLive) ? p.AccentBrush : p.PrimaryBrush;
-        StatusRing.Stroke = p.AccentBrush;
+        ShellThemePalette.ApplyDropletOrbAppearance(BarCapsule, InnerLensRing, HoverGlow, StatusDot, theme, _isHovered);
 
         var isGlass = p.StylePreset == ShellStylePreset.Glass
                       || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
         _isLiquidActive = isGlass;
         FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
 
+        var isLive = _islandService.TimerEngine.IsRunning || _islandService.FocusEngine.IsActive;
+        var primaryBrush = isGlass ? new SolidColorBrush(Microsoft.UI.Colors.White) : p.PrimaryBrush;
+        DotTL.Fill = _telemetry.CpuPercent >= 75 ? new SolidColorBrush(Color.FromArgb(255, 245, 158, 11)) : primaryBrush;
+        DotBL.Fill = primaryBrush;
+        DotBR.Fill = primaryBrush;
+        DotTR.Fill = (_isHovered || isLive) ? p.AccentBrush : primaryBrush;
+
+        UpdateGaugeArcs(p);
+        UpdateCenterModeVisual(p, isGlass);
+
         if (isGlass)
         {
-            BarCapsule.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            BarCapsule.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             BarCapsule.BorderThickness = new Thickness(0);
             InnerLensRing.Visibility = Visibility.Collapsed;
             LiquidLensImage.Visibility = Visibility.Visible;
-            var whiteBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White);
-            DotTL.Fill = whiteBrush;
-            DotBL.Fill = whiteBrush;
-            DotBR.Fill = whiteBrush;
-            DotTR.Fill = (_isHovered || isLive) ? p.AccentBrush : whiteBrush;
             LiquidGlassPhysicsRenderer.EnsureWallpaperCacheLoadedAsync(() =>
                 DispatcherQueue.TryEnqueue(RefreshLiquidFrame));
             RefreshLiquidFrame();
@@ -179,6 +208,17 @@ public sealed partial class TopLeftBarWindow : Window
         AppWindow.MoveAndResize(new RectInt32(x, y, winW, winH));
     }
 
+    private void OnTelemetryUpdated(object? sender, SystemTelemetrySnapshot snapshot)
+    {
+        if (_allowClose || !_isShowing) return;
+        _telemetry = snapshot;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_allowClose || !_isShowing) return;
+            UpdateStatusVisuals();
+        });
+    }
+
     private void OnStatusChanged(object? sender, EventArgs e)
     {
         if (_allowClose) return;
@@ -186,27 +226,169 @@ public sealed partial class TopLeftBarWindow : Window
         {
             if (_allowClose) return;
             UpdateStatusVisuals();
-            ApplyTheme(_themeEngine.ActiveTheme);
         });
     }
 
     private void UpdateStatusVisuals()
     {
+        var p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
+        var isGlass = p.StylePreset == ShellStylePreset.Glass
+                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
+
         var timerRunning = _islandService.TimerEngine.IsRunning;
         var focusOn = _islandService.FocusEngine.IsActive;
-        StatusRing.Visibility = (timerRunning || focusOn) ? Visibility.Visible : Visibility.Collapsed;
+        var cpuHigh = _telemetry.CpuPercent >= 80;
 
-        string tip = "Apps & Launcher (Right-click: Tasks & Timer)";
-        if (timerRunning)
+        if (cpuHigh)
         {
-            tip = $"Timer {TimerStopwatchEngine.FormatDuration(_islandService.TimerEngine.CurrentDisplayTime)} • {tip}";
+            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11)); // High CPU amber
+            StatusDot.Visibility = Visibility.Visible;
+        }
+        else if (timerRunning)
+        {
+            StatusDot.Fill = p.AccentBrush; // Active timer accent
+            StatusDot.Visibility = Visibility.Visible;
         }
         else if (focusOn)
         {
-            tip = $"Focus On • {tip}";
+            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 167, 139, 250)); // Focus violet
+            StatusDot.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            StatusDot.Visibility = Visibility.Collapsed;
         }
 
-        ToolTipService.SetToolTip(BarCapsule, tip);
+        UpdateGaugeArcs(p);
+        UpdateCenterModeVisual(p, isGlass);
+
+        var mode = OrbModes[_orbModeIndex];
+        var gpuPart = _telemetry.GpuPercent is double gpu ? $" • GPU {gpu:0}%" : string.Empty;
+        var timerPart = timerRunning
+            ? $"Timer {TimerStopwatchEngine.FormatDuration(_islandService.TimerEngine.CurrentDisplayTime)}"
+            : "Timer ready";
+        var actionHint = mode switch
+        {
+            "Timer" => "Click: Start/Pause • Right-click: Reset",
+            "AI" => "Click: Quick AI / Command Palette • Right-click: Apps",
+            "Snap" => "Click: Cycle Window Layout • Right-click: Timer",
+            _ => "Click: Tasks & Timer • Right-click: Quick Launcher"
+        };
+
+        ToolTipService.SetToolTip(
+            BarCapsule,
+            $"Left Hub • {mode}\nCPU {_telemetry.CpuPercent:0}% • RAM {_telemetry.RamPercent:0}%{gpuPart}\n{timerPart}\n{actionHint}\nScroll: Vitals • Timer • AI • Snap");
+    }
+
+    private void UpdateGaugeArcs(ResolvedShellPalette p)
+    {
+        // Left semicircle arc: Live CPU % climbing upward from bottom-left (252° - sweep → 252°)
+        var cpuFrac = Math.Clamp(_telemetry.CpuPercent / 100.0, 0.10, 1.0);
+        var cpuSweep = cpuFrac * 144.0;
+        CpuArcPath.Data = BuildArcGeometry(startDeg: 252.0 - cpuSweep, sweepDeg: cpuSweep, radius: 13.0);
+        var cpuColor = _telemetry.CpuPercent >= 80
+            ? Color.FromArgb(240, 239, 68, 68)
+            : _telemetry.CpuPercent >= 55
+                ? Color.FromArgb(235, 245, 158, 11)
+                : Color.FromArgb(230, 52, 211, 153);
+        CpuArcPath.Stroke = new SolidColorBrush(cpuColor);
+
+        // Right semicircle arc (-72° to +72°): Focus Timer progress when running, otherwise live RAM %
+        if (_islandService.TimerEngine.IsRunning && _islandService.TimerEngine.IsCountdownMode)
+        {
+            var targetSec = Math.Max(1.0, _islandService.TimerEngine.CountdownTarget.TotalSeconds);
+            var remSec = Math.Max(0.0, _islandService.TimerEngine.CurrentDisplayTime.TotalSeconds);
+            var frac = Math.Clamp(remSec / targetSec, 0.06, 1.0);
+            TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: frac * 144.0, radius: 13.0);
+            TimerOrMemArcPath.Stroke = p.AccentBrush;
+        }
+        else
+        {
+            var ramFrac = Math.Clamp(_telemetry.RamPercent / 100.0, 0.10, 1.0);
+            TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: ramFrac * 144.0, radius: 13.0);
+            var ramColor = _telemetry.RamPercent >= 85
+                ? Color.FromArgb(235, 239, 68, 68)
+                : Color.FromArgb(220, 129, 140, 248);
+            TimerOrMemArcPath.Stroke = new SolidColorBrush(ramColor);
+        }
+    }
+
+    private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass)
+    {
+        var mode = OrbModes[_orbModeIndex];
+        var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : p.PrimaryText);
+        var timerRunning = _islandService.TimerEngine.IsRunning;
+
+        VitalsDotsGrid.Visibility = mode == "Vitals" ? Visibility.Visible : Visibility.Collapsed;
+        OrbModeText.Visibility = (mode == "Timer" && timerRunning) ? Visibility.Visible : Visibility.Collapsed;
+        OrbModeGlyph.Visibility = (mode is "AI" or "Snap") || (mode == "Timer" && !timerRunning)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        switch (mode)
+        {
+            case "Timer":
+                if (timerRunning)
+                {
+                    var rem = _islandService.TimerEngine.CurrentDisplayTime;
+                    OrbModeText.Text = rem.TotalMinutes >= 1 ? $"{Math.Ceiling(rem.TotalMinutes):0}m" : $"{Math.Ceiling(rem.TotalSeconds):0}";
+                    OrbModeText.Foreground = p.AccentBrush;
+                }
+                else
+                {
+                    OrbModeGlyph.Glyph = "\uE916"; // Stopwatch / Timer
+                    OrbModeGlyph.Foreground = fg;
+                }
+                break;
+
+            case "AI":
+                OrbModeGlyph.Glyph = "\uE945"; // Sparkle / Quick AI Prompt
+                OrbModeGlyph.Foreground = p.AccentBrush;
+                break;
+
+            case "Snap":
+                OrbModeGlyph.Glyph = "\uE74C"; // Window layout grid
+                OrbModeGlyph.Foreground = fg;
+                break;
+        }
+    }
+
+    private static PathGeometry BuildArcGeometry(double startDeg, double sweepDeg, double radius)
+    {
+        const double center = 15.0;
+        var clampedSweep = Math.Clamp(sweepDeg, 2.0, 359.0);
+        var startRad = startDeg * Math.PI / 180.0;
+        var endRad = (startDeg + clampedSweep) * Math.PI / 180.0;
+
+        var startPt = new Point(center + (radius * Math.Cos(startRad)), center + (radius * Math.Sin(startRad)));
+        var endPt = new Point(center + (radius * Math.Cos(endRad)), center + (radius * Math.Sin(endRad)));
+
+        var figure = new PathFigure { StartPoint = startPt, IsClosed = false };
+        figure.Segments.Add(new ArcSegment
+        {
+            Point = endPt,
+            Size = new Size(radius, radius),
+            IsLargeArc = clampedSweep > 180.0,
+            SweepDirection = SweepDirection.Clockwise
+        });
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return geometry;
+    }
+
+    private void Orb_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if ((DateTimeOffset.UtcNow - _lastWheelUtc).TotalMilliseconds < 140) return;
+        var delta = e.GetCurrentPoint(BarCapsule).Properties.MouseWheelDelta;
+        if (delta == 0) return;
+
+        e.Handled = true;
+        _lastWheelUtc = DateTimeOffset.UtcNow;
+        var step = delta < 0 ? 1 : -1;
+        _orbModeIndex = (_orbModeIndex + step + OrbModes.Length) % OrbModes.Length;
+        UpdateStatusVisuals();
+        IslandMotionHelper.AnimateSpringScale(BarCapsule, new Vector3(1.10f, 1.10f, 1f), _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.62f, periodMs: 42);
     }
 
     private void Orb_PointerEntered(object sender, PointerRoutedEventArgs e)
@@ -241,9 +423,78 @@ public sealed partial class TopLeftBarWindow : Window
         BarCapsule.ReleasePointerCapture(e.Pointer);
         var target = _isHovered ? new Vector3(1.07f, 1.07f, 1f) : Vector3.One;
         IslandMotionHelper.AnimateSpringScale(BarCapsule, target, _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.64f, periodMs: 62);
-        if (!_isRightClick)
+        if (_isRightClick) return;
+
+        switch (OrbModes[_orbModeIndex])
+        {
+            case "Timer":
+                ToggleTimerQuick();
+                break;
+
+            case "AI":
+                _controller.OpenCommandPaletteFromShell();
+                break;
+
+            case "Snap":
+                _ = CycleWindowLayoutAsync();
+                break;
+
+            default:
+                _controller.TogglePopup(ShellPopupKind.TasksTimer, this);
+                break;
+        }
+    }
+
+    private void ToggleTimerQuick()
+    {
+        var engine = _islandService.TimerEngine;
+        if (engine.IsRunning)
+        {
+            engine.Pause();
+            _controller.ShowBriefDesktopToast($"Timer Paused • {TimerStopwatchEngine.FormatDuration(engine.CurrentDisplayTime)}");
+        }
+        else
+        {
+            if (engine.CurrentDisplayTime <= TimeSpan.Zero)
+            {
+                engine.ConfigureCountdown(TimeSpan.FromMinutes(25));
+            }
+            engine.StartOrResume();
+            _controller.ShowBriefDesktopToast($"Focus Timer • {TimerStopwatchEngine.FormatDuration(engine.CurrentDisplayTime)}");
+        }
+    }
+
+    private async Task CycleWindowLayoutAsync()
+    {
+        var layoutManager = App.Services.ResolvePhaseService<IWindowLayoutManager>();
+        if (layoutManager is null)
         {
             _controller.TogglePopup(ShellPopupKind.Apps, this);
+            return;
+        }
+
+        try
+        {
+            var presets = layoutManager.Presets;
+            if (presets.Count == 0)
+            {
+                await layoutManager.LoadAsync();
+                presets = layoutManager.Presets;
+            }
+            if (presets.Count == 0)
+            {
+                _controller.ShowBriefDesktopToast("No saved window layouts");
+                return;
+            }
+
+            var target = presets[_layoutPresetCursor % presets.Count];
+            _layoutPresetCursor = (_layoutPresetCursor + 1) % presets.Count;
+            _ = await layoutManager.ApplyLayoutAsync(target.Id);
+            _controller.ShowBriefDesktopToast($"Layout: {target.Name}");
+        }
+        catch (Exception ex)
+        {
+            _controller.ShowBriefDesktopToast($"Snap failed: {ex.Message}");
         }
     }
 
@@ -257,7 +508,25 @@ public sealed partial class TopLeftBarWindow : Window
     private void Orb_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
         e.Handled = true;
-        _controller.TogglePopup(ShellPopupKind.TasksTimer, this);
+        switch (OrbModes[_orbModeIndex])
+        {
+            case "Timer":
+                _islandService.TimerEngine.StopAndReset();
+                _controller.ShowBriefDesktopToast("Timer Reset");
+                break;
+
+            case "AI":
+                _controller.TogglePopup(ShellPopupKind.Apps, this);
+                break;
+
+            case "Snap":
+                _controller.TogglePopup(ShellPopupKind.TasksTimer, this);
+                break;
+
+            default:
+                _controller.TogglePopup(ShellPopupKind.Apps, this);
+                break;
+        }
     }
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)

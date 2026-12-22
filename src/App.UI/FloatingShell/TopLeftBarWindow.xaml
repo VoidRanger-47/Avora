@@ -24,9 +24,10 @@
             PointerPressed="Orb_PointerPressed"
             PointerReleased="Orb_PointerReleased"
             PointerCaptureLost="Orb_PointerCaptureLost"
+            PointerWheelChanged="Orb_PointerWheelChanged"
             RightTapped="Orb_RightTapped"
-            ToolTipService.ToolTip="Apps &amp; Launcher (Right-click: Tasks &amp; Timer)"
-            AutomationProperties.Name="Apps and Launcher">
+            ToolTipService.ToolTip="Left Hub (Scroll: Vitals • Timer • AI • Snap)"
+            AutomationProperties.Name="System Vitals, Timer, AI and Window Snap Hub">
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#60FFFFFF" Offset="0.0" />
@@ -63,23 +64,36 @@
                     VerticalAlignment="Center"
                     IsHitTestVisible="False" />
 
-                <!-- Active Focus / Timer status ring -->
-                <Ellipse
-                    x:Name="StatusRing"
+                <!-- Dual-gauge inner rim arcs mirroring Right Orb: Left = CPU %, Right = Focus Timer or RAM % -->
+                <Path
+                    x:Name="CpuArcPath"
                     Width="30"
                     Height="30"
-                    Stroke="#D71920"
-                    StrokeThickness="1.4"
-                    Opacity="0.88"
-                    Visibility="Collapsed"
+                    Stroke="#34D399"
+                    StrokeThickness="1.7"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     IsHitTestVisible="False" />
 
-                <!-- Minimalist 2x2 dot-matrix Launcher icon -->
+                <Path
+                    x:Name="TimerOrMemArcPath"
+                    Width="30"
+                    Height="30"
+                    Stroke="#818CF8"
+                    StrokeThickness="1.7"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Center Mode 0: Vitals / Quick Hub 2x2 dot-matrix glyph -->
                 <Grid
-                    Width="11"
-                    Height="11"
+                    x:Name="VitalsDotsGrid"
+                    Width="10"
+                    Height="10"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     IsHitTestVisible="False">
@@ -92,11 +106,44 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Ellipse x:Name="DotTL" Grid.Row="0" Grid.Column="0" Width="3.5" Height="3.5" Fill="#F4F4F6" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                    <Ellipse x:Name="DotTR" Grid.Row="0" Grid.Column="1" Width="3.5" Height="3.5" Fill="#F4F4F6" HorizontalAlignment="Right" VerticalAlignment="Top" />
-                    <Ellipse x:Name="DotBL" Grid.Row="1" Grid.Column="0" Width="3.5" Height="3.5" Fill="#F4F4F6" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
-                    <Ellipse x:Name="DotBR" Grid.Row="1" Grid.Column="1" Width="3.5" Height="3.5" Fill="#F4F4F6" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                    <Ellipse x:Name="DotTL" Grid.Row="0" Grid.Column="0" Width="3.2" Height="3.2" Fill="#F4F4F6" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    <Ellipse x:Name="DotTR" Grid.Row="0" Grid.Column="1" Width="3.2" Height="3.2" Fill="#F4F4F6" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                    <Ellipse x:Name="DotBL" Grid.Row="1" Grid.Column="0" Width="3.2" Height="3.2" Fill="#F4F4F6" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                    <Ellipse x:Name="DotBR" Grid.Row="1" Grid.Column="1" Width="3.2" Height="3.2" Fill="#F4F4F6" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                 </Grid>
+
+                <!-- Center Modes 1-3 (Scroll wheel): Timer, AI Prompt, or Window Snap glyph -->
+                <FontIcon
+                    x:Name="OrbModeGlyph"
+                    FontSize="12"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Live compact timer readout when Timer mode is active and running -->
+                <TextBlock
+                    x:Name="OrbModeText"
+                    FontSize="9"
+                    FontWeight="Bold"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Priority corner dot: High CPU (amber) > Timer running (accent) > Focus (violet) -->
+                <Ellipse
+                    x:Name="StatusDot"
+                    Width="6.5"
+                    Height="6.5"
+                    Fill="#D71920"
+                    Stroke="#060608"
+                    StrokeThickness="1.2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,3,3,0"
+                    Visibility="Collapsed"
+                    IsHitTestVisible="False" />
             </Grid>
         </Border>
     </Grid>

@@ -447,6 +447,20 @@ public sealed class DesktopShellController : IDisposable
         }
     }
 
+    public void OpenCommandPaletteFromShell()
+    {
+        if (_studioWindow is not MainWindow mainWin)
+        {
+            return;
+        }
+
+        mainWin.DispatcherQueue.TryEnqueue(async () =>
+        {
+            mainWin.Activate();
+            await mainWin.OpenCommandPaletteAsync();
+        });
+    }
+
     public void Dispose()
     {
         _popupWindow?.AllowShutdownClose();
