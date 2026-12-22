@@ -38,7 +38,13 @@ public sealed partial class TopRightBarWindow : Window
     private bool _isPressed;
     private bool _isRightClick;
     private int? _batteryPercent;
+    private int? _batteryRemainingMinutes;
     private bool _isAcPower;
+    private QuickNetworkSnapshot _network = new(true, false, true, 100, "Network", "Online");
+    private int? _volumePercent;
+    private int _orbModeIndex;
+    private DateTimeOffset _lastWheelUtc;
+    private static readonly string[] OrbModes = ["Sliders", "Wifi", "Volume", "Battery", "Focus"];
 
     public TopRightBarWindow(DesktopShellController controller, IThemeEngine themeEngine, DynamicIslandService islandService)
     {
@@ -66,6 +72,7 @@ public sealed partial class TopRightBarWindow : Window
         };
 
         _islandService.ActivityEngine.ActivitiesChanged += OnActivitiesChanged;
+        try { Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged; } catch { }
         AppWindow.Closing += OnClosing;
     }
 
@@ -96,6 +103,7 @@ public sealed partial class TopRightBarWindow : Window
         _isShowing = false;
         _clockTimer.Stop();
         _islandService.ActivityEngine.ActivitiesChanged -= OnActivitiesChanged;
+        try { Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged; } catch { }
     }
 
     public void ApplyTheme(ThemeManifest? theme)
@@ -111,6 +119,8 @@ public sealed partial class TopRightBarWindow : Window
         SliderKnobBottom.Fill = p.PrimaryBrush;
 
         UpdateBatteryArcVisual(p);
+        UpdateSignalArcVisual(p);
+        UpdateCenterModeVisual(p, isGlass: p.StylePreset == ShellStylePreset.Glass || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule);
 
         var isGlass = p.StylePreset == ShellStylePreset.Glass
                       || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
@@ -198,28 +208,195 @@ public sealed partial class TopRightBarWindow : Window
     private void UpdateClockAndStatus()
     {
         var nextClock = _controller.FormatClockText(DateTime.Now);
-        (_batteryPercent, _isAcPower) = WindowsSystemShellActions.ReadQuickBatteryStatus();
+        (_batteryPercent, _isAcPower, _batteryRemainingMinutes) = WindowsSystemShellActions.ReadQuickBatteryDetails();
+        _network = WindowsSystemShellActions.ReadQuickNetworkStatus();
+        _volumePercent = WinPersonalization.Platform.Shell.MasterAudioAndBrightnessService.GetMasterVolumePercent();
+
+        var privacy = _islandService.PrivacyMonitor.Current;
+        var focusOn = _islandService.FocusEngine.IsActive;
         var activeCount = _islandService.ActivityEngine.ActiveActivities.Count;
-        var batText = _batteryPercent is int pct ? $"{pct}%" : "AC";
-        var activeSuffix = activeCount > 0 ? $" • {activeCount} active" : string.Empty;
-        ToolTipService.SetToolTip(BarCapsule, $"{nextClock} • {batText}{(_isAcPower ? " (Charging)" : string.Empty)}{activeSuffix} — Control Center (Right-click: Notifications)");
-        NotifyUnreadDot.Visibility = activeCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        UpdateBatteryArcVisual(ShellThemePalette.Resolve(_themeEngine.ActiveTheme));
+        var ramPct = _islandService.SharedMonitor.LatestSnapshot.RamPercent;
+
+        var batText = _batteryPercent is int pct
+            ? $"{pct}%{(_isAcPower ? " Charging" : (_batteryRemainingMinutes is int rm ? $" ({rm / 60}h {rm % 60}m left)" : ""))}"
+            : "AC Power";
+        var netText = !_network.IsConnected
+            ? "Offline"
+            : _network.IsWifi
+                ? $"Wi-Fi: {_network.Name} ({_network.SignalPercent}% • {_network.QualityLabel})"
+                : $"Ethernet: {_network.Name}";
+        var volText = _volumePercent is int v ? (v == 0 ? "Muted" : $"{v}%") : "--";
+        var privacyText = privacy.IsCameraActive ? "Cam Active" : privacy.IsMicrophoneActive ? "Mic Active" : "Mic/Cam Idle";
+        var modeName = OrbModes[_orbModeIndex];
+
+        var tip = $"{nextClock} • {modeName}\n" +
+                  $"Battery: {batText}\n" +
+                  $"{netText}\n" +
+                  $"Volume: {volText} • Focus: {(focusOn ? "On" : "Off")}\n" +
+                  $"Privacy: {privacyText} • RAM: {ramPct:F0}%\n" +
+                  $"{(activeCount > 0 ? $"{activeCount} active • " : "")}Scroll to switch • Right-click: Notifications";
+        ToolTipService.SetToolTip(BarCapsule, tip);
+
+        // Priority corner indicator dot: Mic/Cam active > Focus Mode > Offline warning > Unread notifications
+        if (privacy.IsCameraActive || privacy.IsMicrophoneActive)
+        {
+            NotifyUnreadDot.Fill = new SolidColorBrush(Color.FromArgb(255, 255, 159, 10)); // Privacy amber
+            NotifyUnreadDot.Visibility = Visibility.Visible;
+        }
+        else if (!_network.IsConnected)
+        {
+            NotifyUnreadDot.Fill = new SolidColorBrush(Color.FromArgb(255, 215, 25, 32)); // Offline red
+            NotifyUnreadDot.Visibility = Visibility.Visible;
+        }
+        else if (focusOn)
+        {
+            NotifyUnreadDot.Fill = new SolidColorBrush(Color.FromArgb(255, 167, 139, 250)); // Focus violet
+            NotifyUnreadDot.Visibility = Visibility.Visible;
+        }
+        else if (activeCount > 0)
+        {
+            NotifyUnreadDot.Fill = new SolidColorBrush(Color.FromArgb(255, 215, 25, 32)); // Unread alert
+            NotifyUnreadDot.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            NotifyUnreadDot.Visibility = Visibility.Collapsed;
+        }
+
+        var palette = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
+        var isGlass = palette.StylePreset == ShellStylePreset.Glass
+                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
+        UpdateBatteryArcVisual(palette);
+        UpdateSignalArcVisual(palette);
+        UpdateCenterModeVisual(palette, isGlass);
     }
 
     private void UpdateBatteryArcVisual(ResolvedShellPalette p)
     {
         if (_batteryPercent is not int pct)
         {
-            BatteryArcPath.Data = null;
+            BatteryArcPath.Data = BuildArcGeometry(startDeg: -72, sweepDeg: 144, radius: 13.0);
+            BatteryArcPath.Stroke = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.PrimaryText, 0.25));
             return;
         }
 
-        var fraction = Math.Clamp(pct / 100.0, 0.03, 0.999);
+        // Right semicircle arc (-72° to +72°, total 144°) scaled by battery %
+        var sweep = Math.Clamp(pct / 100.0, 0.08, 1.0) * 144.0;
+        BatteryArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: sweep, radius: 13.0);
+
+        Color arcColor;
+        if (pct <= 20 && !_isAcPower)
+        {
+            arcColor = Color.FromArgb(245, 239, 68, 68);
+        }
+        else if (_isAcPower)
+        {
+            arcColor = Color.FromArgb(235, 48, 209, 88);
+        }
+        else if (pct <= 30)
+        {
+            arcColor = Color.FromArgb(235, 245, 158, 11);
+        }
+        else
+        {
+            arcColor = ColorConversionHelper.WithOpacity(p.IsLight ? p.PrimaryText : Microsoft.UI.Colors.White, p.IsLight ? 0.45 : 0.62);
+        }
+
+        BatteryArcPath.Stroke = new SolidColorBrush(arcColor);
+    }
+
+    private void UpdateSignalArcVisual(ResolvedShellPalette p)
+    {
+        // Left semicircle arc (+252° sweeping counter-clockwise / +108° sweeping clockwise up to +252° = 144°)
+        if (!_network.IsConnected)
+        {
+            SignalArcPath.Data = BuildArcGeometry(startDeg: 162.0, sweepDeg: 36.0, radius: 13.0);
+            SignalArcPath.Stroke = new SolidColorBrush(Color.FromArgb(235, 215, 25, 32));
+            return;
+        }
+
+        var sweep = Math.Clamp(_network.SignalPercent / 100.0, 0.14, 1.0) * 144.0;
+        // Start from bottom-left (252° - sweep) so rising strength climbs upward toward the top!
+        SignalArcPath.Data = BuildArcGeometry(startDeg: 252.0 - sweep, sweepDeg: sweep, radius: 13.0);
+
+        Color sigColor;
+        if (_network.IsEthernet)
+        {
+            sigColor = Color.FromArgb(225, 56, 189, 248); // Wired Ethernet sky-blue
+        }
+        else if (_network.SignalPercent >= 70)
+        {
+            sigColor = Color.FromArgb(230, 56, 189, 248); // Strong Wi-Fi
+        }
+        else if (_network.SignalPercent >= 40)
+        {
+            sigColor = Color.FromArgb(230, 245, 158, 11); // Fair Wi-Fi amber
+        }
+        else
+        {
+            sigColor = Color.FromArgb(240, 239, 68, 68); // Weak Wi-Fi red
+        }
+
+        SignalArcPath.Stroke = new SolidColorBrush(sigColor);
+    }
+
+    private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass)
+    {
+        var mode = OrbModes[_orbModeIndex];
+        var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : p.PrimaryText);
+
+        SlidersGlyphPanel.Visibility = mode == "Sliders" ? Visibility.Visible : Visibility.Collapsed;
+        OrbModeGlyph.Visibility = mode is "Wifi" or "Volume" or "Focus" ? Visibility.Visible : Visibility.Collapsed;
+        OrbModeText.Visibility = mode == "Battery" ? Visibility.Visible : Visibility.Collapsed;
+
+        switch (mode)
+        {
+            case "Wifi":
+                OrbModeGlyph.Glyph = !_network.IsConnected
+                    ? "\uE871" // Wifi error / offline
+                    : _network.IsEthernet
+                        ? "\uE839" // Ethernet
+                        : _network.SignalPercent >= 75 ? "\uE701"
+                        : _network.SignalPercent >= 50 ? "\uE874"
+                        : _network.SignalPercent >= 25 ? "\uE873"
+                        : "\uE872";
+                OrbModeGlyph.Foreground = !_network.IsConnected
+                    ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
+                    : _network.SignalPercent < 40 && _network.IsWifi
+                        ? new SolidColorBrush(Color.FromArgb(255, 245, 158, 11))
+                        : fg;
+                break;
+
+            case "Volume":
+                var v = _volumePercent ?? 0;
+                OrbModeGlyph.Glyph = v == 0 ? "\uE74F" : v < 35 ? "\uE993" : v < 70 ? "\uE994" : "\uE767";
+                OrbModeGlyph.Foreground = v == 0 ? new SolidColorBrush(Color.FromArgb(255, 245, 158, 11)) : fg;
+                break;
+
+            case "Battery":
+                OrbModeText.Text = _batteryPercent is int pct ? $"{pct}" : "AC";
+                OrbModeText.Foreground = _isAcPower
+                    ? new SolidColorBrush(Color.FromArgb(255, 48, 209, 88))
+                    : (_batteryPercent is int low && low <= 20 ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68)) : fg);
+                break;
+
+            case "Focus":
+                var focusOn = _islandService.FocusEngine.IsActive;
+                var micOn = _islandService.PrivacyMonitor.Current.IsMicrophoneActive || _islandService.PrivacyMonitor.Current.IsCameraActive;
+                OrbModeGlyph.Glyph = micOn ? "\uE720" : "\uE708";
+                OrbModeGlyph.Foreground = micOn
+                    ? new SolidColorBrush(Color.FromArgb(255, 255, 159, 10))
+                    : focusOn ? new SolidColorBrush(Color.FromArgb(255, 167, 139, 250)) : fg;
+                break;
+        }
+    }
+
+    private static PathGeometry BuildArcGeometry(double startDeg, double sweepDeg, double radius)
+    {
         const double center = 15.0;
-        const double radius = 13.0;
-        var startRad = -Math.PI / 2.0;
-        var endRad = startRad + (fraction * Math.PI * 2.0);
+        var clampedSweep = Math.Clamp(sweepDeg, 2.0, 359.0);
+        var startRad = startDeg * Math.PI / 180.0;
+        var endRad = (startDeg + clampedSweep) * Math.PI / 180.0;
 
         var startPt = new Point(center + (radius * Math.Cos(startRad)), center + (radius * Math.Sin(startRad)));
         var endPt = new Point(center + (radius * Math.Cos(endRad)), center + (radius * Math.Sin(endRad)));
@@ -229,29 +406,37 @@ public sealed partial class TopRightBarWindow : Window
         {
             Point = endPt,
             Size = new Size(radius, radius),
-            IsLargeArc = fraction > 0.5,
+            IsLargeArc = clampedSweep > 180.0,
             SweepDirection = SweepDirection.Clockwise
         });
 
         var geometry = new PathGeometry();
         geometry.Figures.Add(figure);
-        BatteryArcPath.Data = geometry;
+        return geometry;
+    }
 
-        Color arcColor;
-        if (pct <= 20 && !_isAcPower)
+    private void OnNetworkStatusChanged(object? sender)
+    {
+        if (_allowClose) return;
+        DispatcherQueue.TryEnqueue(() =>
         {
-            arcColor = Color.FromArgb(235, 215, 25, 32);
-        }
-        else if (_isAcPower)
-        {
-            arcColor = Color.FromArgb(210, 48, 209, 88);
-        }
-        else
-        {
-            arcColor = ColorConversionHelper.WithOpacity(p.PrimaryText, p.IsLight ? 0.30 : 0.38);
-        }
+            if (_allowClose) return;
+            UpdateClockAndStatus();
+        });
+    }
 
-        BatteryArcPath.Stroke = new SolidColorBrush(arcColor);
+    private void Orb_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if ((DateTimeOffset.UtcNow - _lastWheelUtc).TotalMilliseconds < 140) return;
+        var delta = e.GetCurrentPoint(BarCapsule).Properties.MouseWheelDelta;
+        if (delta == 0) return;
+
+        e.Handled = true;
+        _lastWheelUtc = DateTimeOffset.UtcNow;
+        var step = delta < 0 ? 1 : -1;
+        _orbModeIndex = (_orbModeIndex + step + OrbModes.Length) % OrbModes.Length;
+        UpdateClockAndStatus();
+        IslandMotionHelper.AnimateSpringScale(BarCapsule, new Vector3(1.10f, 1.10f, 1f), _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.62f, periodMs: 42);
     }
 
     private void OnActivitiesChanged(object? sender, EventArgs e)

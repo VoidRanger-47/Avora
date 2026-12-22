@@ -8,6 +8,8 @@ public sealed record InstalledAppEntry(string Name, string LaunchTarget, string 
 
 public sealed record WifiStatusInfo(bool HasWifiAdapter, bool IsConnected, string Ssid, string SignalText, string LinkText);
 
+public sealed record QuickNetworkSnapshot(bool IsConnected, bool IsWifi, bool IsEthernet, int SignalPercent, string Name, string QualityLabel);
+
 public sealed record BatteryPlanInfo(int Percent, bool IsPluggedIn, string ActivePlanName, string ActiveTier);
 
 /// <summary>
@@ -276,19 +278,81 @@ public static class WindowsSystemShellActions
 
     public static (int? Percent, bool IsPluggedIn) ReadQuickBatteryStatus()
     {
+        var (pct, plugged, _) = ReadQuickBatteryDetails();
+        return (pct, plugged);
+    }
+
+    public static (int? Percent, bool IsPluggedIn, int? RemainingMinutes) ReadQuickBatteryDetails()
+    {
         try
         {
             if (GetSystemPowerStatus(out var status))
             {
                 int? pct = status.BatteryLifePercent <= 100 ? status.BatteryLifePercent : null;
-                return (pct, status.ACLineStatus == 1);
+                int? remMins = status.BatteryLifeTime != uint.MaxValue && status.BatteryLifeTime > 0 && status.ACLineStatus == 0
+                    ? (int)Math.Round(status.BatteryLifeTime / 60.0)
+                    : null;
+                return (pct, status.ACLineStatus == 1, remMins);
             }
         }
         catch
         {
         }
 
-        return (null, true);
+        return (null, true, null);
+    }
+
+    /// <summary>
+    /// Fast, zero-process-spawn native WinRT network &amp; Wi-Fi signal reader.
+    /// </summary>
+    public static QuickNetworkSnapshot ReadQuickNetworkStatus()
+    {
+        try
+        {
+            var profile = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
+            if (profile is null)
+            {
+                return new QuickNetworkSnapshot(false, false, false, 0, "Offline", "No Link");
+            }
+
+            var level = profile.GetNetworkConnectivityLevel();
+            var connected = level is Windows.Networking.Connectivity.NetworkConnectivityLevel.InternetAccess
+                                  or Windows.Networking.Connectivity.NetworkConnectivityLevel.ConstrainedInternetAccess;
+            var name = string.IsNullOrWhiteSpace(profile.ProfileName) ? "Network" : profile.ProfileName.Trim();
+            var isWifi = profile.IsWlanConnectionProfile;
+            var isEth = profile.NetworkAdapter?.IanaInterfaceType == 6; // IF_TYPE_ETHERNET_CSMACD
+            var bars = profile.GetSignalBars();
+
+            int pct;
+            if (isWifi && bars is byte b)
+            {
+                pct = Math.Clamp(b * 20, 0, 100);
+            }
+            else if (connected)
+            {
+                pct = 100;
+            }
+            else
+            {
+                pct = 0;
+            }
+
+            var quality = !connected
+                ? "No Internet"
+                : isEth
+                    ? "Wired"
+                    : pct >= 80 ? "Strong"
+                    : pct >= 55 ? "Good"
+                    : pct >= 35 ? "Fair"
+                    : "Weak";
+
+            return new QuickNetworkSnapshot(connected, isWifi, isEth, pct, name, quality);
+        }
+        catch
+        {
+            var up = NetworkInterface.GetIsNetworkAvailable();
+            return new QuickNetworkSnapshot(up, false, up, up ? 100 : 0, up ? "Online" : "Offline", up ? "Connected" : "No Link");
+        }
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

@@ -24,8 +24,9 @@
             PointerPressed="Orb_PointerPressed"
             PointerReleased="Orb_PointerReleased"
             PointerCaptureLost="Orb_PointerCaptureLost"
+            PointerWheelChanged="Orb_PointerWheelChanged"
             RightTapped="Orb_RightTapped"
-            ToolTipService.ToolTip="Control Center (Right-click: Notifications)"
+            ToolTipService.ToolTip="Control Center (Scroll: Wi-Fi • Volume • Battery • Focus | Right-click: Notifications)"
             AutomationProperties.Name="Control Center">
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -63,22 +64,35 @@
                     VerticalAlignment="Center"
                     IsHitTestVisible="False" />
 
-                <!-- Live circular battery gauge arc along inner rim -->
+                <!-- Dual-gauge inner rim arcs: Right = Battery/Charging, Left = Wi-Fi / Network Strength -->
                 <Path
                     x:Name="BatteryArcPath"
                     Width="30"
                     Height="30"
                     Stroke="#50FFFFFF"
-                    StrokeThickness="1.5"
+                    StrokeThickness="1.7"
                     StrokeStartLineCap="Round"
                     StrokeEndLineCap="Round"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     IsHitTestVisible="False" />
 
-                <!-- Minimalist dual-slider Control Center glyph -->
+                <Path
+                    x:Name="SignalArcPath"
+                    Width="30"
+                    Height="30"
+                    Stroke="#38BDF8"
+                    StrokeThickness="1.7"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Center Mode 0: Minimalist dual-slider Control Center glyph -->
                 <StackPanel
-                    Width="12"
+                    x:Name="SlidersGlyphPanel"
+                    Width="11"
                     Spacing="3.5"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
@@ -93,7 +107,25 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- Unread activity / notification dot with dark cutout ring -->
+                <!-- Center Mode 1-4 (Scroll wheel): Live Wi-Fi, Volume, Focus/Privacy glyph or Battery % -->
+                <FontIcon
+                    x:Name="OrbModeGlyph"
+                    FontSize="12"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <TextBlock
+                    x:Name="OrbModeText"
+                    FontSize="9.5"
+                    FontWeight="Bold"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Priority corner dot: Mic/Cam active (amber) > Focus (violet) > Offline/Unread (red) -->
                 <Ellipse
                     x:Name="NotifyUnreadDot"
                     Width="6.5"
