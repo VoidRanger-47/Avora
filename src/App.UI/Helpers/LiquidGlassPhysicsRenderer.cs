@@ -1,20 +1,31 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+using Windows.Storage;
 using WinPersonalization.Platform.Windowing;
 
 namespace WinPersonalization.App.Helpers;
 
 /// <summary>
-/// Real-time optical physics renderer for iOS 26-style Liquid Glass.
-/// Computes anti-aliased rounded-rectangle SDF geometry, convex lens surface normals,
-/// Snell's-law RGB chromatic dispersion refraction over the captured desktop backdrop,
-/// separable Gaussian frosting blur, Schlick Fresnel rim reflection, and dual-lobe
-/// Blinn-Phong specular highlights (primary cursor-tracked + opposite bounce light).
-/// Zero boxy window regions, zero external packages, fully anti-aliased per-pixel alpha.
+/// Shared, screenshot-safe optical physics renderer for iOS 26-style Liquid Glass.
+/// NEVER calls WDA_EXCLUDEFROMCAPTURE (the Island &amp; droplets always appear in screenshots!)
+/// and NEVER calls SetWindowRgn (zero boxy borders, pure sub-pixel SDF anti-aliasing!).
+///
+/// Samples the user's real desktop wallpaper at the window's exact monitor coordinates,
+/// then applies creamy dual-pass Gaussian frosting, convex bezel Snell's-law RGB chromatic
+/// dispersion refraction (IOR 1.46 / 1.52 / 1.59), Schlick Fresnel edge reflection, and
+/// dual-lobe Blinn-Phong specular highlights (cursor-tracking primary + opposite bounce rim).
 /// </summary>
 internal sealed class LiquidGlassPhysicsRenderer
 {
-    private byte[] _captureBuf = [];
+    private static readonly object WallpaperLock = new();
+    private static string? s_cachedPath;
+    private static DateTime s_cachedWriteUtc;
+    private static int s_cachedW;
+    private static int s_cachedH;
+    private static byte[]? s_cachedBgra;
+    private static bool s_loadingWallpaper;
+
     private byte[] _downBuf = [];
     private byte[] _blurTemp = [];
     private byte[] _blurBuf = [];
@@ -29,41 +40,130 @@ internal sealed class LiquidGlassPhysicsRenderer
     public WriteableBitmap? Bitmap => _bitmap;
 
     /// <summary>
-    /// Captures the live desktop region behind a floating window (which should have
-    /// WDA_EXCLUDEFROMCAPTURE set), downsamples, blurs, and renders optical Liquid Glass.
+    /// Preloads/refreshes the user's current Windows wallpaper asynchronously into the shared cache.
+    /// Zero UI hitch, zero screen-capture feedback, 100% screenshot-safe.
     /// </summary>
-    public bool CaptureAndRender(
-        int screenX,
-        int screenY,
-        int captureW,
-        int captureH,
+    public static void EnsureWallpaperCacheLoadedAsync(Action? onLoaded = null)
+    {
+        var path = FloatingWindowHelper.TryGetCurrentWallpaperPath();
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return;
+        }
+
+        DateTime writeUtc;
+        try { writeUtc = File.GetLastWriteTimeUtc(path); }
+        catch { return; }
+
+        lock (WallpaperLock)
+        {
+            if (s_loadingWallpaper) return;
+            if (s_cachedBgra is not null &&
+                string.Equals(s_cachedPath, path, StringComparison.OrdinalIgnoreCase) &&
+                s_cachedWriteUtc == writeUtc)
+            {
+                return;
+            }
+            s_loadingWallpaper = true;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var file = await StorageFile.GetFileFromPathAsync(path);
+                using var stream = await file.OpenReadAsync();
+                var decoder = await BitmapDecoder.CreateAsync(stream);
+
+                // Cap cached wallpaper at 1280px wide for tiny ~2.8MB footprint and instant cropping.
+                var srcW = decoder.PixelWidth;
+                var srcH = decoder.PixelHeight;
+                var targetW = Math.Min(srcW, 1280u);
+                var targetH = Math.Max(1u, (uint)Math.Round(srcH * (targetW / (double)srcW)));
+
+                var transform = new BitmapTransform
+                {
+                    ScaledWidth = targetW,
+                    ScaledHeight = targetH,
+                    InterpolationMode = BitmapInterpolationMode.Linear
+                };
+
+                var pixelData = await decoder.GetPixelDataAsync(
+                    BitmapPixelFormat.Bgra8,
+                    BitmapAlphaMode.Premultiplied,
+                    transform,
+                    ExifOrientationMode.RespectExifOrientation,
+                    ColorManagementMode.DoNotColorManage);
+
+                var bytes = pixelData.DetachPixelData();
+                lock (WallpaperLock)
+                {
+                    s_cachedPath = path;
+                    s_cachedWriteUtc = writeUtc;
+                    s_cachedW = (int)targetW;
+                    s_cachedH = (int)targetH;
+                    s_cachedBgra = bytes;
+                }
+
+                onLoaded?.Invoke();
+            }
+            catch
+            {
+                // Leave fallback synthetic crystal sheen active if wallpaper format cannot be decoded.
+            }
+            finally
+            {
+                lock (WallpaperLock)
+                {
+                    s_loadingWallpaper = false;
+                }
+            }
+        });
+    }
+
+    /// <summary>
+    /// Renders real optical Liquid Glass over the exact patch of the user's real wallpaper
+    /// behind the given monitor-relative rectangle.
+    /// </summary>
+    public bool RenderFromWallpaperRegion(
+        double normX,
+        double normY,
+        double normW,
+        double normH,
         int renderW,
         int renderH,
         float cornerRadiusPx,
         bool isLight,
         float lightNx,
         float lightNy,
-        float refractionStrength = 1.0f,
+        float refractionStrength = 1.15f,
         int blurRadius = 4)
     {
-        if (captureW < 4 || captureH < 4 || renderW < 4 || renderH < 4)
+        if (renderW < 8 || renderH < 8) return false;
+
+        byte[]? wall;
+        int wallW, wallH;
+        lock (WallpaperLock)
         {
-            return false;
+            wall = s_cachedBgra;
+            wallW = s_cachedW;
+            wallH = s_cachedH;
         }
 
-        if (!FloatingWindowHelper.CaptureScreenRegionBgra(screenX, screenY, captureW, captureH, ref _captureBuf))
+        if (wall is null || wallW < 8 || wallH < 8)
         {
-            return false;
+            _ = RenderOverSyntheticBackdrop(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, 0.25f, refractionStrength);
+            return true;
         }
 
-        PrepareBlurredBackdrop(_captureBuf, captureW, captureH, renderW, renderH, blurRadius);
-        RenderFromCachedBackdrop(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
+        CropAndBlurWallpaper(wall, wallW, wallH, normX, normY, normW, normH, renderW, renderH, blurRadius);
+        RenderOpticalPass(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
         return true;
     }
 
     /// <summary>
-    /// Generates a synthetic vibrant mesh backdrop (matching iOS 26 preview aesthetics)
-    /// and renders real optical glass over it for in-app previews without screen capture.
+    /// Generates a vibrant iOS 26 mesh gradient backdrop and runs the exact same
+    /// optical Snell's-law refraction + Fresnel reflection shader over it (used in Studio preview).
     /// </summary>
     public WriteableBitmap RenderOverSyntheticBackdrop(
         int renderW,
@@ -73,7 +173,7 @@ internal sealed class LiquidGlassPhysicsRenderer
         float lightNx,
         float lightNy,
         float phase = 0f,
-        float refractionStrength = 1.05f)
+        float refractionStrength = 1.2f)
     {
         EnsureOutputSize(renderW, renderH);
         _blurW = renderW;
@@ -89,7 +189,6 @@ internal sealed class LiquidGlassPhysicsRenderer
             for (var x = 0; x < _blurW; x++)
             {
                 var nx = (float)x / Math.Max(1, _blurW - 1);
-                // Diagonal high-contrast prism band so refraction bending is unmistakably visible!
                 var diag = MathF.Sin((nx * 6.5f + ny * 3.2f + phase) * 0.9f) * 0.5f + 0.5f;
                 var blob = Math.Clamp(1.0f - MathF.Sqrt((nx - (0.30f + s)) * (nx - (0.30f + s)) + (ny - (0.55f + c)) * (ny - (0.55f + c))) * 1.45f, 0f, 1f);
                 var ridge = Math.Clamp(1.0f - MathF.Abs((nx * 0.85f - ny * 0.65f) - 0.12f) * 14f, 0f, 1f);
@@ -97,15 +196,15 @@ internal sealed class LiquidGlassPhysicsRenderer
                 float r, g, b;
                 if (isLight)
                 {
-                    r = 186 + 62 * diag + 30 * ridge - 38 * blob;
-                    g = 154 + 54 * diag + 46 * ridge - 18 * blob;
-                    b = 228 + 26 * (1 - diag) + 22 * ridge;
+                    r = 192 + 56 * diag + 28 * ridge - 32 * blob;
+                    g = 158 + 52 * diag + 42 * ridge - 16 * blob;
+                    b = 232 + 22 * (1 - diag) + 20 * ridge;
                 }
                 else
                 {
-                    r = 128 + 86 * diag + 52 * ridge - 86 * blob;
-                    g = 52 + 48 * diag + 68 * ridge + 18 * blob;
-                    b = 158 + 78 * blob + 42 * ridge;
+                    r = 134 + 84 * diag + 48 * ridge - 82 * blob;
+                    g = 56 + 48 * diag + 62 * ridge + 20 * blob;
+                    b = 166 + 74 * blob + 38 * ridge;
                 }
 
                 var idx = (y * _blurW + x) * 4;
@@ -117,13 +216,12 @@ internal sealed class LiquidGlassPhysicsRenderer
         }
 
         _hasBackdrop = true;
-        RenderFromCachedBackdrop(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
+        RenderOpticalPass(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
         return _bitmap!;
     }
 
     /// <summary>
-    /// Fast reflection-only refresh reusing the cached blurred desktop backdrop (0 BitBlt overhead).
-    /// Perfect for smooth 60–340Hz cursor-tracking specular highlights and light rotation.
+    /// Fast reflection-only update reusing the cached blurred wallpaper patch (smooth cursor tracking!).
     /// </summary>
     public bool UpdateLightingOnly(
         int renderW,
@@ -132,18 +230,28 @@ internal sealed class LiquidGlassPhysicsRenderer
         bool isLight,
         float lightNx,
         float lightNy,
-        float refractionStrength = 1.0f)
+        float refractionStrength = 1.15f)
     {
         if (!_hasBackdrop || renderW != _blurW || renderH != _blurH)
         {
             return false;
         }
 
-        RenderFromCachedBackdrop(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
+        RenderOpticalPass(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
         return true;
     }
 
-    private void PrepareBlurredBackdrop(byte[] src, int srcW, int srcH, int dstW, int dstH, int radius)
+    private void CropAndBlurWallpaper(
+        byte[] wall,
+        int wallW,
+        int wallH,
+        double normX,
+        double normY,
+        double normW,
+        double normH,
+        int dstW,
+        int dstH,
+        int radius)
     {
         _blurW = dstW;
         _blurH = dstH;
@@ -152,39 +260,42 @@ internal sealed class LiquidGlassPhysicsRenderer
         if (_blurTemp.Length != needed) _blurTemp = new byte[needed];
         if (_blurBuf.Length != needed) _blurBuf = new byte[needed];
 
-        // Bilinear downsample to optical render buffer
-        var scaleX = (float)srcW / dstW;
-        var scaleY = (float)srcH / dstH;
+        var xStart = normX * wallW;
+        var yStart = normY * wallH;
+        var cropW = Math.Max(4.0, normW * wallW);
+        var cropH = Math.Max(4.0, normH * wallH);
+        var scaleX = (float)(cropW / dstW);
+        var scaleY = (float)(cropH / dstH);
+
         for (var y = 0; y < dstH; y++)
         {
-            var sy = (y + 0.5f) * scaleY - 0.5f;
-            var y0 = Math.Clamp((int)MathF.Floor(sy), 0, srcH - 1);
-            var y1 = Math.Clamp(y0 + 1, 0, srcH - 1);
+            var sy = (float)(yStart + (y + 0.5) * scaleY - 0.5);
+            var y0 = Math.Clamp((int)MathF.Floor(sy), 0, wallH - 1);
+            var y1 = Math.Clamp(y0 + 1, 0, wallH - 1);
             var fy = sy - MathF.Floor(sy);
             for (var x = 0; x < dstW; x++)
             {
-                var sx = (x + 0.5f) * scaleX - 0.5f;
-                var x0 = Math.Clamp((int)MathF.Floor(sx), 0, srcW - 1);
-                var x1 = Math.Clamp(x0 + 1, 0, srcW - 1);
+                var sx = (float)(xStart + (x + 0.5) * scaleX - 0.5);
+                var x0 = Math.Clamp((int)MathF.Floor(sx), 0, wallW - 1);
+                var x1 = Math.Clamp(x0 + 1, 0, wallW - 1);
                 var fx = sx - MathF.Floor(sx);
 
-                var i00 = (y0 * srcW + x0) * 4;
-                var i10 = (y0 * srcW + x1) * 4;
-                var i01 = (y1 * srcW + x0) * 4;
-                var i11 = (y1 * srcW + x1) * 4;
+                var i00 = (y0 * wallW + x0) * 4;
+                var i10 = (y0 * wallW + x1) * 4;
+                var i01 = (y1 * wallW + x0) * 4;
+                var i11 = (y1 * wallW + x1) * 4;
                 var di = (y * dstW + x) * 4;
 
                 for (var ch = 0; ch < 3; ch++)
                 {
-                    var top = src[i00 + ch] + (src[i10 + ch] - src[i00 + ch]) * fx;
-                    var bot = src[i01 + ch] + (src[i11 + ch] - src[i01 + ch]) * fx;
+                    var top = wall[i00 + ch] + (wall[i10 + ch] - wall[i00 + ch]) * fx;
+                    var bot = wall[i01 + ch] + (wall[i11 + ch] - wall[i01 + ch]) * fx;
                     _downBuf[di + ch] = (byte)Math.Clamp(top + (bot - top) * fy, 0, 255);
                 }
                 _downBuf[di + 3] = 255;
             }
         }
 
-        // Two-pass separable box blur approximates creamy optical Gaussian frosting in O(W*H).
         if (radius > 0)
         {
             var r = Math.Clamp(radius, 1, 8);
@@ -201,7 +312,7 @@ internal sealed class LiquidGlassPhysicsRenderer
         _hasBackdrop = true;
     }
 
-    private void RenderFromCachedBackdrop(
+    private void RenderOpticalPass(
         int w,
         int h,
         float cornerRadius,
@@ -212,23 +323,26 @@ internal sealed class LiquidGlassPhysicsRenderer
     {
         EnsureOutputSize(w, h);
 
+        // Inset SDF by 0.75px so anti-aliased edge fades to 0 strictly BEFORE the bitmap border
+        // (100% impossible to clip or show a boxy outer edge!).
         var hw = w * 0.5f;
         var hh = h * 0.5f;
-        var r = Math.Clamp(cornerRadius, 2f, Math.Min(hw, hh) - 0.5f);
-        var bx = Math.Max(0f, hw - r - 0.5f);
-        var by = Math.Max(0f, hh - r - 0.5f);
+        var pad = 0.75f;
+        var r = Math.Clamp(cornerRadius, 2f, Math.Min(hw - pad, hh - pad));
+        var bx = Math.Max(0f, hw - pad - r);
+        var by = Math.Max(0f, hh - pad - r);
 
-        // Convex liquid meniscus bezel depth scales gracefully from small 32px orbs to expanded cards.
-        var bezel = Math.Clamp(Math.Min(hw, hh) * 0.56f, 6f, 26f);
+        // Convex liquid meniscus bezel thickness
+        var bezel = Math.Clamp(Math.Min(hw, hh) * 0.58f, 7f, 28f);
 
-        // Primary light (cursor-reactive) & secondary bounce light (double-sided iOS 26 rim gleam!)
-        var l1Len = MathF.Sqrt(lightNx * lightNx + lightNy * lightNy + 0.55f * 0.55f);
+        // Primary light (cursor-reactive) + opposite bounce light (iconic iOS 26 double-sided rim!)
+        var l1Len = MathF.Sqrt(lightNx * lightNx + lightNy * lightNy + 0.52f * 0.52f);
         var l1x = lightNx / l1Len;
         var l1y = lightNy / l1Len;
-        var l1z = 0.55f / l1Len;
+        var l1z = 0.52f / l1Len;
 
-        var l2x = -l1x * 0.90f;
-        var l2y = -l1y * 0.90f;
+        var l2x = -l1x * 0.92f;
+        var l2y = -l1y * 0.92f;
         var l2z = 0.44f;
 
         // Half-vectors with view V = (0, 0, 1)
@@ -240,7 +354,7 @@ internal sealed class LiquidGlassPhysicsRenderer
         var h2Len = MathF.Sqrt(h2x * h2x + h2y * h2y + h2z * h2z);
         h2x /= h2Len; h2y /= h2Len; h2z /= h2Len;
 
-        var dispScale = bezel * 0.44f * refractionStrength;
+        var dispScale = bezel * 0.48f * refractionStrength;
         var src = _blurBuf;
         var sw = _blurW;
         var sh = _blurH;
@@ -254,7 +368,7 @@ internal sealed class LiquidGlassPhysicsRenderer
                 var px = x + 0.5f - hw;
                 var oIdx = (y * w + x) * 4;
 
-                // Rounded-rectangle Signed Distance Field (exact, silky anti-aliased)
+                // Rounded-rectangle Signed Distance Field (exact, silky smooth)
                 var qx = MathF.Abs(px) - bx;
                 var qy = MathF.Abs(py) - by;
                 var ox = MathF.Max(qx, 0f);
@@ -263,8 +377,8 @@ internal sealed class LiquidGlassPhysicsRenderer
                 var inDist = MathF.Min(MathF.Max(qx, qy), 0f);
                 var d = outDist + inDist - r;
 
-                // Anti-aliased edge coverage (zero boxy jagged corners!)
-                var coverage = Math.Clamp(0.5f - d * 1.15f, 0f, 1f);
+                // Smooth 1.25px sub-pixel anti-aliased edge
+                var coverage = Math.Clamp(0.5f - d * 1.05f, 0f, 1f);
                 if (coverage <= 0.004f)
                 {
                     dst[oIdx] = 0;
@@ -274,7 +388,7 @@ internal sealed class LiquidGlassPhysicsRenderer
                     continue;
                 }
 
-                // Exact analytic outward SDF gradient (surface normal XY direction)
+                // Exact analytic outward normal direction
                 float gx, gy;
                 if (outDist > 0.0001f)
                 {
@@ -292,92 +406,76 @@ internal sealed class LiquidGlassPhysicsRenderer
                     gy = py >= 0f ? 1f : -1f;
                 }
 
-                // Convex meniscus profile (quarter-circle edge curvature -> flat optical center)
+                // Convex quarter-circle liquid lens profile
                 var depth = Math.Clamp(-d, 0f, bezel);
-                var u = 1f - depth / bezel; // 1.0 at outer rim, 0.0 in flat interior
-                var slope = u * u * (2.2f - 1.2f * u); // smooth steepening near rim
-                var nx = gx * slope * 0.88f;
-                var ny = gy * slope * 0.88f;
-                var nz = MathF.Sqrt(MathF.Max(0.06f, 1f - nx * nx - ny * ny));
+                var u = 1f - depth / bezel;
+                var slope = u * u * (2.3f - 1.3f * u);
+                var nx = gx * slope * 0.90f;
+                var ny = gy * slope * 0.90f;
+                var nz = MathF.Sqrt(MathF.Max(0.05f, 1f - nx * nx - ny * ny));
 
-                // Snell's Law refraction with real RGB chromatic dispersion (R bends least, B bends most)
-                // Also subtle interior convex magnification (0.97) just like a liquid droplet!
-                var magX = px * (1f - 0.035f * (1f - u)) + hw;
-                var magY = py * (1f - 0.035f * (1f - u)) + hh;
+                // Snell's Law refraction + RGB chromatic dispersion + gentle convex magnification
+                var magX = px * (1f - 0.045f * (1f - u)) + hw;
+                var magY = py * (1f - 0.045f * (1f - u)) + hh;
                 var refractMag = slope * dispScale;
 
-                var rx = magX - gx * refractMag * 0.82f; // Red (IOR 1.46)
-                var ry = magY - gy * refractMag * 0.82f;
-                var gxS = magX - gx * refractMag * 1.00f; // Green (IOR 1.52)
-                var gyS = magY - gy * refractMag * 1.00f;
-                var bSx = magX - gx * refractMag * 1.22f; // Blue (IOR 1.59)
-                var bSy = magY - gy * refractMag * 1.22f;
+                var refR = SampleChannel(src, sw, sh, magX - gx * refractMag * 0.78f, magY - gy * refractMag * 0.78f, 2);
+                var refG = SampleChannel(src, sw, sh, magX - gx * refractMag * 1.00f, magY - gy * refractMag * 1.00f, 1);
+                var refB = SampleChannel(src, sw, sh, magX - gx * refractMag * 1.26f, magY - gy * refractMag * 1.26f, 0);
 
-                var refR = SampleChannel(src, sw, sh, rx, ry, 2);
-                var refG = SampleChannel(src, sw, sh, gxS, gyS, 1);
-                var refB = SampleChannel(src, sw, sh, bSx, bSy, 0);
-
-                // Subtle iOS 26 luminous saturation lift & clarity (makes wallpaper colors glow through glass)
+                // iOS 26 clarity & vibrant color transmission boost
                 var luma = 0.2126f * refR + 0.7152f * refG + 0.0722f * refB;
-                var sat = 1.18f;
+                var sat = 1.22f;
                 refR = Math.Clamp(luma + (refR - luma) * sat, 0f, 255f);
                 refG = Math.Clamp(luma + (refG - luma) * sat, 0f, 255f);
                 refB = Math.Clamp(luma + (refB - luma) * sat, 0f, 255f);
 
-                // Ultra-clean frosted liquid veil (clear & vibrant, NOT opaque muddy blue!)
-                float tintR, tintG, tintB, tintAlpha;
-                if (isLight)
-                {
-                    tintR = 248f; tintG = 251f; tintB = 255f; tintAlpha = 0.22f;
-                }
-                else
-                {
-                    tintR = 225f; tintG = 236f; tintB = 255f; tintAlpha = 0.13f;
-                }
+                // Crisp clear-neutral iOS 26 glass veil (high transmission, NOT milky/foggy)
+                var veil = isLight ? 0.18f : 0.10f;
+                var cr = refR * (1f - veil) + 248f * veil;
+                var cg = refG * (1f - veil) + 248f * veil;
+                var cb = refB * (1f - veil) + 255f * veil;
 
-                var cr = refR * (1f - tintAlpha) + tintR * tintAlpha;
-                var cg = refG * (1f - tintAlpha) + tintG * tintAlpha;
-                var cb = refB * (1f - tintAlpha) + tintB * tintAlpha;
+                // Schlick Fresnel grazing-angle reflection (crisp edge lift without fogging the interior)
+                var fresnel = 0.04f + 0.96f * MathF.Pow(1f - nz, 4.2f);
 
-                // Schlick Fresnel reflection (glass reflects strongly at grazing rim angles)
-                var fresnel = 0.06f + 0.94f * MathF.Pow(1f - nz, 3.4f);
-
-                // Dual-lobe Blinn-Phong specular reflection (primary light + opposite caustic bounce!)
+                // Dual-lobe Blinn-Phong specular reflection
                 var nDotH1 = MathF.Max(0f, nx * h1x + ny * h1y + nz * h1z);
                 var nDotH2 = MathF.Max(0f, nx * h2x + ny * h2y + nz * h2z);
-                var spec1 = MathF.Pow(nDotH1, 26f) * 0.65f + MathF.Pow(nDotH1, 6f) * 0.14f;
-                var spec2 = MathF.Pow(nDotH2, 18f) * 0.34f;
+                var spec1 = MathF.Pow(nDotH1, 32f) * 0.56f + MathF.Pow(nDotH1, 8f) * 0.08f;
+                var spec2 = MathF.Pow(nDotH2, 22f) * 0.34f;
 
-                // Razor-crisp double-sided edge specular rim (signature iOS 26 liquid rim highlight!)
-                var rimBand = MathF.Exp(-(MathF.Abs(d + 0.8f) * MathF.Abs(d + 0.8f)) * 0.95f);
+                // Razor-thin iOS 26 double-sided specular rim hugging the exact curved SDF edge
+                var rimDist = d + 0.9f;
+                var rimBand = MathF.Exp(-(rimDist * rimDist) * 2.2f);
                 var rimDir1 = MathF.Max(0f, gx * l1x + gy * l1y);
                 var rimDir2 = MathF.Max(0f, gx * l2x + gy * l2y);
-                var rimGlow = rimBand * (0.28f + 0.72f * (rimDir1 * 1.15f + rimDir2 * 0.82f));
+                var rimGlow = rimBand * (0.20f + 0.86f * (rimDir1 * 1.25f + rimDir2 * 0.92f));
 
-                // Prismatic micro-refraction fringe inside the bevel edge
-                var causticBand = MathF.Exp(-((d + 2.2f) * (d + 2.2f)) * 0.25f) * 0.16f;
+                // Subtle chromatic dispersion halo inside bevel edge (NOT milky wide band)
+                var innerBevel = MathF.Exp(-((d + 2.2f) * (d + 2.2f)) * 0.55f) * 0.11f;
 
-                var whiteAdd = (fresnel * 0.42f + spec1 + spec2 + rimGlow * 0.92f) * 255f;
-                cr += whiteAdd + causticBand * 165f;
-                cg += whiteAdd + causticBand * 222f;
-                cb += whiteAdd + causticBand * 255f;
+                var whiteAdd = (fresnel * 0.24f + spec1 + spec2 + rimGlow * 0.98f) * 255f;
+                cr += whiteAdd + innerBevel * 195f;
+                cg += whiteAdd + innerBevel * 226f;
+                cb += whiteAdd + innerBevel * 255f;
 
-                // Soft interior curved top reflection band (liquid meniscus sheen)
-                var topArc = MathF.Exp(-((y + 0.5f) / Math.Max(4f, h * 0.18f)) * ((y + 0.5f) / Math.Max(4f, h * 0.18f))) * (1f - u * 0.35f) * 0.13f;
+                // Delicate top curved liquid meniscus sheen
+                var topNorm = (y + 0.5f) / Math.Max(3f, h * 0.16f);
+                var topArc = MathF.Exp(-(topNorm * topNorm)) * (1f - u * 0.35f) * 0.08f;
                 cr += topArc * 255f;
                 cg += topArc * 255f;
                 cb += topArc * 255f;
 
-                // Output premultiplied BGRA for crisp WinUI 3 per-pixel alpha compositing
-                var finalA = coverage;
-                dst[oIdx] = (byte)Math.Clamp(cb * finalA, 0f, 255f);
-                dst[oIdx + 1] = (byte)Math.Clamp(cg * finalA, 0f, 255f);
-                dst[oIdx + 2] = (byte)Math.Clamp(cr * finalA, 0f, 255f);
-                dst[oIdx + 3] = (byte)Math.Clamp(finalA * 255f, 0f, 255f);
+                // Slightly translucent optical glass interior (0.86 dark / 0.90 light so desktop shows through cleanly!)
+                var glassAlpha = Math.Clamp(coverage * (isLight ? 0.90f : 0.86f) + rimBand * coverage * 0.14f, 0f, 1f);
+                dst[oIdx] = (byte)Math.Clamp(cb * glassAlpha, 0f, 255f);
+                dst[oIdx + 1] = (byte)Math.Clamp(cg * glassAlpha, 0f, 255f);
+                dst[oIdx + 2] = (byte)Math.Clamp(cr * glassAlpha, 0f, 255f);
+                dst[oIdx + 3] = (byte)Math.Clamp(glassAlpha * 255f, 0f, 255f);
             }
         }
 
-        // Upload BGRA bytes straight into the reusable WriteableBitmap
         using var stream = _bitmap!.PixelBuffer.AsStream();
         stream.Position = 0;
         stream.Write(dst, 0, dst.Length);

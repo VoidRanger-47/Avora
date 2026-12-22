@@ -85,84 +85,23 @@ public static class FloatingWindowHelper
 
     /// <summary>
     /// Ensures a borderless WinUI 3 floating window uses pure per-pixel alpha transparency
-    /// (zero boxy DWM/GDI window region clipping) and optionally excludes it from desktop capture
-    /// while live optical glass refraction samples the screen directly behind it.
+    /// (zero boxy DWM/GDI window region clipping) and stays 100% visible in all screenshots.
     /// </summary>
-    public static void SetExcludeFromCapture(IntPtr hwnd, bool exclude)
+    public static void EnsureScreenshotVisibleTransparency(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return;
         try
         {
             _ = DynamicIslandNative.SetWindowRgn(hwnd, IntPtr.Zero, true);
-            _ = DynamicIslandNative.SetWindowDisplayAffinity(
-                hwnd,
-                exclude ? DynamicIslandNative.WDA_EXCLUDEFROMCAPTURE : DynamicIslandNative.WDA_NONE);
+            _ = DynamicIslandNative.SetWindowDisplayAffinity(hwnd, DynamicIslandNative.WDA_NONE);
         }
         catch
         {
         }
     }
 
-    /// <summary>
-    /// Captures a raw BGRA32 screen region (screen coordinates) into the provided buffer
-    /// (resizing the buffer only when dimensions change). Used by the Liquid Glass optical lens.
-    /// </summary>
-    public static bool CaptureScreenRegionBgra(int screenX, int screenY, int width, int height, ref byte[] buffer)
-    {
-        if (width <= 0 || height <= 0) return false;
-        var needed = width * height * 4;
-        if (buffer.Length != needed)
-        {
-            buffer = new byte[needed];
-        }
-
-        var screenDc = DynamicIslandNative.GetDC(IntPtr.Zero);
-        if (screenDc == IntPtr.Zero) return false;
-
-        var memDc = IntPtr.Zero;
-        var hBmp = IntPtr.Zero;
-        var oldObj = IntPtr.Zero;
-        try
-        {
-            memDc = DynamicIslandNative.CreateCompatibleDC(screenDc);
-            if (memDc == IntPtr.Zero) return false;
-
-            hBmp = DynamicIslandNative.CreateCompatibleBitmap(screenDc, width, height);
-            if (hBmp == IntPtr.Zero) return false;
-
-            oldObj = DynamicIslandNative.SelectObject(memDc, hBmp);
-            if (!DynamicIslandNative.BitBlt(memDc, 0, 0, width, height, screenDc, screenX, screenY, DynamicIslandNative.SRCCOPY))
-            {
-                return false;
-            }
-
-            var bi = new DynamicIslandNative.BITMAPINFO
-            {
-                bmiHeader = new DynamicIslandNative.BITMAPINFOHEADER
-                {
-                    biSize = (uint)Marshal.SizeOf<DynamicIslandNative.BITMAPINFOHEADER>(),
-                    biWidth = width,
-                    biHeight = -height, // top-down DIB
-                    biPlanes = 1,
-                    biBitCount = 32,
-                    biCompression = DynamicIslandNative.BI_RGB
-                }
-            };
-
-            return DynamicIslandNative.GetDIBits(memDc, hBmp, 0, (uint)height, buffer, ref bi, DynamicIslandNative.DIB_RGB_COLORS) != 0;
-        }
-        catch
-        {
-            return false;
-        }
-        finally
-        {
-            if (oldObj != IntPtr.Zero && memDc != IntPtr.Zero) DynamicIslandNative.SelectObject(memDc, oldObj);
-            if (hBmp != IntPtr.Zero) DynamicIslandNative.DeleteObject(hBmp);
-            if (memDc != IntPtr.Zero) DynamicIslandNative.DeleteDC(memDc);
-            DynamicIslandNative.ReleaseDC(IntPtr.Zero, screenDc);
-        }
-    }
+    /// <summary>Returns the current Windows desktop wallpaper file path, if set.</summary>
+    public static string? TryGetCurrentWallpaperPath() => NativeMethods.TryGetCurrentWallpaperPath();
 
     private static void ApplyBorderlessPopupStyles(IntPtr hwnd)
     {

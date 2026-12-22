@@ -35,11 +35,9 @@ public sealed partial class DynamicIslandWindow : Window
     private readonly DispatcherQueueTimer _autoCollapseTimer;
     private readonly DispatcherQueueTimer _idleClockTimer;
     private readonly DispatcherQueueTimer _hoverExpandTimer;
-    private readonly DispatcherQueueTimer _liquidRefractionTimer;
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
     private float _liquidLightX = -0.58f;
     private float _liquidLightY = -0.68f;
-    private float _liquidPhase;
 
     private static readonly string[] CompactLenses = ["Clock", "Media", "Vitals", "Focus", "Weather"];
     private static readonly string[] ExpandedTabs = ["Live", "Mixer", "Files", "Stats", "Tools"];
@@ -71,7 +69,6 @@ public sealed partial class DynamicIslandWindow : Window
     private bool _wasPrivacyDotVisible;
     private bool _isLiquidGlassActive;
     private bool _liquidSheenRunning;
-    private bool _lastCaptureExcluded;
     private string? _lastPrimaryActivityId;
     private string? _lastThumbSignature;
     private BitmapImage? _cachedThumbBitmap;
@@ -107,10 +104,6 @@ public sealed partial class DynamicIslandWindow : Window
         _suppressionTimer = DispatcherQueue.CreateTimer();
         _suppressionTimer.Interval = TimeSpan.FromMilliseconds(1500);
         _suppressionTimer.Tick += (_, _) => EvaluateSuppression();
-
-        _liquidRefractionTimer = DispatcherQueue.CreateTimer();
-        _liquidRefractionTimer.Interval = TimeSpan.FromMilliseconds(66);
-        _liquidRefractionTimer.Tick += (_, _) => RefreshLiquidGlassFrame(captureDesktop: true);
 
         _autoCollapseTimer = DispatcherQueue.CreateTimer();
         _autoCollapseTimer.IsRepeating = false;
@@ -195,12 +188,6 @@ public sealed partial class DynamicIslandWindow : Window
         _suppressionTimer.Stop();
         _autoCollapseTimer.Stop();
         _idleClockTimer.Stop();
-        _liquidRefractionTimer.Stop();
-        if (_lastCaptureExcluded)
-        {
-            _lastCaptureExcluded = false;
-            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, false);
-        }
         ReleaseTelemetrySubscription();
         ActivitiesContainer.Children.Clear();
         AppWindow.Hide();
@@ -436,6 +423,7 @@ public sealed partial class DynamicIslandWindow : Window
             IslandCapsule.Background = new SolidColorBrush(Colors.Transparent);
             IslandCapsule.BorderBrush = null;
             LiquidLensImage.Visibility = Visibility.Visible;
+            MediaCard.CornerRadius = new CornerRadius(18);
             MediaCard.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.IsLight ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 240, 244, 255), p.IsLight ? 0.24 : 0.14));
             MediaCard.BorderBrush = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)155 : (byte)96, 255, 255, 255));
         }
@@ -500,7 +488,7 @@ public sealed partial class DynamicIslandWindow : Window
             IslandMotionHelper.StartLiquidSheenDrift(LiquidCausticStreak, enabled: false);
         }
 
-        SyncLiquidGlassCapture(isLiquidGlass);
+        SyncLiquidGlassState(isLiquidGlass);
 
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
@@ -525,14 +513,14 @@ public sealed partial class DynamicIslandWindow : Window
 
         CompactTitleText.FontFamily = new FontFamily(string.IsNullOrWhiteSpace(cfg.FontFamily) ? "Segoe UI Variable Text" : cfg.FontFamily);
         CompactTitleText.FontSize = Math.Clamp(cfg.FontSize - 1, 10, 15);
-        CompactTitleText.Foreground = primaryBrush;
-        CompactGlyphIcon.Foreground = cfg.FollowActiveTheme ? readableAccentBrush : iconBrush;
-        CompactUpdatesGlyph.Foreground = iconBrush;
-        CompactIdleOrbOuter.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.28));
-        CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.45));
-        CompactIdleOrbInner.Background = readableAccentBrush;
-        CompactIdleDateBadge.Background = subtleChipBg;
-        CompactIdleDateText.Foreground = secondaryBrush;
+        CompactTitleText.Foreground = isLiquidGlass ? new SolidColorBrush(Colors.White) : primaryBrush;
+        CompactGlyphIcon.Foreground = isLiquidGlass ? new SolidColorBrush(Colors.White) : (cfg.FollowActiveTheme ? readableAccentBrush : iconBrush);
+        CompactUpdatesGlyph.Foreground = isLiquidGlass ? new SolidColorBrush(Colors.White) : iconBrush;
+        CompactIdleOrbOuter.Background = new SolidColorBrush(isLiquidGlass ? Color.FromArgb(46, 255, 255, 255) : ColorConversionHelper.WithOpacity(p.Accent, 0.28));
+        CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(isLiquidGlass ? Color.FromArgb(140, 255, 255, 255) : ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.45));
+        CompactIdleOrbInner.Background = isLiquidGlass ? new SolidColorBrush(Colors.White) : readableAccentBrush;
+        CompactIdleDateBadge.Background = isLiquidGlass ? new SolidColorBrush(Color.FromArgb(52, 255, 255, 255)) : subtleChipBg;
+        CompactIdleDateText.Foreground = isLiquidGlass ? new SolidColorBrush(Color.FromArgb(240, 255, 255, 255)) : secondaryBrush;
 
         CompactExtraCountBadge.Background = accentFillBrush;
         CompactExtraCountText.Foreground = accentFillFgBrush;
@@ -731,34 +719,30 @@ public sealed partial class DynamicIslandWindow : Window
         y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - pxHeight));
 
         AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
-        SyncLiquidGlassCapture(_isLiquidGlassActive);
-        if (_isLiquidGlassActive) RefreshLiquidGlassFrame(captureDesktop: true);
+        SyncLiquidGlassState(_isLiquidGlassActive);
+        if (_isLiquidGlassActive) RefreshLiquidGlassFrame(resampleWallpaper: true);
         var compactHPx = Math.Max(26, (int)Math.Round(cfg.CompactHeight * scale));
         App.Services.DesktopShell?.RepositionTopBarsAroundIsland(x, x + pxWidth, y, scale, compactHPx);
     }
 
-    private void SyncLiquidGlassCapture(bool enabled)
+    private void SyncLiquidGlassState(bool enabled)
     {
         if (_hwnd == IntPtr.Zero) return;
+        // Always keep the Dynamic Island & droplets 100% visible in screenshots (never WDA_EXCLUDEFROMCAPTURE).
+        FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
 
-        if (enabled != _lastCaptureExcluded)
+        if (enabled)
         {
-            _lastCaptureExcluded = enabled;
-            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, enabled);
-        }
-
-        if (enabled && _isShowing && !_isTemporarilySuppressed)
-        {
-            if (!_liquidRefractionTimer.IsRunning) _liquidRefractionTimer.Start();
-            RefreshLiquidGlassFrame(captureDesktop: true);
-        }
-        else
-        {
-            _liquidRefractionTimer.Stop();
+            LiquidGlassPhysicsRenderer.EnsureWallpaperCacheLoadedAsync(() =>
+                DispatcherQueue.TryEnqueue(() => RefreshLiquidGlassFrame(resampleWallpaper: true)));
+            if (_isShowing && !_isTemporarilySuppressed)
+            {
+                RefreshLiquidGlassFrame(resampleWallpaper: true);
+            }
         }
     }
 
-    private void RefreshLiquidGlassFrame(bool captureDesktop)
+    private void RefreshLiquidGlassFrame(bool resampleWallpaper)
     {
         if (!_isLiquidGlassActive || !_isShowing || _isTemporarilySuppressed || _hwnd == IntPtr.Zero)
         {
@@ -769,52 +753,47 @@ public sealed partial class DynamicIslandWindow : Window
         var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
         var wDip = _isExpanded ? cfg.ExpandedWidth : cfg.CompactWidth;
         var hDip = _isExpanded ? cfg.ExpandedHeight : cfg.CompactHeight;
-        var capW = Math.Max(8, (int)Math.Round(wDip * scale));
-        var capH = Math.Max(8, (int)Math.Round(hDip * scale));
-        var renderW = Math.Max(48, Math.Min(320, (int)Math.Round(wDip * (_isExpanded ? 0.72 : 1.0))));
-        var renderH = Math.Max(24, Math.Min(200, (int)Math.Round(hDip * (_isExpanded ? 0.72 : 1.0))));
+        var pxW = Math.Max(8.0, wDip * scale);
+        var pxH = Math.Max(8.0, hDip * scale);
+        var renderW = Math.Max(80, Math.Min(392, (int)Math.Round(wDip * (_isExpanded ? 0.85 : 1.5))));
+        var renderH = Math.Max(32, Math.Min(240, (int)Math.Round(hDip * (_isExpanded ? 0.85 : 1.5))));
         var radiusDip = _isExpanded
             ? Math.Clamp(Math.Max(cfg.CornerRadius, 22), 12, 28)
             : Math.Clamp(Math.Max(cfg.CornerRadius, Math.Min(28, cfg.CompactHeight / 2.0)), 8, 28);
         var renderRadius = (float)(radiusDip * (renderW / wDip));
         var isLight = ResolvePalette(cfg).IsLight;
 
-        if (!_isPointerHovering)
-        {
-            _liquidPhase += 0.03f;
-            _liquidLightX = -0.56f + MathF.Sin(_liquidPhase) * 0.14f;
-            _liquidLightY = -0.66f + MathF.Cos(_liquidPhase * 0.7f) * 0.10f;
-        }
+        var areas = Helpers.WindowChromeUtility.GetOrderedDisplayAreas();
+        var targetArea = areas.Count > 0
+            ? areas[Math.Clamp(cfg.MonitorIndex, 0, areas.Count - 1)]
+            : DisplayArea.Primary;
+        var outer = targetArea.OuterBounds;
+        var normX = Math.Clamp((AppWindow.Position.X - outer.X) / (double)Math.Max(1, outer.Width), 0.0, 0.99);
+        var normY = Math.Clamp((AppWindow.Position.Y - outer.Y) / (double)Math.Max(1, outer.Height), 0.0, 0.99);
+        var normW = Math.Clamp(pxW / Math.Max(1, outer.Width), 0.01, 1.0 - normX);
+        var normH = Math.Clamp(pxH / Math.Max(1, outer.Height), 0.01, 1.0 - normY);
 
-        var ok = captureDesktop
-            ? _liquidRenderer.CaptureAndRender(
-                AppWindow.Position.X,
-                AppWindow.Position.Y,
-                capW,
-                capH,
-                renderW,
-                renderH,
+        var ok = resampleWallpaper
+            ? _liquidRenderer.RenderFromWallpaperRegion(
+                normX, normY, normW, normH,
+                renderW, renderH,
                 renderRadius,
                 isLight,
                 _liquidLightX,
                 _liquidLightY,
-                refractionStrength: _isExpanded ? 1.10f : 1.25f,
+                refractionStrength: _isExpanded ? 1.15f : 1.35f,
                 blurRadius: _isExpanded ? 4 : 3)
             : _liquidRenderer.UpdateLightingOnly(
-                renderW,
-                renderH,
+                renderW, renderH,
                 renderRadius,
                 isLight,
                 _liquidLightX,
                 _liquidLightY,
-                refractionStrength: _isExpanded ? 1.10f : 1.25f);
+                refractionStrength: _isExpanded ? 1.15f : 1.35f);
 
-        if (ok && _liquidRenderer.Bitmap is { } bmp)
+        if (ok && _liquidRenderer.Bitmap is { } bmp && !ReferenceEquals(LiquidLensImage.Source, bmp))
         {
-            if (!ReferenceEquals(LiquidLensImage.Source, bmp))
-            {
-                LiquidLensImage.Source = bmp;
-            }
+            LiquidLensImage.Source = bmp;
         }
     }
 
@@ -1768,6 +1747,7 @@ public sealed partial class DynamicIslandWindow : Window
         {
             _hasCustomDraggedPos = true;
             AppWindow.Move(new PointInt32(_compactDragStartWinPos.X + dx, _compactDragStartWinPos.Y + dy));
+            if (_isLiquidGlassActive) RefreshLiquidGlassFrame(resampleWallpaper: true);
         }
     }
 
@@ -1866,7 +1846,7 @@ public sealed partial class DynamicIslandWindow : Window
         var ny = Math.Clamp(pt.Y / RootGrid.ActualHeight, 0.05, 0.95);
         _liquidLightX = (float)((nx - 0.5) * 2.0);
         _liquidLightY = (float)((ny - 0.5) * 2.0);
-        RefreshLiquidGlassFrame(captureDesktop: false);
+        RefreshLiquidGlassFrame(resampleWallpaper: false);
         var isLight = ResolvePalette(_effectiveConfig).IsLight;
         LiquidSpecOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidSpecBrush(isLight, new Windows.Foundation.Point(nx, ny), activeHover: true);
     }
