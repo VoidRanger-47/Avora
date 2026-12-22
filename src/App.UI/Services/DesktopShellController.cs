@@ -43,7 +43,11 @@ public sealed class DesktopShellController : IDisposable
     private DesktopToastWindow? _toastWindow;
     private LyricsOverlayWindow? _lyricsWindow;
     private bool _areBarsVisible;
+    private bool _isLeftModuleVisible;
+    private bool _isRightModuleVisible;
     private bool _isInitialized;
+
+    public event EventHandler? ModuleVisibilityChanged;
     private bool _use24HourClock;
     private Window? _studioWindow;
     private bool _hasIslandBounds;
@@ -64,8 +68,15 @@ public sealed class DesktopShellController : IDisposable
 
         if (_areBarsVisible)
         {
-            _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.PositionWindow());
-            _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.PositionWindow());
+            if (_isLeftModuleVisible)
+            {
+                _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.PositionWindow());
+            }
+
+            if (_isRightModuleVisible)
+            {
+                _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.PositionWindow());
+            }
         }
     }
 
@@ -110,6 +121,8 @@ public sealed class DesktopShellController : IDisposable
     }
 
     public bool AreBarsVisible => _areBarsVisible;
+    public bool IsLeftModuleVisible => _isLeftModuleVisible;
+    public bool IsRightModuleVisible => _isRightModuleVisible;
     public bool Use24HourClock => _use24HourClock;
 
     public string FormatClockText(DateTime localTime) =>
@@ -139,31 +152,83 @@ public sealed class DesktopShellController : IDisposable
         _use24HourClock = settings.DesktopShell.Use24HourClock;
         if (forceShow || (settings.DesktopShell.EnableTopShellBars && settings.DesktopShell.ShowOnAppLaunch))
         {
-            await SetTopShellBarsVisibleAsync(true);
+            await ApplyTopModuleVisibilityAsync(
+                settings.DesktopShell.EnableLeftModule,
+                settings.DesktopShell.EnableRightModule,
+                persist: false);
+        }
+        else
+        {
+            _areBarsVisible = false;
+            _isLeftModuleVisible = false;
+            _isRightModuleVisible = false;
         }
     }
 
     public async Task SetTopShellBarsVisibleAsync(bool visible)
     {
-        var settings = await _settingsStore.LoadAsync();
-        settings.DesktopShell.EnableTopShellBars = visible;
-        settings.DesktopShell.ShowOnAppLaunch = visible;
-        await _settingsStore.SaveAsync(settings);
+        await ApplyTopModuleVisibilityAsync(visible, visible, persist: true);
+    }
 
-        _areBarsVisible = visible;
-        if (visible)
+    public async Task SetLeftModuleVisibleAsync(bool visible)
+    {
+        await ApplyTopModuleVisibilityAsync(visible, _isRightModuleVisible, persist: true);
+    }
+
+    public async Task SetRightModuleVisibleAsync(bool visible)
+    {
+        await ApplyTopModuleVisibilityAsync(_isLeftModuleVisible, visible, persist: true);
+    }
+
+    public async Task SetAllTopModulesVisibleAsync(bool visible)
+    {
+        await _islandService.SetIslandVisibleAsync(visible);
+        await ApplyTopModuleVisibilityAsync(visible, visible, persist: true);
+    }
+
+    private async Task ApplyTopModuleVisibilityAsync(bool showLeft, bool showRight, bool persist)
+    {
+        var anyVisible = showLeft || showRight;
+        if (persist)
+        {
+            var settings = await _settingsStore.LoadAsync();
+            settings.DesktopShell.EnableLeftModule = showLeft;
+            settings.DesktopShell.EnableRightModule = showRight;
+            settings.DesktopShell.EnableTopShellBars = anyVisible;
+            settings.DesktopShell.ShowOnAppLaunch = anyVisible;
+            await _settingsStore.SaveAsync(settings);
+        }
+
+        _isLeftModuleVisible = showLeft;
+        _isRightModuleVisible = showRight;
+        _areBarsVisible = anyVisible;
+
+        if (showLeft)
         {
             _topLeftWindow ??= new TopLeftBarWindow(this, _themeEngine, _islandService);
-            _topRightWindow ??= new TopRightBarWindow(this, _themeEngine, _islandService);
             _topLeftWindow.ShowBar();
+        }
+        else
+        {
+            _topLeftWindow?.HideBar();
+        }
+
+        if (showRight)
+        {
+            _topRightWindow ??= new TopRightBarWindow(this, _themeEngine, _islandService);
             _topRightWindow.ShowBar();
         }
         else
         {
-            _popupWindow?.HidePopup();
-            _topLeftWindow?.HideBar();
             _topRightWindow?.HideBar();
         }
+
+        if (!anyVisible)
+        {
+            _popupWindow?.HidePopup();
+        }
+
+        ModuleVisibilityChanged?.Invoke(this, EventArgs.Empty);
 
         // Bottom taskbar dock removed from default launch per UX spec.
         await SyncBottomDockAsync(false);

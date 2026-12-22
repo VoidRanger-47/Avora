@@ -25,12 +25,47 @@ public sealed partial class DynamicIslandPage : Page
     private async void OnPageLoaded(object sender, RoutedEventArgs e)
     {
         App.Services.DynamicIslandService.VisibilityChanged += OnLiveVisibilityChanged;
+        if (App.Services.DesktopShell is not null)
+        {
+            App.Services.DesktopShell.ModuleVisibilityChanged += OnModuleVisibilityChanged;
+        }
         await InitializeAsync();
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
         App.Services.DynamicIslandService.VisibilityChanged -= OnLiveVisibilityChanged;
+        if (App.Services.DesktopShell is not null)
+        {
+            App.Services.DesktopShell.ModuleVisibilityChanged -= OnModuleVisibilityChanged;
+        }
+    }
+
+    private void OnModuleVisibilityChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(SyncModuleToggles);
+    }
+
+    private void SyncModuleToggles()
+    {
+        var shell = App.Services.DesktopShell;
+        var prev = _isBinding;
+        _isBinding = true;
+        try
+        {
+            LiveIslandToggle.IsOn = _viewModel.IsLiveIslandVisible;
+            if (shell is not null)
+            {
+                LeftModuleToggle.IsOn = shell.IsLeftModuleVisible;
+                RightModuleToggle.IsOn = shell.IsRightModuleVisible;
+                var allOn = _viewModel.IsLiveIslandVisible && shell.IsLeftModuleVisible && shell.IsRightModuleVisible;
+                ToggleAllModulesBtn.Content = allOn ? "Hide All" : "Show All";
+            }
+        }
+        finally
+        {
+            _isBinding = prev;
+        }
     }
 
     private void OnLiveVisibilityChanged(object? sender, bool visible)
@@ -72,6 +107,13 @@ public sealed partial class DynamicIslandPage : Page
             }
 
             LiveIslandToggle.IsOn = _viewModel.IsLiveIslandVisible;
+            if (App.Services.DesktopShell is { } shell)
+            {
+                LeftModuleToggle.IsOn = shell.IsLeftModuleVisible;
+                RightModuleToggle.IsOn = shell.IsRightModuleVisible;
+                var allOn = _viewModel.IsLiveIslandVisible && shell.IsLeftModuleVisible && shell.IsRightModuleVisible;
+                ToggleAllModulesBtn.Content = allOn ? "Hide All" : "Show All";
+            }
             PreviewExpandedSwitch.IsOn = _viewModel.PreviewExpanded;
 
             var cfg = _viewModel.PreviewPreset.Config;
@@ -166,7 +208,37 @@ public sealed partial class DynamicIslandPage : Page
     {
         if (!IsLoaded || _isBinding) return;
         await _viewModel.SetLiveVisibleAsync(LiveIslandToggle.IsOn);
+        SyncModuleToggles();
         StatusFooterText.Text = _viewModel.StatusMessage;
+    }
+
+    private async void LeftModuleToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding || App.Services.DesktopShell is null) return;
+        await App.Services.DesktopShell.SetLeftModuleVisibleAsync(LeftModuleToggle.IsOn);
+        SyncModuleToggles();
+        StatusFooterText.Text = LeftModuleToggle.IsOn ? "Left module shown." : "Left module hidden.";
+    }
+
+    private async void RightModuleToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding || App.Services.DesktopShell is null) return;
+        await App.Services.DesktopShell.SetRightModuleVisibleAsync(RightModuleToggle.IsOn);
+        SyncModuleToggles();
+        StatusFooterText.Text = RightModuleToggle.IsOn ? "Right module shown." : "Right module hidden.";
+    }
+
+    private async void ToggleAllModules_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.DesktopShell is null) return;
+        var allCurrentlyOn = _viewModel.IsLiveIslandVisible
+                             && App.Services.DesktopShell.IsLeftModuleVisible
+                             && App.Services.DesktopShell.IsRightModuleVisible;
+        var target = !allCurrentlyOn;
+        await App.Services.DesktopShell.SetAllTopModulesVisibleAsync(target);
+        _viewModel.SyncFromService();
+        SyncModuleToggles();
+        StatusFooterText.Text = target ? "Avora Island, Left, and Right modules shown." : "Avora Island, Left, and Right modules hidden.";
     }
 
     private void ToggleLiveExpand_Click(object sender, RoutedEventArgs e)

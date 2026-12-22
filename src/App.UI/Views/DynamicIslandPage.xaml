@@ -20,12 +20,26 @@
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <ToggleSwitch
                         x:Name="LiveIslandToggle"
-                        OnContent="Floating Island: Shown"
-                        OffContent="Floating Island: Hidden"
+                        Header="Avora Island"
+                        OnContent="On"
+                        OffContent="Off"
                         Toggled="LiveIslandToggle_Toggled" />
-                    <Button Content="Toggle Live Expand" Click="ToggleLiveExpand_Click" VerticalAlignment="Center" />
-                    <Button Content="Save Preset Copy" Click="SaveCopy_Click" VerticalAlignment="Center" />
-                    <Button Style="{StaticResource AccentButtonStyle}" Content="Apply Preset" Click="ApplyPreset_Click" VerticalAlignment="Center" />
+                    <ToggleSwitch
+                        x:Name="LeftModuleToggle"
+                        Header="Left Module"
+                        OnContent="On"
+                        OffContent="Off"
+                        Toggled="LeftModuleToggle_Toggled" />
+                    <ToggleSwitch
+                        x:Name="RightModuleToggle"
+                        Header="Right Module"
+                        OnContent="On"
+                        OffContent="Off"
+                        Toggled="RightModuleToggle_Toggled" />
+                    <Button x:Name="ToggleAllModulesBtn" Content="Hide All" Click="ToggleAllModules_Click" VerticalAlignment="Bottom" Margin="4,0,0,2" />
+                    <Button Content="Toggle Live Expand" Click="ToggleLiveExpand_Click" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                    <Button Content="Save Preset Copy" Click="SaveCopy_Click" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                    <Button Style="{StaticResource AccentButtonStyle}" Content="Apply Preset" Click="ApplyPreset_Click" VerticalAlignment="Bottom" Margin="0,0,0,2" />
                 </StackPanel>
             </StackPanel>
 
