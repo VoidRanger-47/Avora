@@ -587,7 +587,8 @@ public sealed partial class DynamicIslandWindow : Window
         y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - pxHeight));
 
         AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
-        App.Services.DesktopShell?.RepositionTopBarsAroundIsland(x, x + pxWidth, y, scale);
+        var compactHPx = Math.Max(26, (int)Math.Round(cfg.CompactHeight * scale));
+        App.Services.DesktopShell?.RepositionTopBarsAroundIsland(x, x + pxWidth, y, scale, compactHPx);
     }
 
     private void EvaluateSuppression()

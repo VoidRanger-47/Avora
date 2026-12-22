@@ -378,37 +378,78 @@ internal static class ShellThemePalette
 
     public static void ApplyDropletOrbAppearance(
         Border capsule,
-        FontIcon glyph,
+        Border innerRing,
+        FrameworkElement hoverGlow,
         Ellipse? notificationDot,
-        ThemeManifest? theme)
+        ThemeManifest? theme,
+        bool isHovered = false)
     {
         var p = Resolve(theme);
 
-        // Specular radial droplet sheen blending subtle top-left highlight into the active theme's surface
-        var sheenColor = p.IsLight
-            ? Color.FromArgb(245, 255, 255, 255)
-            : Color.FromArgb(52, 255, 255, 255);
-        var midColor = Color.FromArgb(p.IsLight ? (byte)238 : (byte)232, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
-        var edgeColor = Color.FromArgb(248, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
+        // Clean sculpted glass / OLED droplet fill following the active theme (pure OLED black by default).
+        var isPureDark = !p.IsLight && p.StylePreset == ShellStylePreset.Nothing;
+        var baseColor = isPureDark
+            ? Color.FromArgb(250, 6, 6, 8)
+            : Color.FromArgb(p.IsLight ? (byte)242 : (byte)238, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
+        var topHighlight = p.IsLight
+            ? Color.FromArgb(255, 255, 255, 255)
+            : (isHovered ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(32, 255, 255, 255));
+        var bottomEdge = isPureDark
+            ? Color.FromArgb(255, 3, 3, 5)
+            : Color.FromArgb(252, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
 
         var bg = new RadialGradientBrush
         {
-            Center = new Point(0.32, 0.28),
-            GradientOrigin = new Point(0.32, 0.28),
-            RadiusX = 0.88,
-            RadiusY = 0.88
+            Center = new Point(0.35, 0.22),
+            GradientOrigin = new Point(0.35, 0.22),
+            RadiusX = 0.90,
+            RadiusY = 0.90
         };
-        bg.GradientStops.Add(new GradientStop { Color = sheenColor, Offset = 0.0 });
-        bg.GradientStops.Add(new GradientStop { Color = midColor, Offset = 0.45 });
-        bg.GradientStops.Add(new GradientStop { Color = edgeColor, Offset = 1.0 });
+        bg.GradientStops.Add(new GradientStop { Color = topHighlight, Offset = 0.0 });
+        bg.GradientStops.Add(new GradientStop { Color = baseColor, Offset = 0.52 });
+        bg.GradientStops.Add(new GradientStop { Color = bottomEdge, Offset = 1.0 });
+
+        var rim = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(1, 1)
+        };
+        if (isHovered)
+        {
+            var hoverAccent = ColorConversionHelper.WithOpacity(p.AccentColor, p.IsLight ? 0.72 : 0.85);
+            rim.GradientStops.Add(new GradientStop { Color = p.IsLight ? Color.FromArgb(180, 0, 0, 0) : Color.FromArgb(165, 255, 255, 255), Offset = 0.0 });
+            rim.GradientStops.Add(new GradientStop { Color = hoverAccent, Offset = 1.0 });
+        }
+        else if (p.IsLight)
+        {
+            rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(95, 255, 255, 255), Offset = 0.0 });
+            rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(52, 0, 0, 0), Offset = 1.0 });
+        }
+        else
+        {
+            rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(96, 255, 255, 255), Offset = 0.0 });
+            rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(26, 255, 255, 255), Offset = 1.0 });
+        }
 
         capsule.Background = bg;
-        capsule.BorderBrush = p.BorderBrush;
-        capsule.BorderThickness = new Thickness(p.OuterBorderThickness);
-        glyph.Foreground = p.PrimaryBrush;
+        capsule.BorderBrush = rim;
+        capsule.BorderThickness = new Thickness(1.0);
+
+        innerRing.BorderBrush = new SolidColorBrush(
+            p.IsLight
+                ? Color.FromArgb(isHovered ? (byte)42 : (byte)20, 0, 0, 0)
+                : Color.FromArgb(isHovered ? (byte)52 : (byte)22, 255, 255, 255));
+
+        if (hoverGlow is Border glowBorder)
+        {
+            glowBorder.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.AccentColor, p.IsLight ? 0.10 : 0.16));
+            glowBorder.Opacity = isHovered ? 1.0 : 0.0;
+        }
+
         if (notificationDot is not null)
         {
             notificationDot.Fill = p.AccentBrush;
+            notificationDot.Stroke = new SolidColorBrush(Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B));
         }
     }
 }

@@ -8,62 +8,95 @@
         <island:TransparentIslandBackdrop />
     </Window.SystemBackdrop>
 
+    <!-- 44x40 DIP window provides a transparent 6x4 buffer so hover/press springs never clip -->
     <Grid x:Name="RootGrid" Background="Transparent" UseLayoutRounding="True">
         <Border
             x:Name="BarCapsule"
-            Width="30"
-            Height="30"
-            CornerRadius="15"
-            BorderThickness="1.2">
-            <Border.Background>
-                <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.88" RadiusY="0.88">
-                    <GradientStop Color="#34FFFFFF" Offset="0.0" />
-                    <GradientStop Color="#E80A0A0D" Offset="0.45" />
-                    <GradientStop Color="#F8040406" Offset="1.0" />
-                </RadialGradientBrush>
-            </Border.Background>
+            Width="32"
+            Height="32"
+            CornerRadius="16"
+            BorderThickness="1"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="#FA060608"
+            PointerEntered="Orb_PointerEntered"
+            PointerExited="Orb_PointerExited"
+            PointerPressed="Orb_PointerPressed"
+            PointerReleased="Orb_PointerReleased"
+            PointerCaptureLost="Orb_PointerCaptureLost"
+            RightTapped="Orb_RightTapped"
+            ToolTipService.ToolTip="Control Center (Right-click: Notifications)"
+            AutomationProperties.Name="Control Center">
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#66FFFFFF" Offset="0.0" />
-                    <GradientStop Color="#1EFFFFFF" Offset="1.0" />
+                    <GradientStop Color="#60FFFFFF" Offset="0.0" />
+                    <GradientStop Color="#1AFFFFFF" Offset="1.0" />
                 </LinearGradientBrush>
             </Border.BorderBrush>
 
             <Grid>
-                <!-- Specular water-drop highlight glint -->
-                <Ellipse
-                    Width="5"
-                    Height="3"
-                    Fill="#70FFFFFF"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    Margin="6,5,0,0" />
+                <!-- Subtle radial hover glow tinted by active theme accent -->
+                <Border
+                    x:Name="HoverGlow"
+                    CornerRadius="15"
+                    Opacity="0"
+                    IsHitTestVisible="False" />
 
-                <Button
-                    x:Name="OverviewBtn"
+                <!-- Concentric inner lens ring for sculpted droplet depth -->
+                <Border
+                    x:Name="InnerLensRing"
+                    Width="26"
+                    Height="26"
+                    CornerRadius="13"
+                    BorderThickness="1"
+                    BorderBrush="#16FFFFFF"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Live circular battery gauge arc along inner rim -->
+                <Path
+                    x:Name="BatteryArcPath"
                     Width="30"
                     Height="30"
-                    Padding="0"
-                    CornerRadius="15"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    ToolTipService.ToolTip="Control Center (Right-click: Notifications)"
-                    AutomationProperties.Name="Control Center"
-                    Click="OverviewBtn_Click"
-                    RightTapped="Orb_RightTapped">
-                    <Grid Width="30" Height="30">
-                        <FontIcon x:Name="OrbGlyph" Glyph="&#xE712;" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Ellipse
-                            x:Name="NotifyUnreadDot"
-                            Width="6"
-                            Height="6"
-                            Fill="#D71920"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
-                            Margin="0,5,5,0"
-                            Visibility="Collapsed" />
+                    Stroke="#50FFFFFF"
+                    StrokeThickness="1.5"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+
+                <!-- Minimalist dual-slider Control Center glyph -->
+                <StackPanel
+                    Width="12"
+                    Spacing="3.5"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False">
+                    <Grid Height="4">
+                        <Border x:Name="SliderTrackTop" Height="1.3" CornerRadius="0.7" Background="#90F4F4F6" VerticalAlignment="Center" />
+                        <Ellipse x:Name="SliderKnobTop" Width="4" Height="4" Fill="#F4F4F6" HorizontalAlignment="Right" Margin="0,0,1.5,0" />
                     </Grid>
-                </Button>
+                    <Grid Height="4">
+                        <Border x:Name="SliderTrackBottom" Height="1.3" CornerRadius="0.7" Background="#90F4F4F6" VerticalAlignment="Center" />
+                        <Ellipse x:Name="SliderKnobBottom" Width="4" Height="4" Fill="#F4F4F6" HorizontalAlignment="Left" Margin="1.5,0,0,0" />
+                    </Grid>
+                </StackPanel>
+
+                <!-- Unread activity / notification dot with dark cutout ring -->
+                <Ellipse
+                    x:Name="NotifyUnreadDot"
+                    Width="6.5"
+                    Height="6.5"
+                    Fill="#D71920"
+                    Stroke="#060608"
+                    StrokeThickness="1.2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,3,3,0"
+                    Visibility="Collapsed"
+                    IsHitTestVisible="False" />
             </Grid>
         </Border>
     </Grid>

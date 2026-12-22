@@ -50,15 +50,17 @@ public sealed class DesktopShellController : IDisposable
     private int _islandLeftPx;
     private int _islandRightPx;
     private int _islandTopPx;
+    private int _islandCompactHeightPx;
     private double _islandScale = 1.0;
 
-    public void RepositionTopBarsAroundIsland(int leftPx, int rightPx, int topPx, double scale)
+    public void RepositionTopBarsAroundIsland(int leftPx, int rightPx, int topPx, double scale, int compactHeightPx = 0)
     {
         _hasIslandBounds = true;
         _islandLeftPx = leftPx;
         _islandRightPx = rightPx;
         _islandTopPx = topPx;
         _islandScale = scale > 0.1 ? scale : 1.0;
+        _islandCompactHeightPx = compactHeightPx > 0 ? compactHeightPx : (int)Math.Round(30 * _islandScale);
 
         if (_areBarsVisible)
         {
@@ -67,12 +69,13 @@ public sealed class DesktopShellController : IDisposable
         }
     }
 
-    public bool TryGetIslandBoundsPx(out int leftPx, out int rightPx, out int topPx, out double scale)
+    public bool TryGetIslandBoundsPx(out int leftPx, out int rightPx, out int topPx, out double scale, out int compactHeightPx)
     {
         leftPx = _islandLeftPx;
         rightPx = _islandRightPx;
         topPx = _islandTopPx;
         scale = _islandScale;
+        compactHeightPx = _islandCompactHeightPx > 0 ? _islandCompactHeightPx : (int)Math.Round(30 * _islandScale);
         return _hasIslandBounds;
     }
 
@@ -92,6 +95,13 @@ public sealed class DesktopShellController : IDisposable
         _logger = logger;
 
         _themeEngine.ActiveThemeChanged += (_, theme) =>
+        {
+            _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.ApplyTheme(theme));
+            _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.ApplyTheme(theme));
+            _popupWindow?.DispatcherQueue.TryEnqueue(() => _popupWindow.RefreshTheme(theme));
+        };
+
+        _themeEngine.PreviewThemeChanged += (_, theme) =>
         {
             _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.ApplyTheme(theme));
             _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.ApplyTheme(theme));
