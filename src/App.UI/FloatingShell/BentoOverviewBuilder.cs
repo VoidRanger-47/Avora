@@ -661,8 +661,10 @@ internal static class BentoOverviewBuilder
     private static Border Card(ResolvedShellPalette p, double padding) => new()
     {
         Padding = new Thickness(padding),
-        CornerRadius = new CornerRadius(Math.Clamp(p.CapsuleRadius - 2, 8, 16)),
-        Background = p.CardBrush,
+        CornerRadius = new CornerRadius(p.StylePreset == ShellStylePreset.Glass ? 16 : Math.Clamp(p.CapsuleRadius - 2, 8, 16)),
+        Background = p.StylePreset == ShellStylePreset.Glass
+            ? new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)76 : (byte)36, 255, 255, 255))
+            : p.CardBrush,
         BorderBrush = p.BorderBrush,
         BorderThickness = new Thickness(p.OuterBorderThickness)
     };

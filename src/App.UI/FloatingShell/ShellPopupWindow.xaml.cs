@@ -42,6 +42,9 @@ public sealed partial class ShellPopupWindow : Window
     private string _clipboardSearchQuery = string.Empty;
     private IReadOnlyList<InstalledAppEntry>? _cachedApps;
     private bool _confirmDangerAction;
+    private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
+    private double _lastWidthDip = 360;
+    private double _lastHeightDip = 300;
 
     public ShellPopupWindow(
         DesktopShellController controller,
@@ -81,6 +84,8 @@ public sealed partial class ShellPopupWindow : Window
         _calendarMonthOffset = 0;
 
         var (widthDip, heightDip) = GetPopupDimensions(kind);
+        _lastWidthDip = widthDip;
+        _lastHeightDip = heightDip;
         var (originXDip, originYDip) = PositionPopup(kind, anchorBounds, widthDip, heightDip);
 
         FloatingWindowHelper.SetNoActivate(_hwnd, false);
@@ -236,15 +241,72 @@ public sealed partial class ShellPopupWindow : Window
         return (originX, originY);
     }
 
+    private void RefreshPopupLiquidGlass(bool isLight)
+    {
+        if (!_isShowing || _hwnd == IntPtr.Zero) return;
+        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
+        var wDip = Math.Max(180.0, _lastWidthDip);
+        var hDip = Math.Max(140.0, _lastHeightDip);
+        var renderW = Math.Max(180, Math.Min(560, (int)Math.Round(wDip * 0.65)));
+        var renderH = Math.Max(120, Math.Min(360, (int)Math.Round(hDip * 0.65)));
+        var renderRadius = (float)(20.0 * (renderW / wDip));
+
+        var areas = WindowChromeUtility.GetOrderedDisplayAreas();
+        var outer = areas.Count > 0 ? areas[0].OuterBounds : DisplayArea.Primary.OuterBounds;
+        var padPx = (int)Math.Round(8.0 * scale);
+        var capX = AppWindow.Position.X + padPx;
+        var capY = AppWindow.Position.Y + padPx;
+        var normX = Math.Clamp((capX - outer.X) / (double)Math.Max(1, outer.Width), 0.0, 0.99);
+        var normY = Math.Clamp((capY - outer.Y) / (double)Math.Max(1, outer.Height), 0.0, 0.99);
+        var normW = Math.Clamp((wDip * scale) / Math.Max(1, outer.Width), 0.02, 1.0 - normX);
+        var normH = Math.Clamp((hDip * scale) / Math.Max(1, outer.Height), 0.02, 1.0 - normY);
+
+        var ok = _liquidRenderer.RenderFromWallpaperRegion(
+            normX, normY, normW, normH,
+            renderW, renderH,
+            renderRadius,
+            isLight,
+            -0.58f, -0.68f,
+            refractionStrength: 1.08f,
+            blurRadius: 5);
+        if (ok && _liquidRenderer.Bitmap is { } bmp && !ReferenceEquals(PopupLiquidLens.Source, bmp))
+        {
+            PopupLiquidLens.Source = bmp;
+        }
+    }
+
     private async Task RebuildContentAsync()
     {
         var p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
+        var isGlass = p.StylePreset == ShellStylePreset.Glass
+                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
+        if (isGlass && p.StylePreset != ShellStylePreset.Glass)
+        {
+            p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme, ShellStylePreset.Glass);
+        }
         RootGrid.RequestedTheme = p.Theme;
 
-        PopupCapsule.Background = p.SurfaceBrush;
-        PopupCapsule.BorderBrush = p.BorderBrush;
-        PopupCapsule.BorderThickness = new Thickness(1);
-        PopupCapsule.CornerRadius = new CornerRadius(Math.Clamp(p.CapsuleRadius, 10, 20));
+        if (isGlass)
+        {
+            PopupCapsule.Background = new SolidColorBrush(Colors.Transparent);
+            PopupCapsule.BorderBrush = null;
+            PopupCapsule.BorderThickness = new Thickness(0);
+            PopupCapsule.CornerRadius = new CornerRadius(20);
+            PopupLiquidLens.Visibility = Visibility.Visible;
+            FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
+            LiquidGlassPhysicsRenderer.EnsureWallpaperCacheLoadedAsync(() =>
+                DispatcherQueue.TryEnqueue(() => RefreshPopupLiquidGlass(p.IsLight)));
+            RefreshPopupLiquidGlass(p.IsLight);
+        }
+        else
+        {
+            PopupLiquidLens.Visibility = Visibility.Collapsed;
+            PopupLiquidLens.Source = null;
+            PopupCapsule.Background = p.SurfaceBrush;
+            PopupCapsule.BorderBrush = p.BorderBrush;
+            PopupCapsule.BorderThickness = new Thickness(1);
+            PopupCapsule.CornerRadius = new CornerRadius(Math.Clamp(p.CapsuleRadius, 10, 20));
+        }
         HeaderIconContainer.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.AccentColor, 0.28));
         HeaderIconGlyph.Foreground = p.SecondaryBrush;
         HeaderTitleText.Foreground = p.PrimaryBrush;

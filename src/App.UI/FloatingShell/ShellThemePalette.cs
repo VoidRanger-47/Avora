@@ -271,7 +271,7 @@ internal static class ShellThemePalette
         var cardColor = isLight ? Color.FromArgb(68, 255, 255, 255) : Color.FromArgb(44, 242, 244, 255);
         var pillIdleColor = isLight ? Color.FromArgb(72, 255, 255, 255) : Color.FromArgb(40, 255, 255, 255);
         var borderColor = isLight ? Color.FromArgb(228, 255, 255, 255) : Color.FromArgb(186, 255, 255, 255);
-        var accent = isLight ? Color.FromArgb(255, 0, 122, 255) : Color.FromArgb(255, 56, 189, 248);
+        var accent = isLight ? Color.FromArgb(255, 18, 22, 30) : Color.FromArgb(255, 250, 250, 252);
         var secondaryAccent = isLight ? Color.FromArgb(255, 52, 199, 89) : Color.FromArgb(255, 48, 209, 88);
         var primary = isLight ? Color.FromArgb(255, 16, 16, 22) : Color.FromArgb(255, 255, 255, 255);
         var secondary = isLight ? Color.FromArgb(255, 48, 48, 62) : Color.FromArgb(255, 236, 238, 248);

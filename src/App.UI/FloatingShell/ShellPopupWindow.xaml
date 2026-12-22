@@ -18,6 +18,15 @@
             CornerRadius="16"
             Padding="16,14">
             <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                <!-- Live Snell's-law refraction + Fresnel reflection lens for Liquid Glass popups -->
+                <Image
+                    x:Name="PopupLiquidLens"
+                    Grid.RowSpan="2"
+                    Margin="-16,-14"
+                    Stretch="Fill"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+
                 <!-- Shared Header -->
                 <Grid x:Name="HeaderRow" Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                     <Border
