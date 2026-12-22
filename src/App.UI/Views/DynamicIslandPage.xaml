@@ -75,7 +75,7 @@
                                 <Border Width="48" Height="28" CornerRadius="8" Background="#ECEAE2" BorderBrush="#B8B2A4" BorderThickness="1">
                                     <TextBlock Text="〜" FontSize="15" FontWeight="Bold" Foreground="#3B3832" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="Wabi-sabi" FontSize="11" HorizontalAlignment="Center" />
+                                <TextBlock Text="Warm Stone" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button Tag="Matte" Click="LookStylePreset_Click" Padding="12,8" CornerRadius="10">

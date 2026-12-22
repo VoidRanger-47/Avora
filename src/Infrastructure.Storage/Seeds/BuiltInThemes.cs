@@ -208,7 +208,7 @@ public static class BuiltInThemes
             new ThemeManifest
             {
                 Id = "look-wabisabi-light",
-                Name = "Wabi-Sabi Paper",
+                Name = "Warm Stone Paper",
                 Description = "Tactile Japanese warm paper (#ECEAE2) with vermilion terracotta (#C74B37), moss green (#4E6E46), and delicate stone borders.",
                 Author = "Built-in Look Style",
                 Version = "1.0.0",
@@ -243,12 +243,12 @@ public static class BuiltInThemes
                     AccentGlowColor = "#4E6E46",
                     FitMode = "Fill"
                 },
-                Widgets = new WidgetLayoutSettings { PresetName = "Wabi-Sabi Paper", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.94, CornerRadius = 14 }
+                Widgets = new WidgetLayoutSettings { PresetName = "Warm Stone Paper", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.94, CornerRadius = 14 }
             },
             new ThemeManifest
             {
                 Id = "look-wabisabi-dark",
-                Name = "Wabi-Sabi Earth",
+                Name = "Warm Stone Earth",
                 Description = "Warm smoked charcoal (#1E1D1A) stoneware with terracotta (#D9654F), olive moss, and soft bone typography.",
                 Author = "Built-in Look Style",
                 Version = "1.0.0",
@@ -283,7 +283,7 @@ public static class BuiltInThemes
                     AccentGlowColor = "#D9654F",
                     FitMode = "Fill"
                 },
-                Widgets = new WidgetLayoutSettings { PresetName = "Wabi-Sabi Dark", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.92, CornerRadius = 14 }
+                Widgets = new WidgetLayoutSettings { PresetName = "Warm Stone Dark", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.92, CornerRadius = 14 }
             },
             new ThemeManifest
             {

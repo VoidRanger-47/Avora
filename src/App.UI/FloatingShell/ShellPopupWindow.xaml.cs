@@ -1465,7 +1465,7 @@ public sealed partial class ShellPopupWindow : Window
 
         var presets = new (string Name, string BgHex, string AccentHex, ShellStylePreset Style, bool Light)[]
         {
-            ("Wabi-sabi Paper", "#ECEAE2", "#C74B37", ShellStylePreset.WabiSabi, true),
+            ("Warm Stone Paper", "#ECEAE2", "#C74B37", ShellStylePreset.WabiSabi, true),
             ("Matte Obsidian", "#1C1D20", "#E06D53", ShellStylePreset.Matte, false),
             ("Liquid Glass", "#12233C", "#38B6FF", ShellStylePreset.Glass, false),
             ("Monochrome", "#0A0A0A", "#D71921", ShellStylePreset.Nothing, false),

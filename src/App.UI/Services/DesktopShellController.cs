@@ -285,7 +285,13 @@ public sealed class DesktopShellController : IDisposable
             await ApplyImageWallpaperAsync(path);
         }
 
-        var styleLabel = preset == ShellStylePreset.Glass ? "iOS Liquid Glass" : preset.ToString();
+        var styleLabel = preset switch
+        {
+            ShellStylePreset.Glass => "iOS Liquid Glass",
+            ShellStylePreset.WabiSabi => "Warm Stone",
+            ShellStylePreset.Nothing => "Monochrome",
+            _ => preset.ToString()
+        };
         ShowBriefDesktopToast($"Style: {styleLabel} ({(resolvedLight ? "Light" : "Dark")})");
     }
 

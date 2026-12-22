@@ -25,7 +25,7 @@ All notable implemented changes in **Personalization Studio [Placeholder]** are 
 
 ### Added
 - **7 Unified Look Styles & Procedural Wallpapers (`BuiltInThemes`, `ProceduralWallpaperGenerator`, `ShellThemePalette`):**
-  - Added built-in theme presets covering `Wabi-sabi` (Light/Dark), `Matte`, `Glass` (Dark/Light), `Nothing`, `Neo`, `Windows 11`, plus existing `Forest Amber` / `Ivory Botanical`.
+  - Added built-in theme presets covering `Warm Stone` (Light/Dark), `Matte`, `Glass` (Dark/Light), `Monochrome`, `Neo`, `Windows 11`, plus existing `Forest Amber` / `Ivory Botanical`.
   - Added offline 24-bit `1280x720` BMP generator (`ProceduralWallpaperGenerator.EnsureStyleWallpaperGenerated`) producing waves, satin arcs, planetary horizon rims, dot matrices, and tonal glow backdrops with zero third-party imaging packages.
 - **Bento Overview & Windows System Controls (`BentoOverviewBuilder`, `MasterAudioAndBrightnessService`, `SystemMaintenanceActions`, `WingetUpdateProbeService`):**
   - Upgraded `ShellPopupKind.Overview` to a 3-column Bento dashboard (Profile & App Shortcuts rail; Flip Clock, Weather Card, Dual Vertical WASAPI Volume / DDC-CI Brightness Pill Sliders, Organic Waveform Media Card, Links Row; 2x3 Quick Actions Grid for Look Style / Recycle Bin / Clean Memory / Night Light / Temp Size / App Updates, Segmented LED Telemetry `CPU`/`RAM`/`DISK`, and `UP NEXT`).

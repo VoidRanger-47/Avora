@@ -31,7 +31,7 @@ public static class WallpaperCollectionCatalog
         new("midnight-ocean", "Midnight Ocean Swell", "Nature & Landscapes", "Moonlit deep teal ocean swells with silver water shimmer", "#03161E", "#67E8F9", "07-midnight-ocean-4k.png"),
         new("tokyo-cyber-neon", "Tokyo Cyber Neon", "Cyberpunk & Neon", "Perspective synth grid, neon magenta horizon sun & monoliths", "#0D051F", "#FF2A85", "08-tokyo-cyber-neon-4k.png"),
         new("synthwave-outrun", "Synthwave Outrun", "Cyberpunk & Neon", "Sunset tangerine wireframe sun over chrome twilight peaks", "#160726", "#FF7B29", "09-synthwave-outrun-4k.png"),
-        new("wabi-sabi-sand", "Wabi-Sabi Sand", "Minimal & Architectural", "Sculpted warm Zen stone ripples with soft raking sunlight", "#DFDBD0", "#C74B37", "10-wabi-sabi-sand-4k.png"),
+        new("wabi-sabi-sand", "Warm Stone Sand", "Minimal & Architectural", "Sculpted warm stone ripples with soft raking sunlight", "#DFDBD0", "#C74B37", "10-wabi-sabi-sand-4k.png"),
         new("swiss-monolith", "Swiss Geometric Sun", "Minimal & Architectural", "Clean asymmetric Bauhaus planes with terracotta solar disc", "#1A1C20", "#E06D53", "11-swiss-monolith-4k.png"),
         new("oled-obsidian-rings", "OLED Obsidian Rings", "Dark & AMOLED", "True OLED black canvas with fine satin metallic concentric arcs", "#040406", "#F59E0B", "12-oled-obsidian-rings-4k.png"),
         new("bioluminescent-deep", "Bioluminescent Silk", "Abstract Fluid", "Organic glowing cobalt and seafoam silk waves in deep water", "#050D22", "#22D3EE", "13-bioluminescent-silk-4k.png"),
