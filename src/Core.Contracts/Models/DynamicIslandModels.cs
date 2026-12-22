@@ -24,6 +24,15 @@ public enum IslandAnchorPosition
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
+public enum IslandSlotPosition
+{
+    Left,
+    Center,
+    Right,
+    Hidden
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum IslandExpansionSpeed
 {
     Fast,
@@ -144,16 +153,26 @@ public sealed class DynamicIslandConfig
     public double OffsetY { get; set; } = 12;
 
     // Appearance & Typography
-    public string BackgroundHex { get; set; } = "#09251C";
-    public string BorderHex { get; set; } = "#2B624F";
-    public string AccentHex { get; set; } = "#A55704";
-    public string TextHex { get; set; } = "#F8EADC";
+    public string BackgroundHex { get; set; } = "#060608";
+    public string BorderHex { get; set; } = "#2E2E36";
+    public string AccentHex { get; set; } = "#D71920";
+    public string TextHex { get; set; } = "#F6F6F8";
+    public string SecondaryTextHex { get; set; } = "#A4A4AE";
+    public string IconHex { get; set; } = "#F6F6F8";
     public double Opacity { get; set; } = 0.94;
     public double BlurStrength { get; set; } = 0.65;
     public bool ShadowEnabled { get; set; } = true;
     public double ShadowOpacity { get; set; } = 0.42;
     public string FontFamily { get; set; } = "Segoe UI Variable Text";
     public double FontSize { get; set; } = 13;
+
+    // Compact Icon & Element Placement
+    public IslandSlotPosition OrbSlot { get; set; } = IslandSlotPosition.Left;
+    public IslandSlotPosition ArtGlyphSlot { get; set; } = IslandSlotPosition.Left;
+    public IslandSlotPosition TitleClockSlot { get; set; } = IslandSlotPosition.Center;
+    public IslandSlotPosition DateBadgeSlot { get; set; } = IslandSlotPosition.Right;
+    public IslandSlotPosition VisualizerSlot { get; set; } = IslandSlotPosition.Right;
+    public bool ExpandedTabBarTop { get; set; }
 
     // Behavior & Reliability
     public bool AlwaysOnTop { get; set; } = true;

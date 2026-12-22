@@ -50,15 +50,24 @@ public sealed partial class IslandPreviewControl : UserControl
             return;
         }
 
-        var bg = ColorConversionHelper.ParseHexColor(cfg.BackgroundHex, Color.FromArgb(255, 9, 37, 28));
-        var border = ColorConversionHelper.ParseHexColor(cfg.BorderHex, Color.FromArgb(255, 37, 88, 70));
-        var accent = ColorConversionHelper.ParseHexColor(cfg.AccentHex, Color.FromArgb(255, 165, 87, 4));
-        var text = ColorConversionHelper.ParseHexColor(cfg.TextHex, Color.FromArgb(255, 248, 234, 220));
+        var bg = ColorConversionHelper.ParseHexColor(cfg.BackgroundHex, Color.FromArgb(255, 6, 6, 8));
+        var isLightBg = ColorConversionHelper.IsLightColor(bg);
+        var border = ColorConversionHelper.ParseHexColor(
+            cfg.BorderHex,
+            isLightBg ? Color.FromArgb(255, 198, 198, 206) : Color.FromArgb(255, 46, 46, 54));
+        var accent = ColorConversionHelper.ParseHexColor(cfg.AccentHex, Color.FromArgb(255, 215, 25, 32));
+        var text = ColorConversionHelper.ParseHexColor(
+            cfg.TextHex,
+            isLightBg ? Color.FromArgb(255, 18, 18, 22) : Color.FromArgb(255, 246, 246, 248));
+        var subText = ColorConversionHelper.ParseHexColor(
+            cfg.SecondaryTextHex,
+            isLightBg ? Color.FromArgb(255, 72, 72, 82) : Color.FromArgb(255, 164, 164, 174));
+        var iconColor = ColorConversionHelper.ParseHexColor(cfg.IconHex, text);
 
         var isBloomNotch = cfg.VisualStyle == IslandVisualStyle.BloomNotch && cfg.Anchor != IslandAnchorPosition.BottomCenter;
         PreviewCapsule.Width = Math.Clamp(PreviewExpanded ? cfg.ExpandedWidth * 0.88 : cfg.CompactWidth, 170, 440);
         PreviewCapsule.Height = PreviewExpanded ? double.NaN : Math.Clamp(cfg.CompactHeight, 30, 56);
-        PreviewCapsule.MinHeight = PreviewExpanded ? 168 : 0;
+        PreviewCapsule.MinHeight = PreviewExpanded ? 174 : 0;
         var previewRadius = Math.Clamp(cfg.CornerRadius, 6, 28);
         PreviewCapsule.CornerRadius = isBloomNotch
             ? new CornerRadius(0, 0, previewRadius, previewRadius)
@@ -67,13 +76,12 @@ public sealed partial class IslandPreviewControl : UserControl
         PreviewCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(bg, cfg.Opacity));
         PreviewCapsule.BorderBrush = new SolidColorBrush(border);
 
-        var isLightBg = ColorConversionHelper.IsLightColor(bg);
         PreviewMonitorFrame.Background = new SolidColorBrush(isLightBg
-            ? Color.FromArgb(255, 243, 210, 175)
-            : Color.FromArgb(255, 13, 45, 35));
+            ? Color.FromArgb(255, 232, 232, 238)
+            : Color.FromArgb(255, 18, 18, 22));
         BackdropCanvas.Background = new SolidColorBrush(isLightBg
-            ? Color.FromArgb(255, 248, 234, 220)
-            : Color.FromArgb(255, 9, 37, 28));
+            ? Color.FromArgb(255, 244, 244, 248)
+            : Color.FromArgb(255, 10, 10, 13));
 
         var shadowAlpha = cfg.ShadowEnabled ? Math.Clamp(cfg.ShadowOpacity * 0.6, 0.05, 0.45) : 0.0;
         ShadowLayer.CornerRadius = new CornerRadius(Math.Clamp(cfg.CornerRadius + 2, 8, 30));
@@ -93,20 +101,33 @@ public sealed partial class IslandPreviewControl : UserControl
         CompactSample.Visibility = PreviewExpanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedSample.Visibility = PreviewExpanded ? Visibility.Visible : Visibility.Collapsed;
 
+        // Compact 3-slot placement preview
+        MovePreviewSlot(CompactOrbRing, cfg.OrbSlot);
+        MovePreviewSlot(CompactArtGlyph, cfg.ArtGlyphSlot);
+        MovePreviewSlot(CompactSampleTitle, cfg.TitleClockSlot);
+        MovePreviewSlot(CompactDateBadge, cfg.DateBadgeSlot);
+        MovePreviewSlot(CompactVisPanel, cfg.VisualizerSlot);
+
+        // Expanded tab bar top/bottom placement preview
+        PreviewExpRow0.Height = cfg.ExpandedTabBarTop ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        PreviewExpRow1.Height = cfg.ExpandedTabBarTop ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        Grid.SetRow(PreviewExpContent, cfg.ExpandedTabBarTop ? 1 : 0);
+        Grid.SetRow(PreviewTabStrip, cfg.ExpandedTabBarTop ? 0 : 1);
+
         var font = new FontFamily(string.IsNullOrWhiteSpace(cfg.FontFamily) ? "Segoe UI Variable Text" : cfg.FontFamily);
         var textBrush = new SolidColorBrush(text);
-        var sandOrForest = isLightBg
-            ? Color.FromArgb(255, 9, 37, 28)
-            : Color.FromArgb(255, 243, 210, 175);
-        var highlightAccent = isLightBg
-            ? Color.FromArgb(255, 165, 87, 4)
-            : Color.FromArgb(255, 243, 210, 175);
+        var secondaryBrush = new SolidColorBrush(subText);
+        var iconBrush = new SolidColorBrush(iconColor);
+        var highlightAccent = ColorConversionHelper.EnsureReadableAccent(accent, isLightBg);
         var accentBrush = new SolidColorBrush(highlightAccent);
-        var secondaryBrush = new SolidColorBrush(sandOrForest);
+        var chipBg = new SolidColorBrush(isLightBg ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(26, 255, 255, 255));
 
         CompactSampleTitle.FontFamily = font;
-        CompactSampleTitle.FontSize = Math.Clamp(cfg.FontSize, 10, 15);
+        CompactSampleTitle.FontSize = Math.Clamp(cfg.FontSize - 1, 10, 15);
         CompactSampleTitle.Foreground = textBrush;
+        CompactArtGlyph.Foreground = iconBrush;
+        CompactDateBadge.Background = chipBg;
+        CompactDateBadgeText.Foreground = secondaryBrush;
         CompactOrbRing.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(accent, 0.28));
         CompactOrbRing.BorderBrush = new SolidColorBrush(ColorConversionHelper.WithOpacity(highlightAccent, 0.45));
         CompactOrbCore.Background = accentBrush;
@@ -119,14 +140,25 @@ public sealed partial class IslandPreviewControl : UserControl
         ExpandedTitleText.FontFamily = font;
         ExpandedTitleText.Foreground = textBrush;
         ExpandedSubText.Foreground = secondaryBrush;
-        ExpandedArtBox.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(accent, 0.35));
-        ExpandedArtIcon.Foreground = textBrush;
+        ExpandedArtBox.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(accent, 0.28));
+        ExpandedArtIcon.Foreground = iconBrush;
         ExpandedChip.Background = new SolidColorBrush(accent);
         ExpandedChipText.Foreground = new SolidColorBrush(
             ColorConversionHelper.IsLightColor(accent)
-                ? Color.FromArgb(255, 9, 37, 28)
-                : Color.FromArgb(255, 248, 234, 220));
+                ? Color.FromArgb(255, 14, 14, 18)
+                : Color.FromArgb(255, 248, 248, 250));
         ExpandedProgress.Foreground = accentBrush;
+
+        foreach (var card in new[] { Metric1Card, Metric2Card, Metric3Card })
+        {
+            card.Background = chipBg;
+        }
+        PreviewTabStrip.Background = chipBg;
+        PrevTabIcon1.Foreground = accentBrush;
+        foreach (var ic in new[] { PrevTabIcon2, PrevTabIcon3, PrevTabIcon4, PrevTabIcon5 })
+        {
+            ic.Foreground = iconBrush;
+        }
 
         foreach (var m in new[] { Metric1Text, Metric2Text, Metric3Text })
         {
@@ -135,6 +167,33 @@ public sealed partial class IslandPreviewControl : UserControl
 
         MetaReadoutText.Foreground = secondaryBrush;
 
-        MetaReadoutText.Text = $"{cfg.VisualStyle} • {cfg.Anchor} • {(PreviewExpanded ? $"{cfg.ExpandedWidth:0}×{cfg.ExpandedHeight:0}" : $"{cfg.CompactWidth:0}×{cfg.CompactHeight:0}")} • R{cfg.CornerRadius:0}px • {(cfg.FollowActiveTheme ? "Theme-Synced" : "Custom Colors")}";
+        MetaReadoutText.Text = $"{cfg.VisualStyle} • {cfg.Anchor} • {(PreviewExpanded ? $"{cfg.ExpandedWidth:0}×{cfg.ExpandedHeight:0}" : $"{cfg.CompactWidth:0}×{cfg.CompactHeight:0}")} • R{cfg.CornerRadius:0}px • {(cfg.FollowActiveTheme ? "Follows Theme" : "Custom Colors")}";
+    }
+
+    private void MovePreviewSlot(FrameworkElement element, IslandSlotPosition slot)
+    {
+        if (slot == IslandSlotPosition.Hidden)
+        {
+            element.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        element.Visibility = Visibility.Visible;
+        var target = slot switch
+        {
+            IslandSlotPosition.Left => PreviewLeftSlot,
+            IslandSlotPosition.Right => PreviewRightSlot,
+            _ => PreviewCenterSlot
+        };
+
+        if (target.Children.Contains(element))
+        {
+            return;
+        }
+
+        PreviewLeftSlot.Children.Remove(element);
+        PreviewCenterSlot.Children.Remove(element);
+        PreviewRightSlot.Children.Remove(element);
+        target.Children.Add(element);
     }
 }

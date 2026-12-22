@@ -1,5 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+using WinPersonalization.App.Helpers;
 using WinPersonalization.App.ViewModels;
 using WinPersonalization.Core.Models;
 
@@ -80,15 +84,20 @@ public sealed partial class DynamicIslandPage : Page
             CompactHeightSlider.Value = cfg.CompactHeight;
             ExpandedHeightSlider.Value = cfg.ExpandedHeight;
             CornerRadiusSlider.Value = cfg.CornerRadius;
+            OffsetXSlider.Value = cfg.OffsetX;
             OffsetYSlider.Value = cfg.OffsetY;
 
             FollowThemeToggle.IsOn = cfg.FollowActiveTheme;
             OpacitySlider.Value = cfg.Opacity;
             FontSizeSlider.Value = cfg.FontSize;
-            CustomBgBox.Text = cfg.BackgroundHex;
-            CustomAccentBox.Text = cfg.AccentHex;
-            CustomBgBox.IsEnabled = !cfg.FollowActiveTheme;
-            CustomAccentBox.IsEnabled = !cfg.FollowActiveTheme;
+            SyncColorInputs(cfg);
+
+            SelectComboByContent(OrbSlotCombo, cfg.OrbSlot.ToString());
+            SelectComboByContent(ArtGlyphSlotCombo, cfg.ArtGlyphSlot.ToString());
+            SelectComboByContent(TitleClockSlotCombo, cfg.TitleClockSlot.ToString());
+            SelectComboByContent(DateBadgeSlotCombo, cfg.DateBadgeSlot.ToString());
+            SelectComboByContent(VisualizerSlotCombo, cfg.VisualizerSlot.ToString());
+            TabBarTopToggle.IsOn = cfg.ExpandedTabBarTop;
 
             AutoCollapseSlider.Value = cfg.AutoCollapseSeconds;
             AlwaysOnTopToggle.IsOn = cfg.AlwaysOnTop;
@@ -111,6 +120,24 @@ public sealed partial class DynamicIslandPage : Page
         {
             _isBinding = false;
         }
+    }
+
+    private void SyncColorInputs(DynamicIslandConfig cfg)
+    {
+        var eff = _viewModel.EffectiveConfig;
+        CustomBgBox.Text = cfg.FollowActiveTheme ? eff.BackgroundHex : cfg.BackgroundHex;
+        CustomBorderBox.Text = cfg.FollowActiveTheme ? eff.BorderHex : cfg.BorderHex;
+        CustomAccentBox.Text = cfg.FollowActiveTheme ? eff.AccentHex : cfg.AccentHex;
+        CustomTextBox.Text = cfg.FollowActiveTheme ? eff.TextHex : cfg.TextHex;
+        CustomSubTextBox.Text = cfg.FollowActiveTheme ? eff.SecondaryTextHex : cfg.SecondaryTextHex;
+        CustomIconBox.Text = cfg.FollowActiveTheme ? eff.IconHex : cfg.IconHex;
+
+        SwatchBgPreview.Fill = new SolidColorBrush(ColorConversionHelper.ParseHexColor(CustomBgBox.Text, Color.FromArgb(255, 6, 6, 8)));
+        SwatchBorderPreview.Fill = new SolidColorBrush(ColorConversionHelper.ParseHexColor(CustomBorderBox.Text, Color.FromArgb(255, 46, 46, 54)));
+        SwatchAccentPreview.Fill = new SolidColorBrush(ColorConversionHelper.ParseHexColor(CustomAccentBox.Text, Color.FromArgb(255, 215, 25, 32)));
+        SwatchTextPreview.Fill = new SolidColorBrush(ColorConversionHelper.ParseHexColor(CustomTextBox.Text, Color.FromArgb(255, 246, 246, 248)));
+        SwatchSubTextPreview.Fill = new SolidColorBrush(ColorConversionHelper.ParseHexColor(CustomSubTextBox.Text, Color.FromArgb(255, 164, 164, 174)));
+        SwatchIconPreview.Fill = new SolidColorBrush(ColorConversionHelper.ParseHexColor(CustomIconBox.Text, Color.FromArgb(255, 246, 246, 248)));
     }
 
     private void RefreshPreviewOnly()
@@ -218,6 +245,7 @@ public sealed partial class DynamicIslandPage : Page
             c.CompactHeight = CompactHeightSlider.Value;
             c.ExpandedHeight = ExpandedHeightSlider.Value;
             c.CornerRadius = CornerRadiusSlider.Value;
+            c.OffsetX = OffsetXSlider.Value;
             c.OffsetY = OffsetYSlider.Value;
         });
         RefreshPreviewOnly();
@@ -227,9 +255,10 @@ public sealed partial class DynamicIslandPage : Page
     {
         if (!IsLoaded || _isBinding) return;
         var follow = FollowThemeToggle.IsOn;
-        CustomBgBox.IsEnabled = !follow;
-        CustomAccentBox.IsEnabled = !follow;
         _viewModel.UpdateConfig(c => c.FollowActiveTheme = follow);
+        _isBinding = true;
+        try { SyncColorInputs(_viewModel.PreviewPreset.Config); }
+        finally { _isBinding = false; }
         RefreshPreviewOnly();
     }
 
@@ -244,15 +273,161 @@ public sealed partial class DynamicIslandPage : Page
         RefreshPreviewOnly();
     }
 
-    private void CustomColorBox_LostFocus(object sender, RoutedEventArgs e)
+    private void CustomColorBox_LostFocus(object sender, RoutedEventArgs e) => ApplyCustomHexInputs();
+
+    private void CustomColorBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            ApplyCustomHexInputs();
+        }
+    }
+
+    private void ApplyCustomHexInputs()
     {
         if (!IsLoaded || _isBinding) return;
         _viewModel.UpdateConfig(c =>
         {
+            c.FollowActiveTheme = false;
             if (!string.IsNullOrWhiteSpace(CustomBgBox.Text)) c.BackgroundHex = CustomBgBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(CustomBorderBox.Text)) c.BorderHex = CustomBorderBox.Text.Trim();
             if (!string.IsNullOrWhiteSpace(CustomAccentBox.Text)) c.AccentHex = CustomAccentBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(CustomTextBox.Text)) c.TextHex = CustomTextBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(CustomSubTextBox.Text)) c.SecondaryTextHex = CustomSubTextBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(CustomIconBox.Text)) c.IconHex = CustomIconBox.Text.Trim();
+        });
+        _isBinding = true;
+        try
+        {
+            FollowThemeToggle.IsOn = false;
+            SyncColorInputs(_viewModel.PreviewPreset.Config);
+        }
+        finally
+        {
+            _isBinding = false;
+        }
+        RefreshPreviewOnly();
+    }
+
+    private void ColorSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag }) return;
+        var parts = tag.Split(':', 2);
+        if (parts.Length != 2) return;
+
+        var key = parts[0];
+        var hex = parts[1];
+        _viewModel.UpdateConfig(c =>
+        {
+            c.FollowActiveTheme = false;
+            switch (key)
+            {
+                case "bg": c.BackgroundHex = hex; break;
+                case "border": c.BorderHex = hex; break;
+                case "accent": c.AccentHex = hex; break;
+                case "text": c.TextHex = hex; break;
+                case "subtext": c.SecondaryTextHex = hex; break;
+                case "icon": c.IconHex = hex; break;
+            }
+        });
+
+        _isBinding = true;
+        try
+        {
+            FollowThemeToggle.IsOn = false;
+            SyncColorInputs(_viewModel.PreviewPreset.Config);
+        }
+        finally
+        {
+            _isBinding = false;
+        }
+        RefreshPreviewOnly();
+    }
+
+    private void ResetColors_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.UpdateConfig(c =>
+        {
+            c.FollowActiveTheme = false;
+            c.BackgroundHex = "#060608";
+            c.BorderHex = "#2E2E36";
+            c.AccentHex = "#D71920";
+            c.TextHex = "#F6F6F8";
+            c.SecondaryTextHex = "#A4A4AE";
+            c.IconHex = "#F6F6F8";
+            c.Opacity = 0.94;
+        });
+        _isBinding = true;
+        try
+        {
+            FollowThemeToggle.IsOn = false;
+            OpacitySlider.Value = 0.94;
+            SyncColorInputs(_viewModel.PreviewPreset.Config);
+        }
+        finally
+        {
+            _isBinding = false;
+        }
+        RefreshPreviewOnly();
+        StatusFooterText.Text = "Reset colors to OLED Black + Signal Red.";
+    }
+
+    private void SlotCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding || sender is not ComboBox { Tag: string key, SelectedItem: ComboBoxItem { Content: string raw } })
+        {
+            return;
+        }
+        if (!Enum.TryParse<IslandSlotPosition>(raw, out var slot)) return;
+
+        _viewModel.UpdateConfig(c =>
+        {
+            switch (key)
+            {
+                case "Orb": c.OrbSlot = slot; break;
+                case "ArtGlyph": c.ArtGlyphSlot = slot; break;
+                case "TitleClock": c.TitleClockSlot = slot; break;
+                case "DateBadge": c.DateBadgeSlot = slot; break;
+                case "Visualizer": c.VisualizerSlot = slot; break;
+            }
         });
         RefreshPreviewOnly();
+    }
+
+    private void TabBarTopToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        _viewModel.UpdateConfig(c => c.ExpandedTabBarTop = TabBarTopToggle.IsOn);
+        RefreshPreviewOnly();
+    }
+
+    private void ResetPlacement_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.UpdateConfig(c =>
+        {
+            c.OrbSlot = IslandSlotPosition.Left;
+            c.ArtGlyphSlot = IslandSlotPosition.Left;
+            c.TitleClockSlot = IslandSlotPosition.Center;
+            c.DateBadgeSlot = IslandSlotPosition.Right;
+            c.VisualizerSlot = IslandSlotPosition.Right;
+            c.ExpandedTabBarTop = false;
+        });
+        _isBinding = true;
+        try
+        {
+            SelectComboByContent(OrbSlotCombo, nameof(IslandSlotPosition.Left));
+            SelectComboByContent(ArtGlyphSlotCombo, nameof(IslandSlotPosition.Left));
+            SelectComboByContent(TitleClockSlotCombo, nameof(IslandSlotPosition.Center));
+            SelectComboByContent(DateBadgeSlotCombo, nameof(IslandSlotPosition.Right));
+            SelectComboByContent(VisualizerSlotCombo, nameof(IslandSlotPosition.Right));
+            TabBarTopToggle.IsOn = false;
+        }
+        finally
+        {
+            _isBinding = false;
+        }
+        RefreshPreviewOnly();
+        StatusFooterText.Text = "Reset icon placement to default.";
     }
 
     private void SpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -328,6 +503,10 @@ public sealed partial class DynamicIslandPage : Page
                 preset,
                 lightMode: LookPolaritySwitch.IsOn,
                 applyGeneratedWallpaper: ApplyStyleWallpaperCheck.IsChecked == true);
+            _viewModel.SyncFromService();
+            _isBinding = true;
+            try { SyncColorInputs(_viewModel.PreviewPreset.Config); }
+            finally { _isBinding = false; }
             RefreshPreviewOnly();
             StatusFooterText.Text = $"Applied Look Style '{preset}' across shell, Dynamic Island, and popups.";
         }
@@ -341,6 +520,10 @@ public sealed partial class DynamicIslandPage : Page
             currentPreset,
             lightMode: LookPolaritySwitch.IsOn,
             applyGeneratedWallpaper: ApplyStyleWallpaperCheck.IsChecked == true);
+        _viewModel.SyncFromService();
+        _isBinding = true;
+        try { SyncColorInputs(_viewModel.PreviewPreset.Config); }
+        finally { _isBinding = false; }
         RefreshPreviewOnly();
     }
 

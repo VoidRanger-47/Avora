@@ -296,7 +296,7 @@ public sealed partial class DynamicIslandWindow : Window
             ? FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme)
             : null;
 
-    private static (bool IsLight, Color Bg, Color Border, Color Accent, Color ReadableAccent, Color PrimaryText, Color SecondaryText, Color MutedText, Color SubCardBg, Color SubCardBorder) ResolvePalette(DynamicIslandConfig cfg)
+    private static (bool IsLight, Color Bg, Color Border, Color Accent, Color ReadableAccent, Color PrimaryText, Color SecondaryText, Color MutedText, Color IconColor, Color SubCardBg, Color SubCardBorder) ResolvePalette(DynamicIslandConfig cfg)
     {
         if (cfg.FollowActiveTheme)
         {
@@ -304,47 +304,95 @@ public sealed partial class DynamicIslandWindow : Window
             var subBorder = sp.IsLight
                 ? ColorConversionHelper.WithOpacity(sp.BorderColor, 0.45)
                 : ColorConversionHelper.WithOpacity(sp.BorderColor, 0.38);
-            return (sp.IsLight, sp.SurfaceBg, sp.BorderColor, sp.AccentColor, sp.ReadableAccent, sp.PrimaryText, sp.SecondaryText, sp.MutedText, sp.CardBg, subBorder);
+            return (sp.IsLight, sp.SurfaceBg, sp.BorderColor, sp.AccentColor, sp.ReadableAccent, sp.PrimaryText, sp.SecondaryText, sp.MutedText, sp.PrimaryText, sp.CardBg, subBorder);
         }
 
-        var bg = ColorConversionHelper.ParseHexColor(cfg.BackgroundHex, Color.FromArgb(255, 6, 24, 18));
+        var bg = ColorConversionHelper.ParseHexColor(cfg.BackgroundHex, Color.FromArgb(255, 6, 6, 8));
         var isLight = ColorConversionHelper.IsLightColor(bg);
-        if (!isLight)
-        {
-            // Deepen dark forest slightly toward obsidian glass so inner surface cards lift cleanly.
-            bg = ColorConversionHelper.Blend(bg, Color.FromArgb(255, 4, 14, 10), 0.35);
-        }
-
         var border = ColorConversionHelper.ParseHexColor(
             cfg.BorderHex,
-            isLight ? Color.FromArgb(255, 165, 87, 4) : Color.FromArgb(72, 243, 210, 175));
-        if (!isLight && border.A == 255)
-        {
-            border = ColorConversionHelper.Blend(border, Color.FromArgb(255, 243, 210, 175), 0.28);
-            border = ColorConversionHelper.WithOpacity(border, 0.55);
-        }
-
-        var accent = ColorConversionHelper.ParseHexColor(cfg.AccentHex, Color.FromArgb(255, 165, 87, 4));
+            isLight ? Color.FromArgb(255, 198, 198, 206) : Color.FromArgb(255, 46, 46, 54));
+        var accent = ColorConversionHelper.ParseHexColor(cfg.AccentHex, Color.FromArgb(255, 215, 25, 32));
         var primaryText = ColorConversionHelper.ParseHexColor(
             cfg.TextHex,
-            isLight ? Color.FromArgb(255, 9, 37, 28) : Color.FromArgb(255, 248, 234, 220));
-
+            isLight ? Color.FromArgb(255, 18, 18, 22) : Color.FromArgb(255, 246, 246, 248));
         var readableAccent = ColorConversionHelper.EnsureReadableAccent(accent, isLight);
-
-        var secondaryText = isLight
-            ? Color.FromArgb(255, 124, 65, 3)   // Deep amber-brown on Ivory
-            : Color.FromArgb(255, 243, 210, 175); // Warm Sand #F3D2AF on Forest
-        var mutedText = isLight
-            ? Color.FromArgb(255, 62, 74, 68)
-            : Color.FromArgb(255, 223, 195, 165); // Soft Sand #DFC3A5
+        var secondaryText = ColorConversionHelper.ParseHexColor(
+            cfg.SecondaryTextHex,
+            isLight ? Color.FromArgb(255, 72, 72, 82) : Color.FromArgb(255, 164, 164, 174));
+        var mutedText = ColorConversionHelper.WithOpacity(secondaryText, 0.80);
+        var iconColor = ColorConversionHelper.ParseHexColor(cfg.IconHex, primaryText);
         var subCardBg = isLight
-            ? Color.FromArgb(255, 241, 222, 201)
-            : Color.FromArgb(255, 15, 45, 35);
-        var subCardBorder = isLight
-            ? Color.FromArgb(46, 9, 37, 28)
-            : Color.FromArgb(44, 243, 210, 175);
+            ? ColorConversionHelper.Blend(bg, Color.FromArgb(255, 0, 0, 0), 0.05)
+            : ColorConversionHelper.Blend(bg, Color.FromArgb(255, 255, 255, 255), 0.06);
+        var subCardBorder = ColorConversionHelper.WithOpacity(border, isLight ? 0.50 : 0.65);
 
-        return (isLight, bg, border, accent, readableAccent, primaryText, secondaryText, mutedText, subCardBg, subCardBorder);
+        return (isLight, bg, border, accent, readableAccent, primaryText, secondaryText, mutedText, iconColor, subCardBg, subCardBorder);
+    }
+
+    private void ApplyCompactSlotLayout(DynamicIslandConfig cfg)
+    {
+        MoveToSlot(CompactOrbGroup, cfg.OrbSlot);
+        MoveToSlot(CompactArtGlyphGroup, cfg.ArtGlyphSlot);
+        MoveToSlot(CompactTitleText, cfg.TitleClockSlot);
+        MoveToSlot(CompactDateBadgeGroup, cfg.DateBadgeSlot);
+        MoveToSlot(CompactVisualizerPanel, cfg.VisualizerSlot);
+
+        // Keep vertical center alignment when slot panels have elements; collapse empty slots to avoid dead padding.
+        CompactLeftSlot.Visibility = CompactLeftSlot.Children.Any(c => c.Visibility == Visibility.Visible) || HasNonHiddenSlot(cfg, IslandSlotPosition.Left)
+            ? Visibility.Visible : Visibility.Collapsed;
+        CompactRightSlot.Visibility = CompactRightSlot.Children.Any(c => c.Visibility == Visibility.Visible) || HasNonHiddenSlot(cfg, IslandSlotPosition.Right)
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static bool HasNonHiddenSlot(DynamicIslandConfig cfg, IslandSlotPosition pos) =>
+        cfg.OrbSlot == pos || cfg.ArtGlyphSlot == pos || cfg.TitleClockSlot == pos || cfg.DateBadgeSlot == pos || cfg.VisualizerSlot == pos;
+
+    private void MoveToSlot(FrameworkElement element, IslandSlotPosition slot)
+    {
+        if (slot == IslandSlotPosition.Hidden)
+        {
+            element.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (element == CompactOrbGroup || element == CompactArtGlyphGroup || element == CompactTitleText || element == CompactDateBadgeGroup)
+        {
+            element.Visibility = Visibility.Visible;
+        }
+
+        var target = slot switch
+        {
+            IslandSlotPosition.Left => CompactLeftSlot,
+            IslandSlotPosition.Right => CompactRightSlot,
+            _ => CompactCenterSlot
+        };
+
+        if (target.Children.Contains(element))
+        {
+            return;
+        }
+
+        CompactLeftSlot.Children.Remove(element);
+        CompactCenterSlot.Children.Remove(element);
+        CompactRightSlot.Children.Remove(element);
+        target.Children.Add(element);
+    }
+
+    private void ApplyExpandedTabBarPlacement(bool barOnTop)
+    {
+        ExpandedRow0.Height = barOnTop ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        ExpandedRow1.Height = barOnTop ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+
+        var contentRow = barOnTop ? 1 : 0;
+        var barRow = barOnTop ? 0 : 1;
+
+        Grid.SetRow(LiveTabPanel, contentRow);
+        Grid.SetRow(MixerTabPanel, contentRow);
+        Grid.SetRow(FilesTabPanel, contentRow);
+        Grid.SetRow(StatsTabPanel, contentRow);
+        Grid.SetRow(ToolsTabPanel, contentRow);
+        Grid.SetRow(SegmentedTrackBorder, barRow);
     }
 
     private void ApplyAppearance()
@@ -382,17 +430,24 @@ public sealed partial class DynamicIslandWindow : Window
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
         var mutedBrush = new SolidColorBrush(p.MutedText);
+        var iconBrush = new SolidColorBrush(p.IconColor);
         var readableAccentBrush = new SolidColorBrush(p.ReadableAccent);
         var accentFillBrush = new SolidColorBrush(p.Accent);
         var accentFillFgBrush = new SolidColorBrush(ColorConversionHelper.IsLightColor(p.Accent)
-            ? Color.FromArgb(255, 9, 37, 28)
-            : Color.FromArgb(255, 248, 234, 220));
+            ? Color.FromArgb(255, 14, 14, 18)
+            : Color.FromArgb(255, 248, 248, 250));
         Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
         Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
-        var subtleChipBg = new SolidColorBrush(p.IsLight ? Color.FromArgb(24, 9, 37, 28) : Color.FromArgb(28, 243, 210, 175));
+        var subtleChipBg = new SolidColorBrush(p.IsLight ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255));
 
+        ApplyCompactSlotLayout(cfg);
+        ApplyExpandedTabBarPlacement(cfg.ExpandedTabBarTop);
+
+        CompactTitleText.FontFamily = new FontFamily(string.IsNullOrWhiteSpace(cfg.FontFamily) ? "Segoe UI Variable Text" : cfg.FontFamily);
+        CompactTitleText.FontSize = Math.Clamp(cfg.FontSize - 1, 10, 15);
         CompactTitleText.Foreground = primaryBrush;
-        CompactGlyphIcon.Foreground = readableAccentBrush;
+        CompactGlyphIcon.Foreground = cfg.FollowActiveTheme ? readableAccentBrush : iconBrush;
+        CompactUpdatesGlyph.Foreground = iconBrush;
         CompactIdleOrbOuter.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.28));
         CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.45));
         CompactIdleOrbInner.Background = readableAccentBrush;
@@ -413,11 +468,14 @@ public sealed partial class DynamicIslandWindow : Window
         ExpandedPrivacyPill.Background = accentFillBrush;
         ExpandedPrivacyText.Foreground = accentFillFgBrush;
         FocusQuickButton.Background = _service.FocusEngine.IsActive ? accentFillBrush : subtleChipBg;
-        FocusQuickButton.Foreground = _service.FocusEngine.IsActive ? accentFillFgBrush : secondaryBrush;
+        FocusQuickButton.Foreground = _service.FocusEngine.IsActive ? accentFillFgBrush : iconBrush;
+        FocusQuickIcon.Foreground = _service.FocusEngine.IsActive ? accentFillFgBrush : iconBrush;
         CollapseButton.Background = subtleChipBg;
-        CollapseButton.Foreground = secondaryBrush;
+        CollapseButton.Foreground = iconBrush;
+        CollapseIcon.Foreground = iconBrush;
         HideButton.Background = subtleChipBg;
-        HideButton.Foreground = secondaryBrush;
+        HideButton.Foreground = iconBrush;
+        HideIcon.Foreground = iconBrush;
 
         foreach (var bar in new[] { VisBar1, VisBar2, VisBar3, VisBar4, VisBar5, VisBar6 })
         {
@@ -425,7 +483,8 @@ public sealed partial class DynamicIslandWindow : Window
         }
 
         MediaArtContainer.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.25));
-        MediaArtFallbackIcon.Foreground = secondaryBrush;
+        MediaArtFallbackIcon.Foreground = iconBrush;
+        MediaSourceIcon.Foreground = cfg.FollowActiveTheme ? readableAccentBrush : iconBrush;
         var media = _service.MediaProvider.Current;
         if (media.HasActiveSession && media.Duration.TotalSeconds > 1 && IsModuleEnabled(IslandModuleId.MusicPlayer))
         {
@@ -453,17 +512,21 @@ public sealed partial class DynamicIslandWindow : Window
         MediaDurationText.Foreground = mutedBrush;
         PrevMediaButton.Background = subtleChipBg;
         PrevMediaButton.BorderBrush = subBorderBrush;
-        PrevMediaButton.Foreground = primaryBrush;
+        PrevMediaButton.Foreground = iconBrush;
+        PrevMediaIcon.Foreground = iconBrush;
         NextMediaButton.Background = subtleChipBg;
         NextMediaButton.BorderBrush = subBorderBrush;
-        NextMediaButton.Foreground = primaryBrush;
+        NextMediaButton.Foreground = iconBrush;
+        NextMediaIcon.Foreground = iconBrush;
         PlayPauseHeroButton.Background = accentFillBrush;
         PlayPauseHeroButton.BorderBrush = new SolidColorBrush(p.ReadableAccent);
         PlayPauseGlyph.Foreground = accentFillFgBrush;
         ExpandFocusMediaButton.Background = subtleChipBg;
-        ExpandFocusMediaButton.Foreground = secondaryBrush;
+        ExpandFocusMediaButton.Foreground = iconBrush;
+        ExpandFocusMediaIcon.Foreground = iconBrush;
         ExpandLyricsButton.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.28));
-        ExpandLyricsButton.Foreground = primaryBrush;
+        ExpandLyricsButton.Foreground = iconBrush;
+        ExpandLyricsIcon.Foreground = iconBrush;
 
         IdleDropBanner.Background = subBgBrush;
         IdleDropBanner.BorderBrush = subBorderBrush;
@@ -511,7 +574,7 @@ public sealed partial class DynamicIslandWindow : Window
     }
 
     private void UpdateIdleCommandTiles(
-        (bool IsLight, Color Bg, Color Border, Color Accent, Color ReadableAccent, Color PrimaryText, Color SecondaryText, Color MutedText, Color SubCardBg, Color SubCardBorder) p,
+        (bool IsLight, Color Bg, Color Border, Color Accent, Color ReadableAccent, Color PrimaryText, Color SecondaryText, Color MutedText, Color IconColor, Color SubCardBg, Color SubCardBorder) p,
         SolidColorBrush primaryBrush,
         SolidColorBrush secondaryBrush,
         SolidColorBrush mutedBrush,
@@ -520,10 +583,11 @@ public sealed partial class DynamicIslandWindow : Window
         SolidColorBrush accentFillBrush,
         SolidColorBrush accentFillFgBrush)
     {
+        var iconBrush = new SolidColorBrush(p.IconColor);
         var focusOn = _service.FocusEngine.IsActive;
         IdleFocusTileButton.Background = focusOn ? accentFillBrush : subBgBrush;
         IdleFocusTileButton.BorderBrush = focusOn ? new SolidColorBrush(p.ReadableAccent) : subBorderBrush;
-        IdleFocusTileIcon.Foreground = focusOn ? accentFillFgBrush : secondaryBrush;
+        IdleFocusTileIcon.Foreground = focusOn ? accentFillFgBrush : iconBrush;
         IdleFocusTileTitle.Foreground = focusOn ? accentFillFgBrush : primaryBrush;
         IdleFocusTileTitle.Text = focusOn ? "Focus On" : "Focus";
         IdleFocusTileSub.Foreground = focusOn ? accentFillFgBrush : mutedBrush;
@@ -531,13 +595,13 @@ public sealed partial class DynamicIslandWindow : Window
 
         IdleTimerTileButton.Background = subBgBrush;
         IdleTimerTileButton.BorderBrush = subBorderBrush;
-        IdleTimerTileIcon.Foreground = secondaryBrush;
+        IdleTimerTileIcon.Foreground = iconBrush;
         IdleTimerTileTitle.Foreground = primaryBrush;
         IdleTimerTileSub.Foreground = mutedBrush;
 
         IdleSnipTileButton.Background = subBgBrush;
         IdleSnipTileButton.BorderBrush = subBorderBrush;
-        IdleSnipTileIcon.Foreground = secondaryBrush;
+        IdleSnipTileIcon.Foreground = iconBrush;
         IdleSnipTileTitle.Foreground = primaryBrush;
         IdleSnipTileSub.Foreground = mutedBrush;
     }
@@ -701,7 +765,7 @@ public sealed partial class DynamicIslandWindow : Window
         CompactUpdatesButton.Visibility = updCount > 0 ? Visibility.Visible : Visibility.Collapsed;
         CompactUpdatesText.Text = updCount.ToString();
 
-        var showVis = IsModuleEnabled(IslandModuleId.AudioVisualizer) && media.IsPlaying && _isShowing && !_isTemporarilySuppressed;
+        var showVis = IsModuleEnabled(IslandModuleId.AudioVisualizer) && _effectiveConfig.VisualizerSlot != IslandSlotPosition.Hidden && media.IsPlaying && _isShowing && !_isTemporarilySuppressed;
         CompactVisualizerPanel.Visibility = showVis ? Visibility.Visible : Visibility.Collapsed;
         if (showVis)
         {
@@ -1433,28 +1497,30 @@ public sealed partial class DynamicIslandWindow : Window
         var activeBg = new SolidColorBrush(p.Accent);
         var activeBorder = new SolidColorBrush(p.ReadableAccent);
         var activeFg = new SolidColorBrush(ColorConversionHelper.IsLightColor(p.Accent)
-            ? Color.FromArgb(255, 9, 37, 28)
-            : Color.FromArgb(255, 248, 234, 220));
+            ? Color.FromArgb(255, 14, 14, 18)
+            : Color.FromArgb(255, 248, 248, 250));
         var idleBg = new SolidColorBrush(Colors.Transparent);
         var idleBorder = new SolidColorBrush(Colors.Transparent);
         var idleFg = new SolidColorBrush(p.SecondaryText);
+        var idleIconFg = new SolidColorBrush(p.IconColor);
 
-        var tabs = new (string Name, Button Btn)[]
+        var tabs = new (string Name, Button Btn, FontIcon Icon)[]
         {
-            ("Live", TabLiveButton),
-            ("Mixer", TabMixerButton),
-            ("Files", TabFilesButton),
-            ("Stats", TabStatsButton),
-            ("Tools", TabToolsButton)
+            ("Live", TabLiveButton, TabLiveIcon),
+            ("Mixer", TabMixerButton, TabMixerIcon),
+            ("Files", TabFilesButton, TabFilesIcon),
+            ("Stats", TabStatsButton, TabStatsIcon),
+            ("Tools", TabToolsButton, TabToolsIcon)
         };
 
-        foreach (var (name, btn) in tabs)
+        foreach (var (name, btn, icon) in tabs)
         {
             var isSelected = string.Equals(name, activeTab, StringComparison.Ordinal);
             btn.Background = isSelected ? activeBg : idleBg;
             btn.BorderBrush = isSelected ? activeBorder : idleBorder;
             btn.BorderThickness = new Thickness(1);
             btn.Foreground = isSelected ? activeFg : idleFg;
+            icon.Foreground = isSelected ? activeFg : idleIconFg;
         }
     }
 

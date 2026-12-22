@@ -141,7 +141,213 @@
                 </StackPanel>
             </Border>
 
-            <!-- Studio Two-Column Grid: Geometry/Appearance/Behavior (Left) | Modules, Shortcuts & Developer API (Right) -->
+            <!-- Simple Colors & Icon Placement Section -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- COLORS CARD -->
+                <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Colors" Style="{StaticResource StudioSectionTitleStyle}" />
+                                <TextBlock Text="Tap a dot or type a hex code. Updates live." Style="{StaticResource StudioCaptionStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="FollowThemeToggle"
+                                Grid.Column="1"
+                                OnContent="Follow Theme"
+                                OffContent="Custom"
+                                VerticalAlignment="Center"
+                                Toggled="AppearanceToggle_Toggled" />
+                            <Button
+                                Grid.Column="2"
+                                Content="Reset"
+                                VerticalAlignment="Center"
+                                ToolTipService.ToolTip="Reset all colors to OLED Black + Signal Red"
+                                Click="ResetColors_Click" />
+                        </Grid>
+
+                        <!-- Background -->
+                        <Grid ColumnDefinitions="98,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Background" VerticalAlignment="Center" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <Ellipse x:Name="SwatchBgPreview" Grid.Column="1" Width="18" Height="18" Fill="#060608" Stroke="#48FFFFFF" StrokeThickness="1" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#060608" BorderBrush="#52FFFFFF" BorderThickness="1" Tag="bg:#060608" ToolTipService.ToolTip="OLED Black" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#141418" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="bg:#141418" ToolTipService.ToolTip="Charcoal" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#1C212B" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="bg:#1C212B" ToolTipService.ToolTip="Slate Dark" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F4F4F6" BorderBrush="#40000000" BorderThickness="1" Tag="bg:#F4F4F6" ToolTipService.ToolTip="Soft White" Click="ColorSwatch_Click" />
+                            </StackPanel>
+                            <TextBox x:Name="CustomBgBox" Grid.Column="3" Width="96" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" PlaceholderText="#060608" LostFocus="CustomColorBox_LostFocus" KeyDown="CustomColorBox_KeyDown" />
+                        </Grid>
+
+                        <!-- Border -->
+                        <Grid ColumnDefinitions="98,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Border" VerticalAlignment="Center" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <Ellipse x:Name="SwatchBorderPreview" Grid.Column="1" Width="18" Height="18" Fill="#2E2E36" Stroke="#48FFFFFF" StrokeThickness="1" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#2E2E36" BorderBrush="#52FFFFFF" BorderThickness="1" Tag="border:#2E2E36" ToolTipService.ToolTip="Subtle Dark" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#565664" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="border:#565664" ToolTipService.ToolTip="Graphite" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#FFFFFF" BorderBrush="#40000000" BorderThickness="1" Tag="border:#FFFFFF" ToolTipService.ToolTip="Crisp White" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#D71920" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="border:#D71920" ToolTipService.ToolTip="Signal Red" Click="ColorSwatch_Click" />
+                            </StackPanel>
+                            <TextBox x:Name="CustomBorderBox" Grid.Column="3" Width="96" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" PlaceholderText="#2E2E36" LostFocus="CustomColorBox_LostFocus" KeyDown="CustomColorBox_KeyDown" />
+                        </Grid>
+
+                        <!-- Accent -->
+                        <Grid ColumnDefinitions="98,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Accent" VerticalAlignment="Center" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <Ellipse x:Name="SwatchAccentPreview" Grid.Column="1" Width="18" Height="18" Fill="#D71920" Stroke="#48FFFFFF" StrokeThickness="1" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#D71920" BorderBrush="#52FFFFFF" BorderThickness="1" Tag="accent:#D71920" ToolTipService.ToolTip="Signal Red" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#FFFFFF" BorderBrush="#40000000" BorderThickness="1" Tag="accent:#FFFFFF" ToolTipService.ToolTip="Pure White" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#3B82F6" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="accent:#3B82F6" ToolTipService.ToolTip="Electric Blue" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#10B981" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="accent:#10B981" ToolTipService.ToolTip="Mint Green" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F59E0B" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="accent:#F59E0B" ToolTipService.ToolTip="Amber" Click="ColorSwatch_Click" />
+                            </StackPanel>
+                            <TextBox x:Name="CustomAccentBox" Grid.Column="3" Width="96" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" PlaceholderText="#D71920" LostFocus="CustomColorBox_LostFocus" KeyDown="CustomColorBox_KeyDown" />
+                        </Grid>
+
+                        <!-- Main Text -->
+                        <Grid ColumnDefinitions="98,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Main Text" VerticalAlignment="Center" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <Ellipse x:Name="SwatchTextPreview" Grid.Column="1" Width="18" Height="18" Fill="#F6F6F8" Stroke="#48FFFFFF" StrokeThickness="1" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F6F6F8" BorderBrush="#40000000" BorderThickness="1" Tag="text:#F6F6F8" ToolTipService.ToolTip="Bright White" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#D0D0D8" BorderBrush="#40000000" BorderThickness="1" Tag="text:#D0D0D8" ToolTipService.ToolTip="Silver" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F8EADC" BorderBrush="#40000000" BorderThickness="1" Tag="text:#F8EADC" ToolTipService.ToolTip="Warm Ivory" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#121216" BorderBrush="#52FFFFFF" BorderThickness="1" Tag="text:#121216" ToolTipService.ToolTip="Ink Black" Click="ColorSwatch_Click" />
+                            </StackPanel>
+                            <TextBox x:Name="CustomTextBox" Grid.Column="3" Width="96" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" PlaceholderText="#F6F6F8" LostFocus="CustomColorBox_LostFocus" KeyDown="CustomColorBox_KeyDown" />
+                        </Grid>
+
+                        <!-- Sub Text -->
+                        <Grid ColumnDefinitions="98,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Sub Text" VerticalAlignment="Center" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <Ellipse x:Name="SwatchSubTextPreview" Grid.Column="1" Width="18" Height="18" Fill="#A4A4AE" Stroke="#48FFFFFF" StrokeThickness="1" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#A4A4AE" BorderBrush="#40000000" BorderThickness="1" Tag="subtext:#A4A4AE" ToolTipService.ToolTip="Cool Gray" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#7A7A86" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="subtext:#7A7A86" ToolTipService.ToolTip="Muted Gray" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F3D2AF" BorderBrush="#40000000" BorderThickness="1" Tag="subtext:#F3D2AF" ToolTipService.ToolTip="Warm Sand" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#484852" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="subtext:#484852" ToolTipService.ToolTip="Dark Slate" Click="ColorSwatch_Click" />
+                            </StackPanel>
+                            <TextBox x:Name="CustomSubTextBox" Grid.Column="3" Width="96" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" PlaceholderText="#A4A4AE" LostFocus="CustomColorBox_LostFocus" KeyDown="CustomColorBox_KeyDown" />
+                        </Grid>
+
+                        <!-- Icons -->
+                        <Grid ColumnDefinitions="98,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Icons" VerticalAlignment="Center" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <Ellipse x:Name="SwatchIconPreview" Grid.Column="1" Width="18" Height="18" Fill="#F6F6F8" Stroke="#48FFFFFF" StrokeThickness="1" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#F6F6F8" BorderBrush="#40000000" BorderThickness="1" Tag="icon:#F6F6F8" ToolTipService.ToolTip="White" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#D71920" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="icon:#D71920" ToolTipService.ToolTip="Signal Red" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#A4A4AE" BorderBrush="#40000000" BorderThickness="1" Tag="icon:#A4A4AE" ToolTipService.ToolTip="Silver" Click="ColorSwatch_Click" />
+                                <Button Width="22" Height="22" Padding="0" CornerRadius="11" Background="#3B82F6" BorderBrush="#40FFFFFF" BorderThickness="1" Tag="icon:#3B82F6" ToolTipService.ToolTip="Blue" Click="ColorSwatch_Click" />
+                            </StackPanel>
+                            <TextBox x:Name="CustomIconBox" Grid.Column="3" Width="96" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" PlaceholderText="#F6F6F8" LostFocus="CustomColorBox_LostFocus" KeyDown="CustomColorBox_KeyDown" />
+                        </Grid>
+
+                        <Slider x:Name="OpacitySlider" Header="Transparency / Opacity" Minimum="0.50" Maximum="1.00" StepFrequency="0.02" ValueChanged="AppearanceSlider_ValueChanged" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ICON & ELEMENT PLACEMENT CARD -->
+                <Border Grid.Column="1" Style="{StaticResource StudioSurfaceCardStyle}">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Icon Placement" Style="{StaticResource StudioSectionTitleStyle}" />
+                                <TextBlock Text="Choose where each item sits inside the pill." Style="{StaticResource StudioCaptionStyle}" />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                Content="Reset"
+                                VerticalAlignment="Center"
+                                ToolTipService.ToolTip="Reset icon spots to default"
+                                Click="ResetPlacement_Click" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,132" ColumnSpacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE91F;" FontSize="13" />
+                                <TextBlock Text="Status Dot / Orb" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ComboBox x:Name="OrbSlotCombo" Grid.Column="1" HorizontalAlignment="Stretch" Tag="Orb" SelectionChanged="SlotCombo_SelectionChanged">
+                                <ComboBoxItem Content="Left" />
+                                <ComboBoxItem Content="Center" />
+                                <ComboBoxItem Content="Right" />
+                                <ComboBoxItem Content="Hidden" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,132" ColumnSpacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE8D6;" FontSize="13" />
+                                <TextBlock Text="Album Art / Icon" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ComboBox x:Name="ArtGlyphSlotCombo" Grid.Column="1" HorizontalAlignment="Stretch" Tag="ArtGlyph" SelectionChanged="SlotCombo_SelectionChanged">
+                                <ComboBoxItem Content="Left" />
+                                <ComboBoxItem Content="Center" />
+                                <ComboBoxItem Content="Right" />
+                                <ComboBoxItem Content="Hidden" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,132" ColumnSpacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE823;" FontSize="13" />
+                                <TextBlock Text="Time / Title" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ComboBox x:Name="TitleClockSlotCombo" Grid.Column="1" HorizontalAlignment="Stretch" Tag="TitleClock" SelectionChanged="SlotCombo_SelectionChanged">
+                                <ComboBoxItem Content="Left" />
+                                <ComboBoxItem Content="Center" />
+                                <ComboBoxItem Content="Right" />
+                                <ComboBoxItem Content="Hidden" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,132" ColumnSpacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE787;" FontSize="13" />
+                                <TextBlock Text="Date / Count Badge" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ComboBox x:Name="DateBadgeSlotCombo" Grid.Column="1" HorizontalAlignment="Stretch" Tag="DateBadge" SelectionChanged="SlotCombo_SelectionChanged">
+                                <ComboBoxItem Content="Left" />
+                                <ComboBoxItem Content="Center" />
+                                <ComboBoxItem Content="Right" />
+                                <ComboBoxItem Content="Hidden" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,132" ColumnSpacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE9D9;" FontSize="13" />
+                                <TextBlock Text="Audio Bars" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ComboBox x:Name="VisualizerSlotCombo" Grid.Column="1" HorizontalAlignment="Stretch" Tag="Visualizer" SelectionChanged="SlotCombo_SelectionChanged">
+                                <ComboBoxItem Content="Left" />
+                                <ComboBoxItem Content="Center" />
+                                <ComboBoxItem Content="Right" />
+                                <ComboBoxItem Content="Hidden" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource StudioCardBorderBrush}" Margin="0,2" />
+
+                        <ToggleSwitch
+                            x:Name="TabBarTopToggle"
+                            Header="Expanded Tab Bar"
+                            OnContent="Top"
+                            OffContent="Bottom"
+                            Toggled="TabBarTopToggle_Toggled" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Studio Two-Column Grid: Geometry/Behaviour (Left) | Modules, Shortcuts & Developer API (Right) -->
             <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -198,30 +404,19 @@
                             </Grid>
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <Slider x:Name="CornerRadiusSlider" Header="Border Radius (px)" Minimum="6" Maximum="28" StepFrequency="1" ValueChanged="GeometrySlider_ValueChanged" />
-                                <Slider x:Name="OffsetYSlider" Grid.Column="1" Header="Edge Offset Y (px)" Minimum="0" Maximum="64" StepFrequency="2" ValueChanged="GeometrySlider_ValueChanged" />
+                                <Slider x:Name="OffsetXSlider" Header="Move Left / Right (px)" Minimum="-400" Maximum="400" StepFrequency="4" ValueChanged="GeometrySlider_ValueChanged" />
+                                <Slider x:Name="OffsetYSlider" Grid.Column="1" Header="Move Up / Down (px)" Minimum="0" Maximum="64" StepFrequency="2" ValueChanged="GeometrySlider_ValueChanged" />
                             </Grid>
+
+                            <Slider x:Name="CornerRadiusSlider" Header="Corner Roundness (px)" Minimum="6" Maximum="28" StepFrequency="1" ValueChanged="GeometrySlider_ValueChanged" />
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource StudioSurfaceCardStyle}">
                         <StackPanel Spacing="12">
-                            <TextBlock Text="Theme Sync, Surface &amp; Behaviour" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <TextBlock Text="Text, Speed &amp; Behaviour" Style="{StaticResource StudioSectionTitleStyle}" />
 
-                            <ToggleSwitch
-                                x:Name="FollowThemeToggle"
-                                Header="Follow Active Desktop Theme Automatically"
-                                Toggled="AppearanceToggle_Toggled" />
-
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <Slider x:Name="OpacitySlider" Header="Surface Opacity" Minimum="0.50" Maximum="1.00" StepFrequency="0.02" ValueChanged="AppearanceSlider_ValueChanged" />
-                                <Slider x:Name="FontSizeSlider" Grid.Column="1" Header="Typography Size" Minimum="11" Maximum="16" StepFrequency="0.5" ValueChanged="AppearanceSlider_ValueChanged" />
-                            </Grid>
-
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                                <TextBox x:Name="CustomBgBox" Header="Custom Background Hex" LostFocus="CustomColorBox_LostFocus" />
-                                <TextBox x:Name="CustomAccentBox" Grid.Column="1" Header="Custom Accent Hex" LostFocus="CustomColorBox_LostFocus" />
-                            </Grid>
+                            <Slider x:Name="FontSizeSlider" Header="Text Size" Minimum="11" Maximum="16" StepFrequency="0.5" ValueChanged="AppearanceSlider_ValueChanged" />
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                 <ComboBox

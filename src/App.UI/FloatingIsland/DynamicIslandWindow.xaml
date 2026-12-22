@@ -44,108 +44,114 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Left Ambient Orb / Activity Glyph / Album Art -->
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <Border
-                            x:Name="CompactPrivacyDot"
-                            Width="7"
-                            Height="7"
-                            CornerRadius="3.5"
-                            Background="#E87D1E"
-                            Visibility="Collapsed"
-                            VerticalAlignment="Center" />
-                        <Border
-                            x:Name="CompactIdleOrbOuter"
-                            Width="16"
-                            Height="16"
-                            CornerRadius="8"
-                            Background="#28A55704"
-                            BorderBrush="#42F3D2AF"
-                            BorderThickness="1"
-                            VerticalAlignment="Center">
+                    <!-- Customizable 3-Slot Compact Pill (Left / Center / Right) -->
+                    <StackPanel x:Name="CompactLeftSlot" Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,6,0">
+                        <StackPanel x:Name="CompactOrbGroup" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                             <Border
-                                x:Name="CompactIdleOrbInner"
-                                Width="6"
-                                Height="6"
-                                CornerRadius="3"
-                                Background="#F3D2AF"
-                                HorizontalAlignment="Center"
+                                x:Name="CompactPrivacyDot"
+                                Width="7"
+                                Height="7"
+                                CornerRadius="3.5"
+                                Background="#E87D1E"
+                                Visibility="Collapsed"
                                 VerticalAlignment="Center" />
-                        </Border>
-                        <Border
-                            x:Name="CompactThumbBorder"
-                            Width="20"
-                            Height="20"
-                            CornerRadius="10"
-                            BorderBrush="#48F3D2AF"
-                            BorderThickness="1"
-                            Visibility="Collapsed">
-                            <Image x:Name="CompactThumbImage" Stretch="UniformToFill" />
-                        </Border>
-                        <FontIcon
-                            x:Name="CompactGlyphIcon"
-                            Glyph="&#xE8D6;"
-                            FontSize="12.5"
-                            Visibility="Collapsed"
+                            <Border
+                                x:Name="CompactIdleOrbOuter"
+                                Width="16"
+                                Height="16"
+                                CornerRadius="8"
+                                Background="#28D71920"
+                                BorderBrush="#42F6F6F8"
+                                BorderThickness="1"
+                                VerticalAlignment="Center">
+                                <Border
+                                    x:Name="CompactIdleOrbInner"
+                                    Width="6"
+                                    Height="6"
+                                    CornerRadius="3"
+                                    Background="#D71920"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel x:Name="CompactArtGlyphGroup" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Border
+                                x:Name="CompactThumbBorder"
+                                Width="20"
+                                Height="20"
+                                CornerRadius="10"
+                                BorderBrush="#48FFFFFF"
+                                BorderThickness="1"
+                                Visibility="Collapsed">
+                                <Image x:Name="CompactThumbImage" Stretch="UniformToFill" />
+                            </Border>
+                            <FontIcon
+                                x:Name="CompactGlyphIcon"
+                                Glyph="&#xE8D6;"
+                                FontSize="12.5"
+                                Visibility="Collapsed"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="CompactCenterSlot" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock
+                            x:Name="CompactTitleText"
+                            Text="12:52 PM"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            TextTrimming="CharacterEllipsis"
                             VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- Center Minimal Time or Active Title -->
-                    <TextBlock
-                        x:Name="CompactTitleText"
-                        Grid.Column="1"
-                        Text="12:52 PM"
-                        FontSize="12"
-                        FontWeight="SemiBold"
-                        TextTrimming="CharacterEllipsis"
-                        VerticalAlignment="Center" />
+                    <StackPanel x:Name="CompactRightSlot" Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="6,0,0,0">
+                        <StackPanel x:Name="CompactDateBadgeGroup" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Border
+                                x:Name="CompactIdleDateBadge"
+                                Padding="7,2"
+                                CornerRadius="9"
+                                Background="#1CFFFFFF"
+                                VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Name="CompactIdleDateText"
+                                    Text="Thu 10"
+                                    FontSize="10.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="#A4A4AE" />
+                            </Border>
 
-                    <!-- Right Date Chip / Activity Badges / Equalizer -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="8,0,0,0">
-                        <Border
-                            x:Name="CompactIdleDateBadge"
-                            Padding="7,2"
-                            CornerRadius="9"
-                            Background="#1CF3D2AF"
-                            VerticalAlignment="Center">
-                            <TextBlock
-                                x:Name="CompactIdleDateText"
-                                Text="Thu 10"
-                                FontSize="10.5"
-                                FontWeight="SemiBold"
-                                Foreground="#F3D2AF" />
-                        </Border>
+                            <Border
+                                x:Name="CompactDropCountBadge"
+                                Padding="6,1"
+                                CornerRadius="8"
+                                Visibility="Collapsed">
+                                <TextBlock x:Name="CompactDropCountText" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
 
-                        <Border
-                            x:Name="CompactDropCountBadge"
-                            Padding="6,1"
-                            CornerRadius="8"
-                            Visibility="Collapsed">
-                            <TextBlock x:Name="CompactDropCountText" FontSize="10" FontWeight="SemiBold" />
-                        </Border>
+                            <Border
+                                x:Name="CompactExtraCountBadge"
+                                Padding="6,1"
+                                CornerRadius="8"
+                                Visibility="Collapsed">
+                                <TextBlock x:Name="CompactExtraCountText" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
 
-                        <Border
-                            x:Name="CompactExtraCountBadge"
-                            Padding="6,1"
-                            CornerRadius="8"
-                            Visibility="Collapsed">
-                            <TextBlock x:Name="CompactExtraCountText" FontSize="10" FontWeight="SemiBold" />
-                        </Border>
-
-                        <Button
-                            x:Name="CompactUpdatesButton"
-                            Height="22"
-                            Padding="7,0"
-                            CornerRadius="11"
-                            BorderThickness="0"
-                            Visibility="Collapsed"
-                            ToolTipService.ToolTip="App Updates Available"
-                            Click="CompactUpdatesButton_Click">
-                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <FontIcon x:Name="CompactUpdatesGlyph" Glyph="&#xE777;" FontSize="10.5" />
-                                <TextBlock x:Name="CompactUpdatesText" Text="1" FontSize="10.5" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
+                            <Button
+                                x:Name="CompactUpdatesButton"
+                                Height="22"
+                                Padding="7,0"
+                                CornerRadius="11"
+                                BorderThickness="0"
+                                Visibility="Collapsed"
+                                ToolTipService.ToolTip="App Updates Available"
+                                Click="CompactUpdatesButton_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <FontIcon x:Name="CompactUpdatesGlyph" Glyph="&#xE777;" FontSize="10.5" />
+                                    <TextBlock x:Name="CompactUpdatesText" Text="1" FontSize="10.5" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
 
                         <StackPanel
                             x:Name="CompactVisualizerPanel"
@@ -184,8 +190,8 @@
                     Padding="12,12,12,10"
                     RowSpacing="8">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition x:Name="ExpandedRow0" Height="*" />
+                        <RowDefinition x:Name="ExpandedRow1" Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- TAB 1: NOW / MEDIA (Vinyl + Synced Lyrics Hero + Activity Cards + Idle Deck) -->
@@ -268,7 +274,7 @@
                                                     BorderThickness="1"
                                                     VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                        <FontIcon Glyph="&#xE8D6;" FontSize="10" Foreground="#5CAEFF" />
+                                                        <FontIcon x:Name="MediaSourceIcon" Glyph="&#xE8D6;" FontSize="10" Foreground="#5CAEFF" />
                                                         <TextBlock x:Name="MediaSourceText" Text="Media" FontSize="10.5" FontWeight="SemiBold" Foreground="#EAF2FF" MaxWidth="74" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                 </Border>
@@ -295,10 +301,10 @@
                                                     </Border>
 
                                                     <Button x:Name="ExpandLyricsButton" Width="24" Height="24" Padding="0" CornerRadius="12" Background="#284CA5FF" BorderThickness="0" ToolTipService.ToolTip="Load Local .LRC Lyrics" Click="LoadInlineLrc_Click">
-                                                        <FontIcon Glyph="&#xE8FD;" FontSize="11" Foreground="#EAF2FF" />
+                                                        <FontIcon x:Name="ExpandLyricsIcon" Glyph="&#xE8FD;" FontSize="11" Foreground="#EAF2FF" />
                                                     </Button>
                                                     <Button x:Name="ExpandFocusMediaButton" Width="24" Height="24" Padding="0" CornerRadius="12" Background="#1EFFFFFF" BorderThickness="0" ToolTipService.ToolTip="Full-Screen Lyrics Player" Click="ExpandLyrics_Click">
-                                                        <FontIcon Glyph="&#xE740;" FontSize="10.5" Foreground="#DCEBFF" />
+                                                        <FontIcon x:Name="ExpandFocusMediaIcon" Glyph="&#xE740;" FontSize="10.5" Foreground="#DCEBFF" />
                                                     </Button>
 
                                                     <!-- Live Expanded Audio Visualizer -->
@@ -344,13 +350,13 @@
                                     <!-- Subtle Centered Transport Controls -->
                                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0">
                                         <Button x:Name="PrevMediaButton" Width="28" Height="24" Padding="0" CornerRadius="12" BorderThickness="1" Click="PrevMedia_Click">
-                                            <FontIcon Glyph="&#xE892;" FontSize="10" />
+                                            <FontIcon x:Name="PrevMediaIcon" Glyph="&#xE892;" FontSize="10" />
                                         </Button>
                                         <Button x:Name="PlayPauseHeroButton" Width="32" Height="24" Padding="0" CornerRadius="12" BorderThickness="1" Click="PlayPauseMedia_Click">
                                             <FontIcon x:Name="PlayPauseGlyph" Glyph="&#xE768;" FontSize="11" />
                                         </Button>
                                         <Button x:Name="NextMediaButton" Width="28" Height="24" Padding="0" CornerRadius="12" BorderThickness="1" Click="NextMedia_Click">
-                                            <FontIcon Glyph="&#xE893;" FontSize="10" />
+                                            <FontIcon x:Name="NextMediaIcon" Glyph="&#xE893;" FontSize="10" />
                                         </Button>
                                     </StackPanel>
                                 </StackPanel>
@@ -599,31 +605,31 @@
                             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                 <Button x:Name="TabLiveButton" Padding="10,4" CornerRadius="12" Click="TabLive_Click" ToolTipService.ToolTip="Media &amp; Live">
                                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE8D6;" FontSize="11.5" />
+                                        <FontIcon x:Name="TabLiveIcon" Glyph="&#xE8D6;" FontSize="11.5" />
                                         <TextBlock Text="Media" FontSize="11" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="TabMixerButton" Padding="9,4" CornerRadius="12" Click="TabMixer_Click" ToolTipService.ToolTip="Audio Mixer &amp; Bluetooth">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE767;" FontSize="11.5" />
+                                        <FontIcon x:Name="TabMixerIcon" Glyph="&#xE767;" FontSize="11.5" />
                                         <TextBlock Text="Audio" FontSize="10.5" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="TabFilesButton" Padding="9,4" CornerRadius="12" Click="TabFiles_Click" ToolTipService.ToolTip="File Shelf">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE8B7;" FontSize="11.5" />
+                                        <FontIcon x:Name="TabFilesIcon" Glyph="&#xE8B7;" FontSize="11.5" />
                                         <TextBlock Text="Drop" FontSize="10.5" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="TabStatsButton" Padding="9,4" CornerRadius="12" Click="TabStats_Click" ToolTipService.ToolTip="System Vitals">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE9D9;" FontSize="11.5" />
+                                        <FontIcon x:Name="TabStatsIcon" Glyph="&#xE9D9;" FontSize="11.5" />
                                         <TextBlock Text="Vitals" FontSize="10.5" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="TabToolsButton" Padding="9,4" CornerRadius="12" Click="TabTools_Click" ToolTipService.ToolTip="Quick Tools">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE713;" FontSize="11.5" />
+                                        <FontIcon x:Name="TabToolsIcon" Glyph="&#xE713;" FontSize="11.5" />
                                         <TextBlock Text="Quick" FontSize="10.5" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
@@ -640,13 +646,13 @@
                                     <TextBlock x:Name="ExpandedPrivacyText" FontSize="10" FontWeight="SemiBold" Foreground="#F8EADC" MaxWidth="56" TextTrimming="CharacterEllipsis" />
                                 </Border>
                                 <Button x:Name="FocusQuickButton" ToolTipService.ToolTip="Toggle Focus Mode" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16FFFFFF" BorderThickness="0" Click="FocusQuickButton_Click">
-                                    <FontIcon Glyph="&#xE708;" FontSize="11" />
+                                    <FontIcon x:Name="FocusQuickIcon" Glyph="&#xE708;" FontSize="11" />
                                 </Button>
                                 <Button x:Name="CollapseButton" ToolTipService.ToolTip="Collapse to Pill" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16FFFFFF" BorderThickness="0" Click="CollapseButton_Click">
-                                    <FontIcon Glyph="&#xE70E;" FontSize="11" />
+                                    <FontIcon x:Name="CollapseIcon" Glyph="&#xE70E;" FontSize="11" />
                                 </Button>
                                 <Button x:Name="HideButton" ToolTipService.ToolTip="Hide Island" Width="26" Height="26" Padding="0" CornerRadius="13" Background="#16FFFFFF" BorderThickness="0" Click="HideButton_Click">
-                                    <FontIcon Glyph="&#xE711;" FontSize="10.5" />
+                                    <FontIcon x:Name="HideIcon" Glyph="&#xE711;" FontSize="10.5" />
                                 </Button>
                             </StackPanel>
                         </Grid>
