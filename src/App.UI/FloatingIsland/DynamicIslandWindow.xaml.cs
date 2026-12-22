@@ -1844,8 +1844,25 @@ public sealed partial class DynamicIslandWindow : Window
         var pt = e.GetCurrentPoint(RootGrid).Position;
         var nx = Math.Clamp(pt.X / RootGrid.ActualWidth, 0.05, 0.95);
         var ny = Math.Clamp(pt.Y / RootGrid.ActualHeight, 0.05, 0.95);
-        _liquidLightX = (float)((nx - 0.5) * 2.0);
-        _liquidLightY = (float)((ny - 0.5) * 2.0);
+
+        // Orbit the primary light smoothly along the rim instead of parking dead-center behind text.
+        var dx = (float)((nx - 0.5) * 2.0);
+        var dy = (float)((ny - 0.5) * 2.0);
+        var mag = MathF.Sqrt(dx * dx + dy * dy);
+        if (mag < 0.05f)
+        {
+            dx = -0.58f;
+            dy = -0.68f;
+        }
+        else if (mag < 0.62f)
+        {
+            var scale = 0.62f / mag;
+            dx *= scale;
+            dy *= scale;
+        }
+
+        _liquidLightX = Math.Clamp(dx, -0.95f, 0.95f);
+        _liquidLightY = Math.Clamp(dy, -0.95f, 0.95f);
         RefreshLiquidGlassFrame(resampleWallpaper: false);
         var isLight = ResolvePalette(_effectiveConfig).IsLight;
         LiquidSpecOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidSpecBrush(isLight, new Windows.Foundation.Point(nx, ny), activeHover: true);
@@ -1855,6 +1872,12 @@ public sealed partial class DynamicIslandWindow : Window
     {
         _isPointerHovering = false;
         _hoverExpandTimer.Stop();
+        if (_isLiquidGlassActive)
+        {
+            _liquidLightX = -0.58f;
+            _liquidLightY = -0.68f;
+            RefreshLiquidGlassFrame(resampleWallpaper: false);
+        }
         ApplyAppearance();
         RestartAutoCollapseTimer();
     }

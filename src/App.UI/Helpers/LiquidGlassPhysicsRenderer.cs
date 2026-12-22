@@ -436,36 +436,51 @@ internal sealed class LiquidGlassPhysicsRenderer
                 var cg = refG * (1f - veil) + 248f * veil;
                 var cb = refB * (1f - veil) + 255f * veil;
 
-                // Schlick Fresnel grazing-angle reflection (crisp edge lift without fogging the interior)
-                var fresnel = 0.04f + 0.96f * MathF.Pow(1f - nz, 4.2f);
+                // Schlick Fresnel grazing-angle reflection (strictly favors curved rim, keeps text center crystal clear)
+                var fresnel = 0.03f + 0.97f * MathF.Pow(1f - nz, 4.4f);
 
-                // Dual-lobe Blinn-Phong specular reflection
+                // Dual-lobe Blinn-Phong specular reflection, masked to the curved glass bevel so
+                // moving the pointer over the center NEVER blows out white text beneath it!
+                var bevelMask = Math.Clamp(u * u * 1.4f, 0f, 1f);
                 var nDotH1 = MathF.Max(0f, nx * h1x + ny * h1y + nz * h1z);
                 var nDotH2 = MathF.Max(0f, nx * h2x + ny * h2y + nz * h2z);
-                var spec1 = MathF.Pow(nDotH1, 32f) * 0.56f + MathF.Pow(nDotH1, 8f) * 0.08f;
-                var spec2 = MathF.Pow(nDotH2, 22f) * 0.34f;
+                var spec1 = (MathF.Pow(nDotH1, 36f) * 0.30f + MathF.Pow(nDotH1, 10f) * 0.05f) * bevelMask;
+                var spec2 = MathF.Pow(nDotH2, 24f) * 0.18f * bevelMask;
 
                 // Razor-thin iOS 26 double-sided specular rim hugging the exact curved SDF edge
                 var rimDist = d + 0.9f;
                 var rimBand = MathF.Exp(-(rimDist * rimDist) * 2.2f);
                 var rimDir1 = MathF.Max(0f, gx * l1x + gy * l1y);
                 var rimDir2 = MathF.Max(0f, gx * l2x + gy * l2y);
-                var rimGlow = rimBand * (0.20f + 0.86f * (rimDir1 * 1.25f + rimDir2 * 0.92f));
+                var rimGlow = rimBand * (0.20f + 0.80f * (rimDir1 * 1.15f + rimDir2 * 0.85f));
 
-                // Subtle chromatic dispersion halo inside bevel edge (NOT milky wide band)
-                var innerBevel = MathF.Exp(-((d + 2.2f) * (d + 2.2f)) * 0.55f) * 0.11f;
+                // Subtle chromatic dispersion halo inside bevel edge (never milky)
+                var innerBevel = MathF.Exp(-((d + 2.2f) * (d + 2.2f)) * 0.65f) * 0.09f;
 
-                var whiteAdd = (fresnel * 0.24f + spec1 + spec2 + rimGlow * 0.98f) * 255f;
+                var whiteAdd = (fresnel * 0.18f + spec1 + spec2 + rimGlow * 0.92f) * 255f;
                 cr += whiteAdd + innerBevel * 195f;
                 cg += whiteAdd + innerBevel * 226f;
                 cb += whiteAdd + innerBevel * 255f;
 
                 // Delicate top curved liquid meniscus sheen
-                var topNorm = (y + 0.5f) / Math.Max(3f, h * 0.16f);
-                var topArc = MathF.Exp(-(topNorm * topNorm)) * (1f - u * 0.35f) * 0.08f;
+                var topNorm = (y + 0.5f) / Math.Max(3f, h * 0.15f);
+                var topArc = MathF.Exp(-(topNorm * topNorm)) * (1f - u * 0.35f) * 0.05f;
                 cr += topArc * 255f;
                 cg += topArc * 255f;
                 cb += topArc * 255f;
+
+                // Keep the flat text-reading interior comfortably readable even over bright wallpapers
+                if (!isLight && rimBand < 0.25f)
+                {
+                    var lumOut = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb;
+                    if (lumOut > 158f)
+                    {
+                        var cap = 158f / lumOut;
+                        cr *= cap;
+                        cg *= cap;
+                        cb *= cap;
+                    }
+                }
 
                 // Slightly translucent optical glass interior (0.86 dark / 0.90 light so desktop shows through cleanly!)
                 var glassAlpha = Math.Clamp(coverage * (isLight ? 0.90f : 0.86f) + rimBand * coverage * 0.14f, 0f, 1f);

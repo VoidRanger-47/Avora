@@ -348,19 +348,20 @@ internal static class ShellThemePalette
 
     public static RadialGradientBrush BuildLiquidSpecBrush(bool isLight, Point hotspot, bool activeHover)
     {
+        // Keep the overlay sheen whisper-subtle so it never stacks with the Fresnel shader and hides text.
         var peakAlpha = activeHover
-            ? (isLight ? (byte)155 : (byte)96)
-            : (isLight ? (byte)92 : (byte)48);
+            ? (isLight ? (byte)34 : (byte)20)
+            : (isLight ? (byte)18 : (byte)10);
         return new RadialGradientBrush
         {
             Center = hotspot,
             GradientOrigin = hotspot,
-            RadiusX = 0.48,
-            RadiusY = 0.72,
+            RadiusX = 0.44,
+            RadiusY = 0.62,
             GradientStops =
             {
                 new GradientStop { Color = Color.FromArgb(peakAlpha, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = Color.FromArgb((byte)(peakAlpha / 3), 160, 224, 255), Offset = 0.55 },
+                new GradientStop { Color = Color.FromArgb((byte)(peakAlpha / 3), 180, 226, 255), Offset = 0.55 },
                 new GradientStop { Color = Color.FromArgb(0, 120, 200, 255), Offset = 1.0 }
             }
         };
