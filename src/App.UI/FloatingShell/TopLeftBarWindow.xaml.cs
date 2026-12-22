@@ -96,6 +96,15 @@ public sealed partial class TopLeftBarWindow : Window
         DotBR.Fill = p.PrimaryBrush;
         DotTR.Fill = (_isHovered || isLive) ? p.AccentBrush : p.PrimaryBrush;
         StatusRing.Stroke = p.AccentBrush;
+
+        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
+        var padX = (int)Math.Round(PadXDip * scale);
+        var padY = (int)Math.Round(PadYDip * scale);
+        var orbPx = (int)Math.Round(OrbSizeDip * scale);
+        var isGlass = p.StylePreset == ShellStylePreset.Glass;
+        FloatingWindowHelper.SetRoundedAcrylicBlur(
+            _hwnd, isGlass, padX, padY, padX + orbPx, padY + orbPx, orbPx / 2,
+            ShellThemePalette.GetLiquidAcrylicTintAbgr(p.IsLight));
     }
 
     public RectInt32 GetWindowBounds()

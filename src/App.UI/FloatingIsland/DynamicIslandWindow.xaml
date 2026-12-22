@@ -17,6 +17,7 @@
         DragLeave="RootGrid_DragLeave"
         Drop="RootGrid_Drop"
         PointerEntered="RootGrid_PointerEntered"
+        PointerMoved="RootGrid_PointerMoved"
         PointerExited="RootGrid_PointerExited">
 
         <Border
@@ -27,6 +28,41 @@
             CornerRadius="17">
 
             <Grid>
+                <!-- Liquid Glass optical layers (clipped via GPU CompositionGeometricClip to pill silhouette) -->
+                <Grid x:Name="LiquidOpticalLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                    <Border
+                        x:Name="LiquidMeniscusOverlay"
+                        VerticalAlignment="Top"
+                        Height="18"
+                        Margin="2,1,2,0"
+                        CornerRadius="16,16,4,4" />
+
+                    <Border
+                        x:Name="LiquidCausticStreak"
+                        Width="120"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Stretch"
+                        Margin="0,1"
+                        RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <SkewTransform AngleX="-22" />
+                        </Border.RenderTransform>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#00FFFFFF" Offset="0.0" />
+                                <GradientStop Color="#22D8F2FF" Offset="0.46" />
+                                <GradientStop Color="#38FFFFFF" Offset="0.52" />
+                                <GradientStop Color="#16A8D8FF" Offset="0.60" />
+                                <GradientStop Color="#00FFFFFF" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+
+                    <Border
+                        x:Name="LiquidSpecOverlay"
+                        CornerRadius="17" />
+                </Grid>
+
                 <!-- COMPACT MODE: Clean Stadium / Bloom Notch Pill -->
                 <Grid
                     x:Name="CompactView"

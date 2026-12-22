@@ -137,13 +137,13 @@ public sealed class AppAppearanceService : IAppAppearanceService
     {
         if (isGlass)
         {
-            SetSolidBrush(dark, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 7, 19, 38));
-            SetSolidBrush(dark, "StudioSurfacePrimaryBrush", Color.FromArgb(216, 16, 32, 54));
-            SetSolidBrush(dark, "StudioSurfaceElevatedBrush", Color.FromArgb(234, 24, 46, 76));
-            SetSolidBrush(dark, "StudioSurfaceSubtleBrush", Color.FromArgb(48, 158, 214, 255));
-            SetSolidBrush(dark, "StudioCardBorderBrush", Color.FromArgb(114, 200, 234, 255));
-            SetSolidBrush(dark, "StudioCardBorderHoverBrush", Color.FromArgb(196, 228, 245, 255));
-            SetSolidBrush(dark, "StudioDividerBrush", Color.FromArgb(56, 184, 224, 255));
+            SetSolidBrush(dark, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 8, 20, 38));
+            SetSolidBrush(dark, "StudioSurfacePrimaryBrush", Color.FromArgb(106, 16, 32, 56));
+            SetSolidBrush(dark, "StudioSurfaceElevatedBrush", Color.FromArgb(88, 28, 52, 86));
+            SetSolidBrush(dark, "StudioSurfaceSubtleBrush", Color.FromArgb(46, 178, 224, 255));
+            SetSolidBrush(dark, "StudioCardBorderBrush", Color.FromArgb(138, 212, 240, 255));
+            SetSolidBrush(dark, "StudioCardBorderHoverBrush", Color.FromArgb(228, 240, 250, 255));
+            SetSolidBrush(dark, "StudioDividerBrush", Color.FromArgb(72, 198, 232, 255));
             SetSolidBrush(dark, "StudioTextPrimaryBrush", Color.FromArgb(255, 247, 251, 255));
             SetSolidBrush(dark, "StudioTextSecondaryBrush", Color.FromArgb(255, 206, 228, 250));
             SetSolidBrush(dark, "StudioTextMutedBrush", Color.FromArgb(255, 152, 184, 218));
@@ -185,13 +185,13 @@ public sealed class AppAppearanceService : IAppAppearanceService
     {
         if (isGlass)
         {
-            SetSolidBrush(light, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 235, 243, 252));
-            SetSolidBrush(light, "StudioSurfacePrimaryBrush", Color.FromArgb(224, 239, 246, 255));
-            SetSolidBrush(light, "StudioSurfaceElevatedBrush", Color.FromArgb(242, 255, 255, 255));
-            SetSolidBrush(light, "StudioSurfaceSubtleBrush", Color.FromArgb(92, 203, 228, 255));
-            SetSolidBrush(light, "StudioCardBorderBrush", Color.FromArgb(176, 168, 208, 240));
-            SetSolidBrush(light, "StudioCardBorderHoverBrush", Color.FromArgb(221, 0, 122, 255));
-            SetSolidBrush(light, "StudioDividerBrush", Color.FromArgb(56, 32, 80, 128));
+            SetSolidBrush(light, "StudioRootSolidFallbackBrush", Color.FromArgb(255, 226, 240, 255));
+            SetSolidBrush(light, "StudioSurfacePrimaryBrush", Color.FromArgb(132, 242, 249, 255));
+            SetSolidBrush(light, "StudioSurfaceElevatedBrush", Color.FromArgb(156, 255, 255, 255));
+            SetSolidBrush(light, "StudioSurfaceSubtleBrush", Color.FromArgb(88, 212, 234, 255));
+            SetSolidBrush(light, "StudioCardBorderBrush", Color.FromArgb(218, 255, 255, 255));
+            SetSolidBrush(light, "StudioCardBorderHoverBrush", Color.FromArgb(236, 0, 122, 255));
+            SetSolidBrush(light, "StudioDividerBrush", Color.FromArgb(62, 32, 80, 128));
             SetSolidBrush(light, "StudioTextPrimaryBrush", Color.FromArgb(255, 13, 22, 34));
             SetSolidBrush(light, "StudioTextSecondaryBrush", Color.FromArgb(255, 38, 62, 89));
             SetSolidBrush(light, "StudioTextMutedBrush", Color.FromArgb(255, 82, 106, 132));

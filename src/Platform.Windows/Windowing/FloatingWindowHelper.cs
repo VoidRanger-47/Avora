@@ -83,6 +83,102 @@ public static class FloatingWindowHelper
         FinalizePopupFrame(hwnd);
     }
 
+    /// <summary>
+    /// Enables or disables real-time DWM Acrylic blur behind a borderless floating window,
+    /// clipped tightly to a rounded pill/orb region so there are zero square blur corners.
+    /// </summary>
+    public static void SetRoundedAcrylicBlur(
+        IntPtr hwnd,
+        bool enabled,
+        int left,
+        int top,
+        int right,
+        int bottom,
+        int cornerRadiusPx,
+        uint abgrTint = 0x361E140B)
+    {
+        if (hwnd == IntPtr.Zero) return;
+
+        if (enabled && right > left && bottom > top)
+        {
+            var ellipse = Math.Clamp(cornerRadiusPx * 2, 0, Math.Min(right - left, bottom - top));
+            var rgn = DynamicIslandNative.CreateRoundRectRgn(left, top, right + 1, bottom + 1, ellipse, ellipse);
+            if (rgn != IntPtr.Zero)
+            {
+                if (DynamicIslandNative.SetWindowRgn(hwnd, rgn, true) == 0)
+                {
+                    DynamicIslandNative.DeleteObject(rgn);
+                }
+            }
+
+            if (!ApplyAccentPolicy(hwnd, DynamicIslandNative.ACCENT_ENABLE_ACRYLICBLURBEHIND, abgrTint))
+            {
+                _ = ApplyAccentPolicy(hwnd, DynamicIslandNative.ACCENT_ENABLE_BLURBEHIND, abgrTint);
+            }
+        }
+        else
+        {
+            _ = ApplyAccentPolicy(hwnd, DynamicIslandNative.ACCENT_DISABLED, 0);
+            _ = DynamicIslandNative.SetWindowRgn(hwnd, IntPtr.Zero, true);
+
+            var emptyBlurRgn = DynamicIslandNative.CreateRectRgn(-2, -2, -1, -1);
+            try
+            {
+                var bb = new DynamicIslandNative.DWM_BLURBEHIND
+                {
+                    dwFlags = DynamicIslandNative.DWM_BB_ENABLE | DynamicIslandNative.DWM_BB_BLURREGION,
+                    fEnable = true,
+                    hRgnBlur = emptyBlurRgn,
+                    fTransitionOnMaximized = false
+                };
+                _ = DynamicIslandNative.DwmEnableBlurBehindWindow(hwnd, ref bb);
+            }
+            finally
+            {
+                if (emptyBlurRgn != IntPtr.Zero)
+                {
+                    DynamicIslandNative.DeleteObject(emptyBlurRgn);
+                }
+            }
+        }
+    }
+
+    private static bool ApplyAccentPolicy(IntPtr hwnd, int accentState, uint abgrTint)
+    {
+        try
+        {
+            var policy = new DynamicIslandNative.ACCENT_POLICY
+            {
+                AccentState = accentState,
+                AccentFlags = accentState == DynamicIslandNative.ACCENT_ENABLE_ACRYLICBLURBEHIND ? 0 : 2,
+                GradientColor = abgrTint,
+                AnimationId = 0
+            };
+
+            var size = Marshal.SizeOf<DynamicIslandNative.ACCENT_POLICY>();
+            var ptr = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.StructureToPtr(policy, ptr, false);
+                var data = new DynamicIslandNative.WINDOWCOMPOSITIONATTRIBDATA
+                {
+                    Attribute = DynamicIslandNative.WCA_ACCENT_POLICY,
+                    Data = ptr,
+                    SizeOfData = size
+                };
+                return DynamicIslandNative.SetWindowCompositionAttribute(hwnd, ref data) != 0;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static void ApplyBorderlessPopupStyles(IntPtr hwnd)
     {
         var style = DynamicIslandNative.GetWindowLongPtr(hwnd, DynamicIslandNative.GWL_STYLE);

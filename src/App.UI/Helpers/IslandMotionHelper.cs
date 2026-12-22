@@ -144,7 +144,8 @@ internal static class IslandMotionHelper
         bool expanding,
         bool anchorBottom,
         double knownWidth = 0,
-        double knownHeight = 0)
+        double knownHeight = 0,
+        bool fluidGlassPhysics = false)
     {
         var visual = ElementCompositionPreview.GetElementVisual(element);
         var mult = GetSpeedMultiplier(speed);
@@ -159,24 +160,67 @@ internal static class IslandMotionHelper
         SetExplicitCenterPoint(element, visual, knownWidth, knownHeight, null, anchorBottom ? knownHeight : 0, centerTop: !anchorBottom);
 
         var compositor = visual.Compositor;
+        var damping = fluidGlassPhysics ? 0.74f : 0.92f;
+        var scalePeriod = fluidGlassPhysics ? 108 : 96;
+        var slidePeriod = fluidGlassPhysics ? 102 : 92;
 
         var scaleSpring = compositor.CreateSpringVector3Animation();
         scaleSpring.InitialValue = expanding
-            ? new Vector3(0.84f, 0.72f, 1f)
-            : new Vector3(1.04f, 1.06f, 1f);
+            ? (fluidGlassPhysics ? new Vector3(0.82f, 0.68f, 1f) : new Vector3(0.84f, 0.72f, 1f))
+            : (fluidGlassPhysics ? new Vector3(1.06f, 1.09f, 1f) : new Vector3(1.04f, 1.06f, 1f));
         scaleSpring.FinalValue = Vector3.One;
-        scaleSpring.DampingRatio = 0.92f;
-        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(96 * mult)));
+        scaleSpring.DampingRatio = damping;
+        scaleSpring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(scalePeriod * mult)));
         visual.StartAnimation("Scale", scaleSpring);
 
         var translateSpring = compositor.CreateSpringVector3Animation();
         translateSpring.InitialValue = expanding
-            ? new Vector3(0f, anchorBottom ? 6f : -6f, 0f)
-            : new Vector3(0f, anchorBottom ? -2f : 2f, 0f);
+            ? new Vector3(0f, anchorBottom ? 7f : -7f, 0f)
+            : new Vector3(0f, anchorBottom ? -2.5f : 2.5f, 0f);
         translateSpring.FinalValue = Vector3.Zero;
-        translateSpring.DampingRatio = 0.92f;
-        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(92 * mult)));
+        translateSpring.DampingRatio = damping;
+        translateSpring.Period = TimeSpan.FromMilliseconds(Math.Max(50, Math.Round(slidePeriod * mult)));
         visual.StartAnimation("Translation", translateSpring);
+    }
+
+    public static void StartLiquidSheenDrift(UIElement element, bool enabled, float travelX = 88f)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!enabled || GlobalReduceMotionOverride)
+        {
+            try { visual.StopAnimation("Translation"); } catch { }
+            visual.Opacity = 0f;
+            return;
+        }
+
+        visual.Opacity = 1f;
+
+        var compositor = visual.Compositor;
+        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.37f, 0f), new Vector2(0.63f, 1f));
+        var drift = compositor.CreateVector3KeyFrameAnimation();
+        drift.InsertKeyFrame(0.0f, new Vector3(-travelX, 0f, 0f));
+        drift.InsertKeyFrame(0.5f, new Vector3(travelX, 0f, 0f), ease);
+        drift.InsertKeyFrame(1.0f, new Vector3(-travelX, 0f, 0f), ease);
+        drift.Duration = TimeSpan.FromSeconds(5.8);
+        drift.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("Translation", drift);
+    }
+
+    public static void ApplyRoundedClip(UIElement element, double width, double height, double cornerRadius, bool enabled)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!enabled || width <= 2 || height <= 2)
+        {
+            visual.Clip = null;
+            return;
+        }
+
+        var compositor = visual.Compositor;
+        var geom = compositor.CreateRoundedRectangleGeometry();
+        geom.Size = new Vector2((float)width, (float)height);
+        geom.CornerRadius = new Vector2((float)Math.Clamp(cornerRadius, 0, Math.Min(width, height) / 2.0));
+        visual.Clip = compositor.CreateGeometricClip(geom);
     }
 
     public static void AnimateLensSwitch(UIElement element, IslandExpansionSpeed speed, bool next = true)

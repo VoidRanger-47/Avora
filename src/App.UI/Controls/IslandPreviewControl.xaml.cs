@@ -2,7 +2,9 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Windows.UI;
+using WinPersonalization.App.FloatingShell;
 using WinPersonalization.App.Helpers;
 using WinPersonalization.Core.Models;
 
@@ -10,6 +12,7 @@ namespace WinPersonalization.App.Controls;
 
 public sealed partial class IslandPreviewControl : UserControl
 {
+    private bool _sheenRunning;
     public static readonly DependencyProperty ConfigProperty =
         DependencyProperty.Register(nameof(Config), typeof(DynamicIslandConfig), typeof(IslandPreviewControl), new PropertyMetadata(null, OnChanged));
 
@@ -65,23 +68,74 @@ public sealed partial class IslandPreviewControl : UserControl
         var iconColor = ColorConversionHelper.ParseHexColor(cfg.IconHex, text);
 
         var isBloomNotch = cfg.VisualStyle == IslandVisualStyle.BloomNotch && cfg.Anchor != IslandAnchorPosition.BottomCenter;
+        var activeTheme = App.Services.ThemeEngine.ActiveTheme;
+        var isLiquidGlass = cfg.VisualStyle == IslandVisualStyle.GlassCapsule
+                            || (cfg.FollowActiveTheme && ShellThemePalette.DetectPreset(activeTheme) == ShellStylePreset.Glass);
+
         PreviewCapsule.Width = Math.Clamp(PreviewExpanded ? cfg.ExpandedWidth * 0.88 : cfg.CompactWidth, 170, 440);
         PreviewCapsule.Height = PreviewExpanded ? double.NaN : Math.Clamp(cfg.CompactHeight, 30, 56);
         PreviewCapsule.MinHeight = PreviewExpanded ? 174 : 0;
-        var previewRadius = Math.Clamp(cfg.CornerRadius, 6, 28);
+        var previewRadius = isLiquidGlass
+            ? Math.Clamp(Math.Max(cfg.CornerRadius, 19), 8, 28)
+            : Math.Clamp(cfg.CornerRadius, 6, 28);
         PreviewCapsule.CornerRadius = isBloomNotch
             ? new CornerRadius(0, 0, previewRadius, previewRadius)
             : new CornerRadius(previewRadius);
-        PreviewCapsule.BorderThickness = isBloomNotch ? new Thickness(1, 0, 1, 1) : new Thickness(1);
-        PreviewCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(bg, cfg.Opacity));
-        PreviewCapsule.BorderBrush = new SolidColorBrush(border);
+        PreviewCapsule.BorderThickness = isBloomNotch ? new Thickness(1, 0, 1, 1) : new Thickness(isLiquidGlass ? 1.15 : 1);
 
-        PreviewMonitorFrame.Background = new SolidColorBrush(isLightBg
-            ? Color.FromArgb(255, 232, 232, 238)
-            : Color.FromArgb(255, 18, 18, 22));
-        BackdropCanvas.Background = new SolidColorBrush(isLightBg
-            ? Color.FromArgb(255, 244, 244, 248)
-            : Color.FromArgb(255, 10, 10, 13));
+        if (isLiquidGlass)
+        {
+            var gp = ShellThemePalette.Resolve(activeTheme, ShellStylePreset.Glass);
+            PreviewCapsule.Background = gp.SurfaceBrush;
+            PreviewCapsule.BorderBrush = gp.BorderBrush;
+            PreviewOpticalLayer.Visibility = Visibility.Visible;
+            var prevW = PreviewOpticalLayer.ActualWidth > 10 ? PreviewOpticalLayer.ActualWidth : PreviewCapsule.Width - 2;
+            var prevH = PreviewOpticalLayer.ActualHeight > 10 ? PreviewOpticalLayer.ActualHeight : (PreviewExpanded ? 174 : PreviewCapsule.Height - 2);
+            IslandMotionHelper.ApplyRoundedClip(PreviewOpticalLayer, prevW, prevH, Math.Max(0, previewRadius - 1), enabled: true);
+            PreviewMeniscus.Background = ShellThemePalette.BuildLiquidMeniscusBrush(isLightBg);
+            PreviewMeniscus.Height = PreviewExpanded ? 24 : 15;
+            PreviewMeniscus.CornerRadius = new CornerRadius(Math.Max(0, previewRadius - 2), Math.Max(0, previewRadius - 2), Math.Max(4, previewRadius * 0.35), Math.Max(4, previewRadius * 0.35));
+            if (!_sheenRunning)
+            {
+                _sheenRunning = true;
+                IslandMotionHelper.StartLiquidSheenDrift(PreviewCausticStreak, enabled: true, travelX: 110f);
+            }
+
+            // Luminous ambient backdrop inside preview frame so users clearly see glass refraction.
+            PreviewMonitorFrame.Background = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 198, 224, 255) : Color.FromArgb(255, 18, 48, 92), Offset = 0.0 },
+                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 226, 212, 255) : Color.FromArgb(255, 42, 30, 82), Offset = 0.52 },
+                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 188, 236, 246) : Color.FromArgb(255, 14, 72, 98), Offset = 1.0 }
+                }
+            };
+            BackdropCanvas.Background = new SolidColorBrush(isLightBg
+                ? Color.FromArgb(255, 232, 242, 255)
+                : Color.FromArgb(255, 8, 16, 30));
+        }
+        else
+        {
+            PreviewCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(bg, cfg.Opacity));
+            PreviewCapsule.BorderBrush = new SolidColorBrush(border);
+            PreviewOpticalLayer.Visibility = Visibility.Collapsed;
+            IslandMotionHelper.ApplyRoundedClip(PreviewOpticalLayer, 0, 0, 0, enabled: false);
+            if (_sheenRunning)
+            {
+                _sheenRunning = false;
+                IslandMotionHelper.StartLiquidSheenDrift(PreviewCausticStreak, enabled: false);
+            }
+
+            PreviewMonitorFrame.Background = new SolidColorBrush(isLightBg
+                ? Color.FromArgb(255, 232, 232, 238)
+                : Color.FromArgb(255, 18, 18, 22));
+            BackdropCanvas.Background = new SolidColorBrush(isLightBg
+                ? Color.FromArgb(255, 244, 244, 248)
+                : Color.FromArgb(255, 10, 10, 13));
+        }
 
         var shadowAlpha = cfg.ShadowEnabled ? Math.Clamp(cfg.ShadowOpacity * 0.6, 0.05, 0.45) : 0.0;
         ShadowLayer.CornerRadius = new CornerRadius(Math.Clamp(cfg.CornerRadius + 2, 8, 30));

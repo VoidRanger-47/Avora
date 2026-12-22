@@ -64,6 +64,13 @@ public sealed partial class DynamicIslandWindow : Window
     private bool _wasDropBadgeVisible;
     private bool _wasExtraBadgeVisible;
     private bool _wasPrivacyDotVisible;
+    private bool _isLiquidGlassActive;
+    private bool _liquidSheenRunning;
+    private bool _lastAcrylicState;
+    private int _lastAcrylicW;
+    private int _lastAcrylicH;
+    private int _lastAcrylicR;
+    private bool _lastAcrylicLight;
     private string? _lastPrimaryActivityId;
     private string? _lastThumbSignature;
     private BitmapImage? _cachedThumbBitmap;
@@ -203,7 +210,7 @@ public sealed partial class DynamicIslandWindow : Window
         var isBottom = _effectiveConfig.Anchor == IslandAnchorPosition.BottomCenter;
         var morphW = expand ? _effectiveConfig.ExpandedWidth : _effectiveConfig.CompactWidth;
         var morphH = expand ? _effectiveConfig.ExpandedHeight : _effectiveConfig.CompactHeight;
-        IslandMotionHelper.AnimateMorphSettle(IslandCapsule, _effectiveConfig.ExpansionSpeed, expanding: expand, anchorBottom: isBottom, knownWidth: morphW, knownHeight: morphH);
+        IslandMotionHelper.AnimateMorphSettle(IslandCapsule, _effectiveConfig.ExpansionSpeed, expanding: expand, anchorBottom: isBottom, knownWidth: morphW, knownHeight: morphH, fluidGlassPhysics: _isLiquidGlassActive);
 
         if (expand)
         {
@@ -407,25 +414,93 @@ public sealed partial class DynamicIslandWindow : Window
         var shellPalette = cfg.FollowActiveTheme
             ? FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme)
             : null;
-        var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
+        var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                            || cfg.VisualStyle == IslandVisualStyle.GlassCapsule;
+        _isLiquidGlassActive = isLiquidGlass;
         RootGrid.RequestedTheme = p.IsLight ? ElementTheme.Light : ElementTheme.Dark;
 
-        IslandCapsule.Background = isLiquidGlass
-            ? shellPalette!.SurfaceBrush
-            : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, _isPointerHovering ? Math.Min(1.0, cfg.Opacity + 0.04) : cfg.Opacity));
-        IslandCapsule.BorderBrush = _isPointerHovering
-            ? new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.85))
-            : (isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.Border));
+        if (isLiquidGlass)
+        {
+            var glassSurface = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                ? shellPalette.SurfaceBrush
+                : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, Math.Clamp(cfg.Opacity * 0.48, 0.24, 0.56)));
+            IslandCapsule.Background = glassSurface;
+            IslandCapsule.BorderBrush = _isPointerHovering
+                ? new SolidColorBrush(Color.FromArgb(245, 255, 255, 255))
+                : (shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                    ? shellPalette.BorderBrush
+                    : FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme, Core.Models.ShellStylePreset.Glass).BorderBrush);
+            MediaCard.Background = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                ? shellPalette.CardBrush
+                : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.SubCardBg, 0.42));
+            MediaCard.BorderBrush = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)190 : (byte)112, 224, 242, 255));
+        }
+        else
+        {
+            IslandCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, _isPointerHovering ? Math.Min(1.0, cfg.Opacity + 0.04) : cfg.Opacity));
+            IslandCapsule.BorderBrush = _isPointerHovering
+                ? new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.85))
+                : new SolidColorBrush(p.Border);
+            MediaCard.Background = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(1, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(230, 8, 8, 10), Offset = 0.0 },
+                    new GradientStop { Color = Color.FromArgb(238, 18, 18, 22), Offset = 0.55 },
+                    new GradientStop { Color = Color.FromArgb(245, 6, 6, 8), Offset = 1.0 }
+                }
+            };
+        }
         var isBloomNotch = cfg.VisualStyle == IslandVisualStyle.BloomNotch && cfg.Anchor != IslandAnchorPosition.BottomCenter;
         IslandCapsule.BorderThickness = isBloomNotch
             ? new Thickness(1, 0, 1, 1)
-            : new Thickness(isLiquidGlass ? shellPalette!.OuterBorderThickness : 1.0);
+            : new Thickness(isLiquidGlass ? 1.15 : 1.0);
         var radius = _isExpanded
-            ? Math.Clamp(Math.Max(cfg.CornerRadius, isLiquidGlass ? shellPalette!.CapsuleRadius + 2 : 22), 12, 28)
-            : Math.Clamp(isLiquidGlass ? Math.Max(cfg.CornerRadius, shellPalette!.CapsuleRadius) : cfg.CornerRadius, 8, 28);
+            ? Math.Clamp(Math.Max(cfg.CornerRadius, isLiquidGlass ? 22 : 22), 12, 28)
+            : Math.Clamp(isLiquidGlass ? Math.Max(cfg.CornerRadius, Math.Min(28, cfg.CompactHeight / 2.0)) : cfg.CornerRadius, 8, 28);
         IslandCapsule.CornerRadius = isBloomNotch
             ? new CornerRadius(0, 0, radius, radius)
             : new CornerRadius(radius);
+
+        // Toggle living optical Liquid Glass layers (0% CPU via GPU Composition!)
+        var liquidCorner = isBloomNotch ? new CornerRadius(0, 0, Math.Max(0, radius - 1), Math.Max(0, radius - 1)) : new CornerRadius(Math.Max(0, radius - 1));
+        LiquidOpticalLayer.Visibility = isLiquidGlass ? Visibility.Visible : Visibility.Collapsed;
+        var capW = _isExpanded ? cfg.ExpandedWidth : cfg.CompactWidth;
+        var capH = _isExpanded ? cfg.ExpandedHeight : cfg.CompactHeight;
+        IslandMotionHelper.ApplyRoundedClip(LiquidOpticalLayer, Math.Max(0, capW - 2), Math.Max(0, capH - 2), Math.Max(0, radius - 1), isLiquidGlass);
+        if (isLiquidGlass)
+        {
+            LiquidMeniscusOverlay.Height = _isExpanded ? 26 : Math.Max(10, Math.Round(cfg.CompactHeight * 0.52));
+            LiquidMeniscusOverlay.CornerRadius = new CornerRadius(
+                isBloomNotch ? 0 : Math.Max(0, radius - 2),
+                isBloomNotch ? 0 : Math.Max(0, radius - 2),
+                Math.Max(4, radius * 0.35),
+                Math.Max(4, radius * 0.35));
+            LiquidMeniscusOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidMeniscusBrush(p.IsLight);
+            LiquidSpecOverlay.CornerRadius = liquidCorner;
+            LiquidSpecOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidSpecBrush(p.IsLight, new Windows.Foundation.Point(0.28, 0.22), _isPointerHovering);
+
+            var reduceMotion = cfg.ExpansionSpeed == IslandExpansionSpeed.ReducedMotion;
+            if (!_liquidSheenRunning && !reduceMotion)
+            {
+                _liquidSheenRunning = true;
+                IslandMotionHelper.StartLiquidSheenDrift(LiquidCausticStreak, enabled: true, travelX: (float)(_isExpanded ? 175 : 85));
+            }
+            else if (reduceMotion && _liquidSheenRunning)
+            {
+                _liquidSheenRunning = false;
+                IslandMotionHelper.StartLiquidSheenDrift(LiquidCausticStreak, enabled: false);
+            }
+        }
+        else if (_liquidSheenRunning)
+        {
+            _liquidSheenRunning = false;
+            IslandMotionHelper.StartLiquidSheenDrift(LiquidCausticStreak, enabled: false);
+        }
+
+        SyncLiquidGlassRegion(isLiquidGlass, p.IsLight, radius);
 
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
@@ -436,8 +511,13 @@ public sealed partial class DynamicIslandWindow : Window
         var accentFillFgBrush = new SolidColorBrush(ColorConversionHelper.IsLightColor(p.Accent)
             ? Color.FromArgb(255, 14, 14, 18)
             : Color.FromArgb(255, 248, 248, 250));
-        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
-        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+        var glassPalette = isLiquidGlass
+            ? (shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                ? shellPalette
+                : FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme, Core.Models.ShellStylePreset.Glass))
+            : null;
+        Brush subBgBrush = glassPalette is not null ? glassPalette.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = glassPalette is not null ? glassPalette.BorderBrush : new SolidColorBrush(p.SubCardBorder);
         var subtleChipBg = new SolidColorBrush(p.IsLight ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255));
 
         ApplyCompactSlotLayout(cfg);
@@ -651,8 +731,41 @@ public sealed partial class DynamicIslandWindow : Window
         y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - pxHeight));
 
         AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
+        var radius = _isExpanded
+            ? Math.Clamp(Math.Max(cfg.CornerRadius, 22), 12, 28)
+            : Math.Clamp(_isLiquidGlassActive ? Math.Max(cfg.CornerRadius, Math.Min(28, cfg.CompactHeight / 2.0)) : cfg.CornerRadius, 8, 28);
+        SyncLiquidGlassRegion(_isLiquidGlassActive, ResolvePalette(cfg).IsLight, radius);
         var compactHPx = Math.Max(26, (int)Math.Round(cfg.CompactHeight * scale));
         App.Services.DesktopShell?.RepositionTopBarsAroundIsland(x, x + pxWidth, y, scale, compactHPx);
+    }
+
+    private void SyncLiquidGlassRegion(bool enabled, bool isLight, double radiusDip)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
+        var wDip = _isExpanded ? _effectiveConfig.ExpandedWidth : _effectiveConfig.CompactWidth;
+        var hDip = _isExpanded ? _effectiveConfig.ExpandedHeight : _effectiveConfig.CompactHeight;
+        var pxW = Math.Max(1, (int)Math.Round(wDip * scale));
+        var pxH = Math.Max(1, (int)Math.Round(hDip * scale));
+        var pxR = Math.Max(0, (int)Math.Round(radiusDip * scale));
+
+        if (enabled == _lastAcrylicState && pxW == _lastAcrylicW && pxH == _lastAcrylicH && pxR == _lastAcrylicR && isLight == _lastAcrylicLight)
+        {
+            return;
+        }
+
+        _lastAcrylicState = enabled;
+        _lastAcrylicW = pxW;
+        _lastAcrylicH = pxH;
+        _lastAcrylicR = pxR;
+        _lastAcrylicLight = isLight;
+
+        FloatingWindowHelper.SetRoundedAcrylicBlur(
+            _hwnd,
+            enabled,
+            0, 0, pxW, pxH,
+            pxR,
+            FloatingShell.ShellThemePalette.GetLiquidAcrylicTintAbgr(isLight));
     }
 
     private void EvaluateSuppression()
@@ -846,8 +959,13 @@ public sealed partial class DynamicIslandWindow : Window
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
         var mutedBrush = new SolidColorBrush(p.MutedText);
-        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
-        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+        var glassPalette = isLiquidGlass
+            ? (shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                ? shellPalette
+                : FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme, Core.Models.ShellStylePreset.Glass))
+            : null;
+        Brush subBgBrush = glassPalette is not null ? glassPalette.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = glassPalette is not null ? glassPalette.BorderBrush : new SolidColorBrush(p.SubCardBorder);
         var accentFillBrush = new SolidColorBrush(p.Accent);
         var accentFillFgBrush = isLiquidGlass
             ? shellPalette!.AccentFgBrush
@@ -943,8 +1061,13 @@ public sealed partial class DynamicIslandWindow : Window
         var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
-        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
-        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+        var glassPalette = isLiquidGlass
+            ? (shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                ? shellPalette
+                : FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme, Core.Models.ShellStylePreset.Glass))
+            : null;
+        Brush subBgBrush = glassPalette is not null ? glassPalette.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = glassPalette is not null ? glassPalette.BorderBrush : new SolidColorBrush(p.SubCardBorder);
 
         AudioOutputHeaderText.Text = $"Mixer • {_service.AudioMixer.GetDefaultOutputDeviceName()}";
         var sessions = _service.AudioMixer.GetActiveSessions();
@@ -1062,8 +1185,13 @@ public sealed partial class DynamicIslandWindow : Window
         var isLiquidGlass = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass;
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
-        Brush subBgBrush = isLiquidGlass ? shellPalette!.CardBrush : new SolidColorBrush(p.SubCardBg);
-        Brush subBorderBrush = isLiquidGlass ? shellPalette!.BorderBrush : new SolidColorBrush(p.SubCardBorder);
+        var glassPalette = isLiquidGlass
+            ? (shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
+                ? shellPalette
+                : FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme, Core.Models.ShellStylePreset.Glass))
+            : null;
+        Brush subBgBrush = glassPalette is not null ? glassPalette.CardBrush : new SolidColorBrush(p.SubCardBg);
+        Brush subBorderBrush = glassPalette is not null ? glassPalette.BorderBrush : new SolidColorBrush(p.SubCardBorder);
 
         DropZoneItemsContainer.Children.Clear();
         var items = _service.DropZoneService.Items;
@@ -1674,6 +1802,20 @@ public sealed partial class DynamicIslandWindow : Window
             _hoverExpandTimer.Stop();
             _hoverExpandTimer.Start();
         }
+    }
+
+    private void RootGrid_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isLiquidGlassActive || RootGrid.ActualWidth <= 10 || RootGrid.ActualHeight <= 10)
+        {
+            return;
+        }
+
+        var pt = e.GetCurrentPoint(RootGrid).Position;
+        var nx = Math.Clamp(pt.X / RootGrid.ActualWidth, 0.05, 0.95);
+        var ny = Math.Clamp(pt.Y / RootGrid.ActualHeight, 0.05, 0.95);
+        var isLight = ResolvePalette(_effectiveConfig).IsLight;
+        LiquidSpecOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidSpecBrush(isLight, new Windows.Foundation.Point(nx, ny), activeHover: true);
     }
 
     private void RootGrid_PointerExited(object sender, PointerRoutedEventArgs e)

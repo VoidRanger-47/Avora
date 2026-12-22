@@ -40,6 +40,28 @@ internal static class DynamicIslandNative
     internal const uint DWM_BB_ENABLE = 0x00000001;
     internal const uint DWM_BB_BLURREGION = 0x00000002;
 
+    internal const int WCA_ACCENT_POLICY = 19;
+    internal const int ACCENT_DISABLED = 0;
+    internal const int ACCENT_ENABLE_BLURBEHIND = 3;
+    internal const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ACCENT_POLICY
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor;
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WINDOWCOMPOSITIONATTRIBDATA
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
+
     internal const uint REG_NOTIFY_CHANGE_NAME = 0x00000001;
     internal const uint REG_NOTIFY_CHANGE_LAST_SET = 0x00000004;
     internal static readonly UIntPtr HKEY_CURRENT_USER = new(0x80000001);
@@ -153,6 +175,15 @@ internal static class DynamicIslandNative
 
     [DllImport("gdi32.dll")]
     internal static extern IntPtr CreateRectRgn(int x1, int y1, int x2, int y2);
+
+    [DllImport("gdi32.dll")]
+    internal static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int cx, int cy);
+
+    [DllImport("user32.dll")]
+    internal static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, [MarshalAs(UnmanagedType.Bool)] bool bRedraw);
+
+    [DllImport("user32.dll")]
+    internal static extern int SetWindowCompositionAttribute(IntPtr hWnd, ref WINDOWCOMPOSITIONATTRIBDATA data);
 
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

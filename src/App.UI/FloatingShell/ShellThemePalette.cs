@@ -266,15 +266,16 @@ internal static class ShellThemePalette
 
     private static ResolvedShellPalette BuildLiquidGlass(bool isLight)
     {
-        var surfaceColor = isLight ? Color.FromArgb(242, 236, 245, 255) : Color.FromArgb(238, 16, 30, 50);
-        var cardColor = isLight ? Color.FromArgb(232, 248, 252, 255) : Color.FromArgb(212, 26, 46, 74);
-        var pillIdleColor = isLight ? Color.FromArgb(135, 255, 255, 255) : Color.FromArgb(52, 255, 255, 255);
-        var borderColor = isLight ? Color.FromArgb(228, 255, 255, 255) : Color.FromArgb(156, 200, 234, 255);
-        var accent = isLight ? Color.FromArgb(255, 0, 122, 255) : Color.FromArgb(255, 50, 173, 230);
+        // Truly translucent iOS-style optical glass so real DWM Acrylic blur + wallpaper refract right through.
+        var surfaceColor = isLight ? Color.FromArgb(118, 240, 248, 255) : Color.FromArgb(84, 16, 28, 46);
+        var cardColor = isLight ? Color.FromArgb(104, 250, 253, 255) : Color.FromArgb(62, 24, 42, 68);
+        var pillIdleColor = isLight ? Color.FromArgb(92, 255, 255, 255) : Color.FromArgb(40, 255, 255, 255);
+        var borderColor = isLight ? Color.FromArgb(236, 255, 255, 255) : Color.FromArgb(182, 210, 240, 255);
+        var accent = isLight ? Color.FromArgb(255, 0, 122, 255) : Color.FromArgb(255, 56, 189, 248);
         var secondaryAccent = isLight ? Color.FromArgb(255, 52, 199, 89) : Color.FromArgb(255, 48, 209, 88);
-        var primary = isLight ? Color.FromArgb(255, 13, 22, 34) : Color.FromArgb(255, 247, 251, 255);
-        var secondary = isLight ? Color.FromArgb(255, 43, 66, 94) : Color.FromArgb(255, 206, 228, 250);
-        var muted = isLight ? Color.FromArgb(255, 88, 110, 136) : Color.FromArgb(255, 152, 184, 218);
+        var primary = isLight ? Color.FromArgb(255, 10, 18, 30) : Color.FromArgb(255, 248, 252, 255);
+        var secondary = isLight ? Color.FromArgb(255, 36, 56, 82) : Color.FromArgb(255, 216, 236, 255);
+        var muted = isLight ? Color.FromArgb(255, 76, 98, 126) : Color.FromArgb(255, 166, 198, 228);
 
         var surfaceBrush = new LinearGradientBrush
         {
@@ -282,9 +283,9 @@ internal static class ShellThemePalette
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop { Color = isLight ? Color.FromArgb(246, 252, 254, 255) : Color.FromArgb(244, 34, 58, 92), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(238, 232, 244, 255) : Color.FromArgb(236, 15, 28, 46), Offset = 0.48 },
-                new GradientStop { Color = isLight ? Color.FromArgb(242, 214, 234, 252) : Color.FromArgb(242, 22, 44, 72), Offset = 1.0 }
+                new GradientStop { Color = isLight ? Color.FromArgb(146, 255, 255, 255) : Color.FromArgb(116, 180, 220, 255), Offset = 0.0 },
+                new GradientStop { Color = isLight ? Color.FromArgb(96, 226, 242, 255) : Color.FromArgb(58, 14, 26, 46), Offset = 0.46 },
+                new GradientStop { Color = isLight ? Color.FromArgb(128, 208, 232, 255) : Color.FromArgb(92, 62, 118, 178), Offset = 1.0 }
             }
         };
 
@@ -294,22 +295,23 @@ internal static class ShellThemePalette
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop { Color = isLight ? Color.FromArgb(236, 255, 255, 255) : Color.FromArgb(218, 42, 68, 104), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(224, 240, 248, 255) : Color.FromArgb(204, 20, 36, 58), Offset = 0.55 },
-                new GradientStop { Color = isLight ? Color.FromArgb(230, 226, 242, 255) : Color.FromArgb(212, 28, 52, 82), Offset = 1.0 }
+                new GradientStop { Color = isLight ? Color.FromArgb(148, 255, 255, 255) : Color.FromArgb(78, 196, 228, 255), Offset = 0.0 },
+                new GradientStop { Color = isLight ? Color.FromArgb(92, 238, 247, 255) : Color.FromArgb(42, 18, 34, 56), Offset = 0.52 },
+                new GradientStop { Color = isLight ? Color.FromArgb(118, 222, 238, 255) : Color.FromArgb(66, 68, 124, 184), Offset = 1.0 }
             }
         };
 
-        // Iconic 135-degree iOS Liquid Glass specular edge refraction rim (1.0 DIP avoids fractional staircasing)
+        // Chromatic Fresnel edge refraction rim: crisp white specular -> sheer middle -> prismatic sky/violet bounce.
         var rimBrush = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop { Color = isLight ? Color.FromArgb(250, 255, 255, 255) : Color.FromArgb(232, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(135, 194, 224, 248) : Color.FromArgb(84, 190, 228, 255), Offset = 0.48 },
-                new GradientStop { Color = isLight ? Color.FromArgb(215, 166, 216, 252) : Color.FromArgb(186, 114, 204, 255), Offset = 1.0 }
+                new GradientStop { Color = isLight ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(245, 255, 255, 255), Offset = 0.0 },
+                new GradientStop { Color = isLight ? Color.FromArgb(92, 198, 232, 255) : Color.FromArgb(62, 188, 232, 255), Offset = 0.38 },
+                new GradientStop { Color = isLight ? Color.FromArgb(172, 178, 206, 255) : Color.FromArgb(148, 176, 196, 255), Offset = 0.72 },
+                new GradientStop { Color = isLight ? Color.FromArgb(236, 124, 212, 255) : Color.FromArgb(218, 118, 224, 255), Offset = 1.0 }
             }
         };
 
@@ -325,12 +327,49 @@ internal static class ShellThemePalette
             primary,
             secondary,
             muted,
-            1.0,
-            20,
+            1.15,
+            22,
             surfaceBrush,
             cardBrush,
             rimBrush);
     }
+
+    public static Brush BuildLiquidMeniscusBrush(bool isLight) => new LinearGradientBrush
+    {
+        StartPoint = new Point(0.5, 0),
+        EndPoint = new Point(0.5, 1),
+        GradientStops =
+        {
+            new GradientStop { Color = isLight ? Color.FromArgb(200, 255, 255, 255) : Color.FromArgb(132, 255, 255, 255), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(64, 235, 248, 255) : Color.FromArgb(32, 188, 230, 255), Offset = 0.45 },
+            new GradientStop { Color = Color.FromArgb(0, 255, 255, 255), Offset = 1.0 }
+        }
+    };
+
+    public static RadialGradientBrush BuildLiquidSpecBrush(bool isLight, Point hotspot, bool activeHover)
+    {
+        var peakAlpha = activeHover
+            ? (isLight ? (byte)155 : (byte)96)
+            : (isLight ? (byte)92 : (byte)48);
+        return new RadialGradientBrush
+        {
+            Center = hotspot,
+            GradientOrigin = hotspot,
+            RadiusX = 0.48,
+            RadiusY = 0.72,
+            GradientStops =
+            {
+                new GradientStop { Color = Color.FromArgb(peakAlpha, 255, 255, 255), Offset = 0.0 },
+                new GradientStop { Color = Color.FromArgb((byte)(peakAlpha / 3), 160, 224, 255), Offset = 0.55 },
+                new GradientStop { Color = Color.FromArgb(0, 120, 200, 255), Offset = 1.0 }
+            }
+        };
+    }
+
+    public static uint GetLiquidAcrylicTintAbgr(bool isLight) =>
+        isLight
+            ? 0x42FFF6F0u // A=0x42, B=0xFF, G=0xF6, R=0xF0 — airy icy crystal
+            : 0x3C301C10u; // A=0x3C, B=0x30, G=0x1C, R=0x10 — sheer deep sapphire glass
 
     private static ResolvedShellPalette Build(
         bool isLight,
@@ -387,26 +426,33 @@ internal static class ShellThemePalette
         var p = Resolve(theme);
 
         // Clean sculpted glass / OLED droplet fill following the active theme (pure OLED black by default).
+        var isGlass = p.StylePreset == ShellStylePreset.Glass;
         var isPureDark = !p.IsLight && p.StylePreset == ShellStylePreset.Nothing;
-        var baseColor = isPureDark
-            ? Color.FromArgb(250, 6, 6, 8)
-            : Color.FromArgb(p.IsLight ? (byte)242 : (byte)238, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
-        var topHighlight = p.IsLight
-            ? Color.FromArgb(255, 255, 255, 255)
-            : (isHovered ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(32, 255, 255, 255));
-        var bottomEdge = isPureDark
-            ? Color.FromArgb(255, 3, 3, 5)
-            : Color.FromArgb(252, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
+        var baseColor = isGlass
+            ? (p.IsLight ? Color.FromArgb(108, 232, 244, 255) : Color.FromArgb(78, 18, 34, 58))
+            : isPureDark
+                ? Color.FromArgb(250, 6, 6, 8)
+                : Color.FromArgb(p.IsLight ? (byte)242 : (byte)238, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
+        var topHighlight = isGlass
+            ? Color.FromArgb(isHovered ? (byte)235 : (byte)195, 255, 255, 255)
+            : p.IsLight
+                ? Color.FromArgb(255, 255, 255, 255)
+                : (isHovered ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(32, 255, 255, 255));
+        var bottomEdge = isGlass
+            ? (p.IsLight ? Color.FromArgb(148, 174, 216, 255) : Color.FromArgb(128, 72, 168, 238))
+            : isPureDark
+                ? Color.FromArgb(255, 3, 3, 5)
+                : Color.FromArgb(252, p.SurfaceBg.R, p.SurfaceBg.G, p.SurfaceBg.B);
 
         var bg = new RadialGradientBrush
         {
-            Center = new Point(0.35, 0.22),
-            GradientOrigin = new Point(0.35, 0.22),
-            RadiusX = 0.90,
-            RadiusY = 0.90
+            Center = new Point(isGlass ? 0.30 : 0.35, isGlass ? 0.18 : 0.22),
+            GradientOrigin = new Point(isGlass ? 0.28 : 0.35, isGlass ? 0.16 : 0.22),
+            RadiusX = isGlass ? 0.96 : 0.90,
+            RadiusY = isGlass ? 0.96 : 0.90
         };
         bg.GradientStops.Add(new GradientStop { Color = topHighlight, Offset = 0.0 });
-        bg.GradientStops.Add(new GradientStop { Color = baseColor, Offset = 0.52 });
+        bg.GradientStops.Add(new GradientStop { Color = baseColor, Offset = isGlass ? 0.44 : 0.52 });
         bg.GradientStops.Add(new GradientStop { Color = bottomEdge, Offset = 1.0 });
 
         var rim = new LinearGradientBrush
@@ -414,7 +460,13 @@ internal static class ShellThemePalette
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 1)
         };
-        if (isHovered)
+        if (isGlass)
+        {
+            rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(250, 255, 255, 255), Offset = 0.0 });
+            rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(72, 186, 230, 255), Offset = 0.45 });
+            rim.GradientStops.Add(new GradientStop { Color = isHovered ? Color.FromArgb(245, 56, 189, 248) : Color.FromArgb(215, 134, 218, 255), Offset = 1.0 });
+        }
+        else if (isHovered)
         {
             var hoverAccent = ColorConversionHelper.WithOpacity(p.AccentColor, p.IsLight ? 0.72 : 0.85);
             rim.GradientStops.Add(new GradientStop { Color = p.IsLight ? Color.FromArgb(180, 0, 0, 0) : Color.FromArgb(165, 255, 255, 255), Offset = 0.0 });
@@ -433,12 +485,14 @@ internal static class ShellThemePalette
 
         capsule.Background = bg;
         capsule.BorderBrush = rim;
-        capsule.BorderThickness = new Thickness(1.0);
+        capsule.BorderThickness = new Thickness(isGlass ? 1.15 : 1.0);
 
         innerRing.BorderBrush = new SolidColorBrush(
-            p.IsLight
-                ? Color.FromArgb(isHovered ? (byte)42 : (byte)20, 0, 0, 0)
-                : Color.FromArgb(isHovered ? (byte)52 : (byte)22, 255, 255, 255));
+            isGlass
+                ? Color.FromArgb(isHovered ? (byte)136 : (byte)84, 255, 255, 255)
+                : p.IsLight
+                    ? Color.FromArgb(isHovered ? (byte)42 : (byte)20, 0, 0, 0)
+                    : Color.FromArgb(isHovered ? (byte)52 : (byte)22, 255, 255, 255));
 
         if (hoverGlow is Border glowBorder)
         {
