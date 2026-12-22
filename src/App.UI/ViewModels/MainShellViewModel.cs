@@ -51,7 +51,15 @@ public sealed class MainShellViewModel : ObservableBase
             var settings = await _settingsStore.LoadAsync();
             _appearanceService.ApplyAppearance(settings.General.ApplicationTheme, settings.General.WindowBackdrop);
             await _themeEngine.InitializeAsync();
-            _appearanceService.ApplyStyleTokens(FloatingShell.ShellThemePalette.DetectPreset(_themeEngine.ActiveTheme));
+            var initialPreset = FloatingShell.ShellThemePalette.DetectPreset(_themeEngine.ActiveTheme);
+            var initialBackdrop = initialPreset switch
+            {
+                Core.Models.ShellStylePreset.Glass => Core.Models.AppBackdropKind.Acrylic,
+                Core.Models.ShellStylePreset.Windows11 => Core.Models.AppBackdropKind.Mica,
+                _ => Core.Models.AppBackdropKind.Solid
+            };
+            _appearanceService.ApplyAppearance(settings.General.ApplicationTheme, initialBackdrop);
+            _appearanceService.ApplyStyleTokens(initialPreset);
             await _automationEngine.InitializeAsync();
             await _dynamicIslandService.InitializeAsync();
             await App.Services.InitializePhaseServicesAsync();

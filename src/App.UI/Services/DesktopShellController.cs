@@ -107,6 +107,18 @@ public sealed class DesktopShellController : IDisposable
 
         _themeEngine.ActiveThemeChanged += (_, theme) =>
         {
+            var detectedPreset = ShellThemePalette.DetectPreset(theme);
+            var backdrop = detectedPreset switch
+            {
+                ShellStylePreset.Glass => AppBackdropKind.Acrylic,
+                ShellStylePreset.Windows11 => AppBackdropKind.Mica,
+                _ => AppBackdropKind.Solid
+            };
+            _studioWindow?.DispatcherQueue.TryEnqueue(() =>
+            {
+                _appearanceService.ApplyAppearance(_appearanceService.CurrentThemeMode, backdrop);
+                _appearanceService.ApplyStyleTokens(detectedPreset);
+            });
             _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.ApplyTheme(theme));
             _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.ApplyTheme(theme));
             _popupWindow?.DispatcherQueue.TryEnqueue(() => _popupWindow.RefreshTheme(theme));
