@@ -84,98 +84,83 @@ public static class FloatingWindowHelper
     }
 
     /// <summary>
-    /// Enables or disables real-time DWM Acrylic blur behind a borderless floating window,
-    /// clipped tightly to a rounded pill/orb region so there are zero square blur corners.
+    /// Ensures a borderless WinUI 3 floating window uses pure per-pixel alpha transparency
+    /// (zero boxy DWM/GDI window region clipping) and optionally excludes it from desktop capture
+    /// while live optical glass refraction samples the screen directly behind it.
     /// </summary>
-    public static void SetRoundedAcrylicBlur(
-        IntPtr hwnd,
-        bool enabled,
-        int left,
-        int top,
-        int right,
-        int bottom,
-        int cornerRadiusPx,
-        uint abgrTint = 0x361E140B)
+    public static void SetExcludeFromCapture(IntPtr hwnd, bool exclude)
     {
         if (hwnd == IntPtr.Zero) return;
-
-        if (enabled && right > left && bottom > top)
+        try
         {
-            var ellipse = Math.Clamp(cornerRadiusPx * 2, 0, Math.Min(right - left, bottom - top));
-            var rgn = DynamicIslandNative.CreateRoundRectRgn(left, top, right + 1, bottom + 1, ellipse, ellipse);
-            if (rgn != IntPtr.Zero)
-            {
-                if (DynamicIslandNative.SetWindowRgn(hwnd, rgn, true) == 0)
-                {
-                    DynamicIslandNative.DeleteObject(rgn);
-                }
-            }
-
-            if (!ApplyAccentPolicy(hwnd, DynamicIslandNative.ACCENT_ENABLE_ACRYLICBLURBEHIND, abgrTint))
-            {
-                _ = ApplyAccentPolicy(hwnd, DynamicIslandNative.ACCENT_ENABLE_BLURBEHIND, abgrTint);
-            }
-        }
-        else
-        {
-            _ = ApplyAccentPolicy(hwnd, DynamicIslandNative.ACCENT_DISABLED, 0);
             _ = DynamicIslandNative.SetWindowRgn(hwnd, IntPtr.Zero, true);
-
-            var emptyBlurRgn = DynamicIslandNative.CreateRectRgn(-2, -2, -1, -1);
-            try
-            {
-                var bb = new DynamicIslandNative.DWM_BLURBEHIND
-                {
-                    dwFlags = DynamicIslandNative.DWM_BB_ENABLE | DynamicIslandNative.DWM_BB_BLURREGION,
-                    fEnable = true,
-                    hRgnBlur = emptyBlurRgn,
-                    fTransitionOnMaximized = false
-                };
-                _ = DynamicIslandNative.DwmEnableBlurBehindWindow(hwnd, ref bb);
-            }
-            finally
-            {
-                if (emptyBlurRgn != IntPtr.Zero)
-                {
-                    DynamicIslandNative.DeleteObject(emptyBlurRgn);
-                }
-            }
+            _ = DynamicIslandNative.SetWindowDisplayAffinity(
+                hwnd,
+                exclude ? DynamicIslandNative.WDA_EXCLUDEFROMCAPTURE : DynamicIslandNative.WDA_NONE);
+        }
+        catch
+        {
         }
     }
 
-    private static bool ApplyAccentPolicy(IntPtr hwnd, int accentState, uint abgrTint)
+    /// <summary>
+    /// Captures a raw BGRA32 screen region (screen coordinates) into the provided buffer
+    /// (resizing the buffer only when dimensions change). Used by the Liquid Glass optical lens.
+    /// </summary>
+    public static bool CaptureScreenRegionBgra(int screenX, int screenY, int width, int height, ref byte[] buffer)
     {
+        if (width <= 0 || height <= 0) return false;
+        var needed = width * height * 4;
+        if (buffer.Length != needed)
+        {
+            buffer = new byte[needed];
+        }
+
+        var screenDc = DynamicIslandNative.GetDC(IntPtr.Zero);
+        if (screenDc == IntPtr.Zero) return false;
+
+        var memDc = IntPtr.Zero;
+        var hBmp = IntPtr.Zero;
+        var oldObj = IntPtr.Zero;
         try
         {
-            var policy = new DynamicIslandNative.ACCENT_POLICY
+            memDc = DynamicIslandNative.CreateCompatibleDC(screenDc);
+            if (memDc == IntPtr.Zero) return false;
+
+            hBmp = DynamicIslandNative.CreateCompatibleBitmap(screenDc, width, height);
+            if (hBmp == IntPtr.Zero) return false;
+
+            oldObj = DynamicIslandNative.SelectObject(memDc, hBmp);
+            if (!DynamicIslandNative.BitBlt(memDc, 0, 0, width, height, screenDc, screenX, screenY, DynamicIslandNative.SRCCOPY))
             {
-                AccentState = accentState,
-                AccentFlags = accentState == DynamicIslandNative.ACCENT_ENABLE_ACRYLICBLURBEHIND ? 0 : 2,
-                GradientColor = abgrTint,
-                AnimationId = 0
+                return false;
+            }
+
+            var bi = new DynamicIslandNative.BITMAPINFO
+            {
+                bmiHeader = new DynamicIslandNative.BITMAPINFOHEADER
+                {
+                    biSize = (uint)Marshal.SizeOf<DynamicIslandNative.BITMAPINFOHEADER>(),
+                    biWidth = width,
+                    biHeight = -height, // top-down DIB
+                    biPlanes = 1,
+                    biBitCount = 32,
+                    biCompression = DynamicIslandNative.BI_RGB
+                }
             };
 
-            var size = Marshal.SizeOf<DynamicIslandNative.ACCENT_POLICY>();
-            var ptr = Marshal.AllocHGlobal(size);
-            try
-            {
-                Marshal.StructureToPtr(policy, ptr, false);
-                var data = new DynamicIslandNative.WINDOWCOMPOSITIONATTRIBDATA
-                {
-                    Attribute = DynamicIslandNative.WCA_ACCENT_POLICY,
-                    Data = ptr,
-                    SizeOfData = size
-                };
-                return DynamicIslandNative.SetWindowCompositionAttribute(hwnd, ref data) != 0;
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(ptr);
-            }
+            return DynamicIslandNative.GetDIBits(memDc, hBmp, 0, (uint)height, buffer, ref bi, DynamicIslandNative.DIB_RGB_COLORS) != 0;
         }
         catch
         {
             return false;
+        }
+        finally
+        {
+            if (oldObj != IntPtr.Zero && memDc != IntPtr.Zero) DynamicIslandNative.SelectObject(memDc, oldObj);
+            if (hBmp != IntPtr.Zero) DynamicIslandNative.DeleteObject(hBmp);
+            if (memDc != IntPtr.Zero) DynamicIslandNative.DeleteDC(memDc);
+            DynamicIslandNative.ReleaseDC(IntPtr.Zero, screenDc);
         }
     }
 

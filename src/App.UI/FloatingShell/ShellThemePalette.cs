@@ -266,16 +266,16 @@ internal static class ShellThemePalette
 
     private static ResolvedShellPalette BuildLiquidGlass(bool isLight)
     {
-        // Truly translucent iOS-style optical glass so real DWM Acrylic blur + wallpaper refract right through.
-        var surfaceColor = isLight ? Color.FromArgb(118, 240, 248, 255) : Color.FromArgb(84, 16, 28, 46);
-        var cardColor = isLight ? Color.FromArgb(104, 250, 253, 255) : Color.FromArgb(62, 24, 42, 68);
-        var pillIdleColor = isLight ? Color.FromArgb(92, 255, 255, 255) : Color.FromArgb(40, 255, 255, 255);
-        var borderColor = isLight ? Color.FromArgb(236, 255, 255, 255) : Color.FromArgb(182, 210, 240, 255);
+        // Luminous iOS 26 clear-neutral frosted glass (no murky blue cast) so wallpaper glows right through.
+        var surfaceColor = isLight ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(46, 236, 240, 255);
+        var cardColor = isLight ? Color.FromArgb(68, 255, 255, 255) : Color.FromArgb(44, 242, 244, 255);
+        var pillIdleColor = isLight ? Color.FromArgb(72, 255, 255, 255) : Color.FromArgb(40, 255, 255, 255);
+        var borderColor = isLight ? Color.FromArgb(228, 255, 255, 255) : Color.FromArgb(186, 255, 255, 255);
         var accent = isLight ? Color.FromArgb(255, 0, 122, 255) : Color.FromArgb(255, 56, 189, 248);
         var secondaryAccent = isLight ? Color.FromArgb(255, 52, 199, 89) : Color.FromArgb(255, 48, 209, 88);
-        var primary = isLight ? Color.FromArgb(255, 10, 18, 30) : Color.FromArgb(255, 248, 252, 255);
-        var secondary = isLight ? Color.FromArgb(255, 36, 56, 82) : Color.FromArgb(255, 216, 236, 255);
-        var muted = isLight ? Color.FromArgb(255, 76, 98, 126) : Color.FromArgb(255, 166, 198, 228);
+        var primary = isLight ? Color.FromArgb(255, 16, 16, 22) : Color.FromArgb(255, 255, 255, 255);
+        var secondary = isLight ? Color.FromArgb(255, 48, 48, 62) : Color.FromArgb(255, 236, 238, 248);
+        var muted = isLight ? Color.FromArgb(255, 88, 88, 108) : Color.FromArgb(255, 198, 202, 220);
 
         var surfaceBrush = new LinearGradientBrush
         {
@@ -283,9 +283,9 @@ internal static class ShellThemePalette
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop { Color = isLight ? Color.FromArgb(146, 255, 255, 255) : Color.FromArgb(116, 180, 220, 255), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(96, 226, 242, 255) : Color.FromArgb(58, 14, 26, 46), Offset = 0.46 },
-                new GradientStop { Color = isLight ? Color.FromArgb(128, 208, 232, 255) : Color.FromArgb(92, 62, 118, 178), Offset = 1.0 }
+                new GradientStop { Color = isLight ? Color.FromArgb(118, 255, 255, 255) : Color.FromArgb(76, 255, 255, 255), Offset = 0.0 },
+                new GradientStop { Color = isLight ? Color.FromArgb(52, 248, 248, 255) : Color.FromArgb(28, 228, 232, 255), Offset = 0.48 },
+                new GradientStop { Color = isLight ? Color.FromArgb(92, 255, 242, 255) : Color.FromArgb(58, 244, 228, 255), Offset = 1.0 }
             }
         };
 
@@ -295,23 +295,23 @@ internal static class ShellThemePalette
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop { Color = isLight ? Color.FromArgb(148, 255, 255, 255) : Color.FromArgb(78, 196, 228, 255), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(92, 238, 247, 255) : Color.FromArgb(42, 18, 34, 56), Offset = 0.52 },
-                new GradientStop { Color = isLight ? Color.FromArgb(118, 222, 238, 255) : Color.FromArgb(66, 68, 124, 184), Offset = 1.0 }
+                new GradientStop { Color = isLight ? Color.FromArgb(112, 255, 255, 255) : Color.FromArgb(66, 255, 255, 255), Offset = 0.0 },
+                new GradientStop { Color = isLight ? Color.FromArgb(48, 246, 248, 255) : Color.FromArgb(28, 232, 236, 255), Offset = 0.52 },
+                new GradientStop { Color = isLight ? Color.FromArgb(84, 255, 244, 255) : Color.FromArgb(52, 244, 230, 255), Offset = 1.0 }
             }
         };
 
-        // Chromatic Fresnel edge refraction rim: crisp white specular -> sheer middle -> prismatic sky/violet bounce.
+        // Double-sided iOS 26 specular Fresnel rim: bright top-left -> sheer middle -> bright bottom-right!
         var rimBrush = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop { Color = isLight ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(245, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(92, 198, 232, 255) : Color.FromArgb(62, 188, 232, 255), Offset = 0.38 },
-                new GradientStop { Color = isLight ? Color.FromArgb(172, 178, 206, 255) : Color.FromArgb(148, 176, 196, 255), Offset = 0.72 },
-                new GradientStop { Color = isLight ? Color.FromArgb(236, 124, 212, 255) : Color.FromArgb(218, 118, 224, 255), Offset = 1.0 }
+                new GradientStop { Color = Color.FromArgb(245, 255, 255, 255), Offset = 0.0 },
+                new GradientStop { Color = Color.FromArgb(48, 255, 255, 255), Offset = 0.36 },
+                new GradientStop { Color = Color.FromArgb(44, 220, 234, 255), Offset = 0.64 },
+                new GradientStop { Color = Color.FromArgb(215, 255, 248, 255), Offset = 1.0 }
             }
         };
 
@@ -327,7 +327,7 @@ internal static class ShellThemePalette
             primary,
             secondary,
             muted,
-            1.15,
+            1.0,
             22,
             surfaceBrush,
             cardBrush,

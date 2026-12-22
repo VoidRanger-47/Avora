@@ -40,26 +40,34 @@ internal static class DynamicIslandNative
     internal const uint DWM_BB_ENABLE = 0x00000001;
     internal const uint DWM_BB_BLURREGION = 0x00000002;
 
-    internal const int WCA_ACCENT_POLICY = 19;
-    internal const int ACCENT_DISABLED = 0;
-    internal const int ACCENT_ENABLE_BLURBEHIND = 3;
-    internal const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
+    internal const uint WDA_NONE = 0x00000000;
+    internal const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+    internal const uint SRCCOPY = 0x00CC0020;
+    internal const uint CAPTUREBLT = 0x40000000;
+    internal const uint BI_RGB = 0;
+    internal const uint DIB_RGB_COLORS = 0;
 
     [StructLayout(LayoutKind.Sequential)]
-    internal struct ACCENT_POLICY
+    internal struct BITMAPINFOHEADER
     {
-        public int AccentState;
-        public int AccentFlags;
-        public uint GradientColor;
-        public int AnimationId;
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    internal struct WINDOWCOMPOSITIONATTRIBDATA
+    internal struct BITMAPINFO
     {
-        public int Attribute;
-        public IntPtr Data;
-        public int SizeOfData;
+        public BITMAPINFOHEADER bmiHeader;
+        public uint bmiColors;
     }
 
     internal const uint REG_NOTIFY_CHANGE_NAME = 0x00000001;
@@ -176,14 +184,38 @@ internal static class DynamicIslandNative
     [DllImport("gdi32.dll")]
     internal static extern IntPtr CreateRectRgn(int x1, int y1, int x2, int y2);
 
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    internal static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
     [DllImport("gdi32.dll")]
-    internal static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int cx, int cy);
+    internal static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    internal static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int cx, int cy);
+
+    [DllImport("gdi32.dll")]
+    internal static extern IntPtr SelectObject(IntPtr hdc, IntPtr h);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool BitBlt(IntPtr hdc, int x, int y, int cx, int cy, IntPtr hdcSrc, int x1, int y1, uint rop);
+
+    [DllImport("gdi32.dll")]
+    internal static extern int GetDIBits(IntPtr hdc, IntPtr hbm, uint start, uint cLines, [Out] byte[] lpvBits, ref BITMAPINFO lpbmi, uint usage);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
 
     [DllImport("user32.dll")]
     internal static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, [MarshalAs(UnmanagedType.Bool)] bool bRedraw);
-
-    [DllImport("user32.dll")]
-    internal static extern int SetWindowCompositionAttribute(IntPtr hWnd, ref WINDOWCOMPOSITIONATTRIBDATA data);
 
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

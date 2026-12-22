@@ -33,6 +33,12 @@
                             BorderThickness="1"
                             Padding="12,6">
                             <Grid>
+                                <Image
+                                    x:Name="PreviewLiquidLens"
+                                    Margin="-12,-6"
+                                    Stretch="Fill"
+                                    IsHitTestVisible="False"
+                                    Visibility="Collapsed" />
                                 <Grid x:Name="PreviewOpticalLayer" Margin="-12,-6" IsHitTestVisible="False" Visibility="Collapsed">
                                     <Border
                                         x:Name="PreviewMeniscus"

@@ -26,6 +26,10 @@ public sealed partial class TopLeftBarWindow : Window
     private readonly IThemeEngine _themeEngine;
     private readonly DynamicIslandService _islandService;
     private readonly IntPtr _hwnd;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _liquidTimer;
+    private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
+    private bool _isLiquidActive;
+    private bool _lastCaptureExcluded;
     private bool _allowClose;
     private bool _isShowing;
     private bool _isHovered;
@@ -55,6 +59,10 @@ public sealed partial class TopLeftBarWindow : Window
         _islandService.TimerEngine.StateChanged += OnStatusChanged;
         _islandService.ActivityEngine.ActivitiesChanged += OnStatusChanged;
         AppWindow.Closing += OnClosing;
+
+        _liquidTimer = DispatcherQueue.CreateTimer();
+        _liquidTimer.Interval = TimeSpan.FromMilliseconds(90);
+        _liquidTimer.Tick += (_, _) => RefreshLiquidFrame();
     }
 
     public void ShowBar()
@@ -73,6 +81,12 @@ public sealed partial class TopLeftBarWindow : Window
     public void HideBar()
     {
         _isShowing = false;
+        _liquidTimer.Stop();
+        if (_lastCaptureExcluded)
+        {
+            _lastCaptureExcluded = false;
+            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, false);
+        }
         AppWindow.Hide();
     }
 
@@ -80,6 +94,12 @@ public sealed partial class TopLeftBarWindow : Window
     {
         _allowClose = true;
         _isShowing = false;
+        _liquidTimer.Stop();
+        if (_lastCaptureExcluded)
+        {
+            _lastCaptureExcluded = false;
+            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, false);
+        }
         _islandService.TimerEngine.StateChanged -= OnStatusChanged;
         _islandService.ActivityEngine.ActivitiesChanged -= OnStatusChanged;
     }
@@ -97,14 +117,46 @@ public sealed partial class TopLeftBarWindow : Window
         DotTR.Fill = (_isHovered || isLive) ? p.AccentBrush : p.PrimaryBrush;
         StatusRing.Stroke = p.AccentBrush;
 
-        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
-        var padX = (int)Math.Round(PadXDip * scale);
-        var padY = (int)Math.Round(PadYDip * scale);
-        var orbPx = (int)Math.Round(OrbSizeDip * scale);
         var isGlass = p.StylePreset == ShellStylePreset.Glass;
-        FloatingWindowHelper.SetRoundedAcrylicBlur(
-            _hwnd, isGlass, padX, padY, padX + orbPx, padY + orbPx, orbPx / 2,
-            ShellThemePalette.GetLiquidAcrylicTintAbgr(p.IsLight));
+        _isLiquidActive = isGlass;
+        if (isGlass != _lastCaptureExcluded)
+        {
+            _lastCaptureExcluded = isGlass;
+            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, isGlass);
+        }
+
+        if (isGlass)
+        {
+            BarCapsule.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            BarCapsule.BorderThickness = new Thickness(0);
+            InnerLensRing.Visibility = Visibility.Collapsed;
+            LiquidLensImage.Visibility = Visibility.Visible;
+            if (_isShowing && !_liquidTimer.IsRunning) _liquidTimer.Start();
+            RefreshLiquidFrame();
+        }
+        else
+        {
+            _liquidTimer.Stop();
+            BarCapsule.BorderThickness = new Thickness(1);
+            InnerLensRing.Visibility = Visibility.Visible;
+            LiquidLensImage.Visibility = Visibility.Collapsed;
+            LiquidLensImage.Source = null;
+        }
+    }
+
+    private void RefreshLiquidFrame()
+    {
+        if (!_isLiquidActive || !_isShowing || _hwnd == IntPtr.Zero) return;
+        var bounds = GetWindowBounds();
+        var isLight = ShellThemePalette.Resolve(_themeEngine.ActiveTheme).IsLight;
+        var ok = _liquidRenderer.CaptureAndRender(
+            bounds.X, bounds.Y, bounds.Width, bounds.Height,
+            48, 48, 23.5f, isLight, _isHovered ? -0.35f : -0.58f, _isHovered ? -0.45f : -0.68f,
+            refractionStrength: 1.35f, blurRadius: 3);
+        if (ok && _liquidRenderer.Bitmap is { } bmp && !ReferenceEquals(LiquidLensImage.Source, bmp))
+        {
+            LiquidLensImage.Source = bmp;
+        }
     }
 
     public RectInt32 GetWindowBounds()

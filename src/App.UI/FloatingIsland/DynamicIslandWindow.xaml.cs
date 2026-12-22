@@ -35,6 +35,11 @@ public sealed partial class DynamicIslandWindow : Window
     private readonly DispatcherQueueTimer _autoCollapseTimer;
     private readonly DispatcherQueueTimer _idleClockTimer;
     private readonly DispatcherQueueTimer _hoverExpandTimer;
+    private readonly DispatcherQueueTimer _liquidRefractionTimer;
+    private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
+    private float _liquidLightX = -0.58f;
+    private float _liquidLightY = -0.68f;
+    private float _liquidPhase;
 
     private static readonly string[] CompactLenses = ["Clock", "Media", "Vitals", "Focus", "Weather"];
     private static readonly string[] ExpandedTabs = ["Live", "Mixer", "Files", "Stats", "Tools"];
@@ -66,11 +71,7 @@ public sealed partial class DynamicIslandWindow : Window
     private bool _wasPrivacyDotVisible;
     private bool _isLiquidGlassActive;
     private bool _liquidSheenRunning;
-    private bool _lastAcrylicState;
-    private int _lastAcrylicW;
-    private int _lastAcrylicH;
-    private int _lastAcrylicR;
-    private bool _lastAcrylicLight;
+    private bool _lastCaptureExcluded;
     private string? _lastPrimaryActivityId;
     private string? _lastThumbSignature;
     private BitmapImage? _cachedThumbBitmap;
@@ -106,6 +107,10 @@ public sealed partial class DynamicIslandWindow : Window
         _suppressionTimer = DispatcherQueue.CreateTimer();
         _suppressionTimer.Interval = TimeSpan.FromMilliseconds(1500);
         _suppressionTimer.Tick += (_, _) => EvaluateSuppression();
+
+        _liquidRefractionTimer = DispatcherQueue.CreateTimer();
+        _liquidRefractionTimer.Interval = TimeSpan.FromMilliseconds(66);
+        _liquidRefractionTimer.Tick += (_, _) => RefreshLiquidGlassFrame(captureDesktop: true);
 
         _autoCollapseTimer = DispatcherQueue.CreateTimer();
         _autoCollapseTimer.IsRepeating = false;
@@ -190,6 +195,12 @@ public sealed partial class DynamicIslandWindow : Window
         _suppressionTimer.Stop();
         _autoCollapseTimer.Stop();
         _idleClockTimer.Stop();
+        _liquidRefractionTimer.Stop();
+        if (_lastCaptureExcluded)
+        {
+            _lastCaptureExcluded = false;
+            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, false);
+        }
         ReleaseTelemetrySubscription();
         ActivitiesContainer.Children.Clear();
         AppWindow.Hide();
@@ -421,22 +432,17 @@ public sealed partial class DynamicIslandWindow : Window
 
         if (isLiquidGlass)
         {
-            var glassSurface = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
-                ? shellPalette.SurfaceBrush
-                : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, Math.Clamp(cfg.Opacity * 0.48, 0.24, 0.56)));
-            IslandCapsule.Background = glassSurface;
-            IslandCapsule.BorderBrush = _isPointerHovering
-                ? new SolidColorBrush(Color.FromArgb(245, 255, 255, 255))
-                : (shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
-                    ? shellPalette.BorderBrush
-                    : FloatingShell.ShellThemePalette.Resolve(App.Services.ThemeEngine.ActiveTheme, Core.Models.ShellStylePreset.Glass).BorderBrush);
-            MediaCard.Background = shellPalette?.StylePreset == Core.Models.ShellStylePreset.Glass
-                ? shellPalette.CardBrush
-                : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.SubCardBg, 0.42));
-            MediaCard.BorderBrush = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)190 : (byte)112, 224, 242, 255));
+            // Zero XAML border/fill so ONLY the anti-aliased SDF optical refraction + Fresnel rim renders (zero boxy corners!).
+            IslandCapsule.Background = new SolidColorBrush(Colors.Transparent);
+            IslandCapsule.BorderBrush = null;
+            LiquidLensImage.Visibility = Visibility.Visible;
+            MediaCard.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.IsLight ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 240, 244, 255), p.IsLight ? 0.24 : 0.14));
+            MediaCard.BorderBrush = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)155 : (byte)96, 255, 255, 255));
         }
         else
         {
+            LiquidLensImage.Visibility = Visibility.Collapsed;
+            LiquidLensImage.Source = null;
             IslandCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, _isPointerHovering ? Math.Min(1.0, cfg.Opacity + 0.04) : cfg.Opacity));
             IslandCapsule.BorderBrush = _isPointerHovering
                 ? new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.85))
@@ -454,11 +460,11 @@ public sealed partial class DynamicIslandWindow : Window
             };
         }
         var isBloomNotch = cfg.VisualStyle == IslandVisualStyle.BloomNotch && cfg.Anchor != IslandAnchorPosition.BottomCenter;
-        IslandCapsule.BorderThickness = isBloomNotch
-            ? new Thickness(1, 0, 1, 1)
-            : new Thickness(isLiquidGlass ? 1.15 : 1.0);
+        IslandCapsule.BorderThickness = isLiquidGlass
+            ? new Thickness(0)
+            : (isBloomNotch ? new Thickness(1, 0, 1, 1) : new Thickness(1.0));
         var radius = _isExpanded
-            ? Math.Clamp(Math.Max(cfg.CornerRadius, isLiquidGlass ? 22 : 22), 12, 28)
+            ? Math.Clamp(Math.Max(cfg.CornerRadius, 22), 12, 28)
             : Math.Clamp(isLiquidGlass ? Math.Max(cfg.CornerRadius, Math.Min(28, cfg.CompactHeight / 2.0)) : cfg.CornerRadius, 8, 28);
         IslandCapsule.CornerRadius = isBloomNotch
             ? new CornerRadius(0, 0, radius, radius)
@@ -469,16 +475,10 @@ public sealed partial class DynamicIslandWindow : Window
         LiquidOpticalLayer.Visibility = isLiquidGlass ? Visibility.Visible : Visibility.Collapsed;
         var capW = _isExpanded ? cfg.ExpandedWidth : cfg.CompactWidth;
         var capH = _isExpanded ? cfg.ExpandedHeight : cfg.CompactHeight;
-        IslandMotionHelper.ApplyRoundedClip(LiquidOpticalLayer, Math.Max(0, capW - 2), Math.Max(0, capH - 2), Math.Max(0, radius - 1), isLiquidGlass);
+        IslandMotionHelper.ApplyRoundedClip(LiquidOpticalLayer, Math.Max(0, capW), Math.Max(0, capH), Math.Max(0, radius), isLiquidGlass);
         if (isLiquidGlass)
         {
-            LiquidMeniscusOverlay.Height = _isExpanded ? 26 : Math.Max(10, Math.Round(cfg.CompactHeight * 0.52));
-            LiquidMeniscusOverlay.CornerRadius = new CornerRadius(
-                isBloomNotch ? 0 : Math.Max(0, radius - 2),
-                isBloomNotch ? 0 : Math.Max(0, radius - 2),
-                Math.Max(4, radius * 0.35),
-                Math.Max(4, radius * 0.35));
-            LiquidMeniscusOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidMeniscusBrush(p.IsLight);
+            LiquidMeniscusOverlay.Visibility = Visibility.Collapsed; // Rendered analytically inside LiquidLensImage now!
             LiquidSpecOverlay.CornerRadius = liquidCorner;
             LiquidSpecOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidSpecBrush(p.IsLight, new Windows.Foundation.Point(0.28, 0.22), _isPointerHovering);
 
@@ -500,7 +500,7 @@ public sealed partial class DynamicIslandWindow : Window
             IslandMotionHelper.StartLiquidSheenDrift(LiquidCausticStreak, enabled: false);
         }
 
-        SyncLiquidGlassRegion(isLiquidGlass, p.IsLight, radius);
+        SyncLiquidGlassCapture(isLiquidGlass);
 
         var primaryBrush = new SolidColorBrush(p.PrimaryText);
         var secondaryBrush = new SolidColorBrush(p.SecondaryText);
@@ -731,41 +731,91 @@ public sealed partial class DynamicIslandWindow : Window
         y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - pxHeight));
 
         AppWindow.MoveAndResize(new RectInt32(x, y, pxWidth, pxHeight));
-        var radius = _isExpanded
-            ? Math.Clamp(Math.Max(cfg.CornerRadius, 22), 12, 28)
-            : Math.Clamp(_isLiquidGlassActive ? Math.Max(cfg.CornerRadius, Math.Min(28, cfg.CompactHeight / 2.0)) : cfg.CornerRadius, 8, 28);
-        SyncLiquidGlassRegion(_isLiquidGlassActive, ResolvePalette(cfg).IsLight, radius);
+        SyncLiquidGlassCapture(_isLiquidGlassActive);
+        if (_isLiquidGlassActive) RefreshLiquidGlassFrame(captureDesktop: true);
         var compactHPx = Math.Max(26, (int)Math.Round(cfg.CompactHeight * scale));
         App.Services.DesktopShell?.RepositionTopBarsAroundIsland(x, x + pxWidth, y, scale, compactHPx);
     }
 
-    private void SyncLiquidGlassRegion(bool enabled, bool isLight, double radiusDip)
+    private void SyncLiquidGlassCapture(bool enabled)
     {
         if (_hwnd == IntPtr.Zero) return;
-        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
-        var wDip = _isExpanded ? _effectiveConfig.ExpandedWidth : _effectiveConfig.CompactWidth;
-        var hDip = _isExpanded ? _effectiveConfig.ExpandedHeight : _effectiveConfig.CompactHeight;
-        var pxW = Math.Max(1, (int)Math.Round(wDip * scale));
-        var pxH = Math.Max(1, (int)Math.Round(hDip * scale));
-        var pxR = Math.Max(0, (int)Math.Round(radiusDip * scale));
 
-        if (enabled == _lastAcrylicState && pxW == _lastAcrylicW && pxH == _lastAcrylicH && pxR == _lastAcrylicR && isLight == _lastAcrylicLight)
+        if (enabled != _lastCaptureExcluded)
+        {
+            _lastCaptureExcluded = enabled;
+            FloatingWindowHelper.SetExcludeFromCapture(_hwnd, enabled);
+        }
+
+        if (enabled && _isShowing && !_isTemporarilySuppressed)
+        {
+            if (!_liquidRefractionTimer.IsRunning) _liquidRefractionTimer.Start();
+            RefreshLiquidGlassFrame(captureDesktop: true);
+        }
+        else
+        {
+            _liquidRefractionTimer.Stop();
+        }
+    }
+
+    private void RefreshLiquidGlassFrame(bool captureDesktop)
+    {
+        if (!_isLiquidGlassActive || !_isShowing || _isTemporarilySuppressed || _hwnd == IntPtr.Zero)
         {
             return;
         }
 
-        _lastAcrylicState = enabled;
-        _lastAcrylicW = pxW;
-        _lastAcrylicH = pxH;
-        _lastAcrylicR = pxR;
-        _lastAcrylicLight = isLight;
+        var cfg = _effectiveConfig;
+        var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
+        var wDip = _isExpanded ? cfg.ExpandedWidth : cfg.CompactWidth;
+        var hDip = _isExpanded ? cfg.ExpandedHeight : cfg.CompactHeight;
+        var capW = Math.Max(8, (int)Math.Round(wDip * scale));
+        var capH = Math.Max(8, (int)Math.Round(hDip * scale));
+        var renderW = Math.Max(48, Math.Min(320, (int)Math.Round(wDip * (_isExpanded ? 0.72 : 1.0))));
+        var renderH = Math.Max(24, Math.Min(200, (int)Math.Round(hDip * (_isExpanded ? 0.72 : 1.0))));
+        var radiusDip = _isExpanded
+            ? Math.Clamp(Math.Max(cfg.CornerRadius, 22), 12, 28)
+            : Math.Clamp(Math.Max(cfg.CornerRadius, Math.Min(28, cfg.CompactHeight / 2.0)), 8, 28);
+        var renderRadius = (float)(radiusDip * (renderW / wDip));
+        var isLight = ResolvePalette(cfg).IsLight;
 
-        FloatingWindowHelper.SetRoundedAcrylicBlur(
-            _hwnd,
-            enabled,
-            0, 0, pxW, pxH,
-            pxR,
-            FloatingShell.ShellThemePalette.GetLiquidAcrylicTintAbgr(isLight));
+        if (!_isPointerHovering)
+        {
+            _liquidPhase += 0.03f;
+            _liquidLightX = -0.56f + MathF.Sin(_liquidPhase) * 0.14f;
+            _liquidLightY = -0.66f + MathF.Cos(_liquidPhase * 0.7f) * 0.10f;
+        }
+
+        var ok = captureDesktop
+            ? _liquidRenderer.CaptureAndRender(
+                AppWindow.Position.X,
+                AppWindow.Position.Y,
+                capW,
+                capH,
+                renderW,
+                renderH,
+                renderRadius,
+                isLight,
+                _liquidLightX,
+                _liquidLightY,
+                refractionStrength: _isExpanded ? 1.10f : 1.25f,
+                blurRadius: _isExpanded ? 4 : 3)
+            : _liquidRenderer.UpdateLightingOnly(
+                renderW,
+                renderH,
+                renderRadius,
+                isLight,
+                _liquidLightX,
+                _liquidLightY,
+                refractionStrength: _isExpanded ? 1.10f : 1.25f);
+
+        if (ok && _liquidRenderer.Bitmap is { } bmp)
+        {
+            if (!ReferenceEquals(LiquidLensImage.Source, bmp))
+            {
+                LiquidLensImage.Source = bmp;
+            }
+        }
     }
 
     private void EvaluateSuppression()
@@ -1814,6 +1864,9 @@ public sealed partial class DynamicIslandWindow : Window
         var pt = e.GetCurrentPoint(RootGrid).Position;
         var nx = Math.Clamp(pt.X / RootGrid.ActualWidth, 0.05, 0.95);
         var ny = Math.Clamp(pt.Y / RootGrid.ActualHeight, 0.05, 0.95);
+        _liquidLightX = (float)((nx - 0.5) * 2.0);
+        _liquidLightY = (float)((ny - 0.5) * 2.0);
+        RefreshLiquidGlassFrame(captureDesktop: false);
         var isLight = ResolvePalette(_effectiveConfig).IsLight;
         LiquidSpecOverlay.Background = FloatingShell.ShellThemePalette.BuildLiquidSpecBrush(isLight, new Windows.Foundation.Point(nx, ny), activeHover: true);
     }

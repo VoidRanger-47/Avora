@@ -12,6 +12,7 @@ namespace WinPersonalization.App.Controls;
 
 public sealed partial class IslandPreviewControl : UserControl
 {
+    private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
     private bool _sheenRunning;
     public static readonly DependencyProperty ConfigProperty =
         DependencyProperty.Register(nameof(Config), typeof(DynamicIslandConfig), typeof(IslandPreviewControl), new PropertyMetadata(null, OnChanged));
@@ -85,40 +86,50 @@ public sealed partial class IslandPreviewControl : UserControl
 
         if (isLiquidGlass)
         {
-            var gp = ShellThemePalette.Resolve(activeTheme, ShellStylePreset.Glass);
-            PreviewCapsule.Background = gp.SurfaceBrush;
-            PreviewCapsule.BorderBrush = gp.BorderBrush;
+            // Render real optical Snell's-law refraction + double-sided Fresnel rim over vibrant iOS 26 mesh!
+            var capW = PreviewCapsule.Width;
+            var capH = PreviewExpanded ? 174 : PreviewCapsule.Height;
+            var rW = Math.Max(120, (int)Math.Round(capW));
+            var rH = Math.Max(28, (int)Math.Round(capH));
+            var bmp = _liquidRenderer.RenderOverSyntheticBackdrop(
+                rW, rH, (float)previewRadius, isLightBg, -0.56f, -0.66f, phase: 0.25f, refractionStrength: 1.25f);
+            PreviewLiquidLens.Source = bmp;
+            PreviewLiquidLens.Visibility = Visibility.Visible;
+            PreviewCapsule.Background = new SolidColorBrush(Colors.Transparent);
+            PreviewCapsule.BorderBrush = null;
+            PreviewCapsule.BorderThickness = new Thickness(0);
+
             PreviewOpticalLayer.Visibility = Visibility.Visible;
-            var prevW = PreviewOpticalLayer.ActualWidth > 10 ? PreviewOpticalLayer.ActualWidth : PreviewCapsule.Width - 2;
-            var prevH = PreviewOpticalLayer.ActualHeight > 10 ? PreviewOpticalLayer.ActualHeight : (PreviewExpanded ? 174 : PreviewCapsule.Height - 2);
-            IslandMotionHelper.ApplyRoundedClip(PreviewOpticalLayer, prevW, prevH, Math.Max(0, previewRadius - 1), enabled: true);
-            PreviewMeniscus.Background = ShellThemePalette.BuildLiquidMeniscusBrush(isLightBg);
-            PreviewMeniscus.Height = PreviewExpanded ? 24 : 15;
-            PreviewMeniscus.CornerRadius = new CornerRadius(Math.Max(0, previewRadius - 2), Math.Max(0, previewRadius - 2), Math.Max(4, previewRadius * 0.35), Math.Max(4, previewRadius * 0.35));
+            var prevW = PreviewOpticalLayer.ActualWidth > 10 ? PreviewOpticalLayer.ActualWidth : capW;
+            var prevH = PreviewOpticalLayer.ActualHeight > 10 ? PreviewOpticalLayer.ActualHeight : capH;
+            IslandMotionHelper.ApplyRoundedClip(PreviewOpticalLayer, prevW, prevH, Math.Max(0, previewRadius), enabled: true);
+            PreviewMeniscus.Visibility = Visibility.Collapsed;
             if (!_sheenRunning)
             {
                 _sheenRunning = true;
                 IslandMotionHelper.StartLiquidSheenDrift(PreviewCausticStreak, enabled: true, travelX: 110f);
             }
 
-            // Luminous ambient backdrop inside preview frame so users clearly see glass refraction.
+            // Vibrant purple/magenta/indigo backdrop matching the iOS 26 Liquid Glass reference.
             PreviewMonitorFrame.Background = new LinearGradientBrush
             {
                 StartPoint = new Point(0, 0),
                 EndPoint = new Point(1, 1),
                 GradientStops =
                 {
-                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 198, 224, 255) : Color.FromArgb(255, 18, 48, 92), Offset = 0.0 },
-                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 226, 212, 255) : Color.FromArgb(255, 42, 30, 82), Offset = 0.52 },
-                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 188, 236, 246) : Color.FromArgb(255, 14, 72, 98), Offset = 1.0 }
+                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 198, 206, 255) : Color.FromArgb(255, 86, 52, 168), Offset = 0.0 },
+                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 240, 198, 232) : Color.FromArgb(255, 166, 78, 152), Offset = 0.50 },
+                    new GradientStop { Color = isLightBg ? Color.FromArgb(255, 184, 212, 255) : Color.FromArgb(255, 36, 46, 178), Offset = 1.0 }
                 }
             };
             BackdropCanvas.Background = new SolidColorBrush(isLightBg
-                ? Color.FromArgb(255, 232, 242, 255)
-                : Color.FromArgb(255, 8, 16, 30));
+                ? Color.FromArgb(255, 232, 236, 255)
+                : Color.FromArgb(255, 18, 12, 34));
         }
         else
         {
+            PreviewLiquidLens.Visibility = Visibility.Collapsed;
+            PreviewLiquidLens.Source = null;
             PreviewCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(bg, cfg.Opacity));
             PreviewCapsule.BorderBrush = new SolidColorBrush(border);
             PreviewOpticalLayer.Visibility = Visibility.Collapsed;

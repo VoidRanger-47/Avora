@@ -28,6 +28,13 @@
             CornerRadius="17">
 
             <Grid>
+                <!-- Live Snell's-law refraction + Fresnel reflection lens (anti-aliased SDF, zero boxy borders) -->
+                <Image
+                    x:Name="LiquidLensImage"
+                    Stretch="Fill"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+
                 <!-- Liquid Glass optical layers (clipped via GPU CompositionGeometricClip to pill silhouette) -->
                 <Grid x:Name="LiquidOpticalLayer" IsHitTestVisible="False" Visibility="Collapsed">
                     <Border
