@@ -92,6 +92,7 @@ public static class FloatingWindowHelper
         if (hwnd == IntPtr.Zero) return;
         try
         {
+            DesktopWindowBackdropSampler.RegisterExcludedWindow(hwnd);
             _ = DynamicIslandNative.SetWindowRgn(hwnd, IntPtr.Zero, true);
             _ = DynamicIslandNative.SetWindowDisplayAffinity(hwnd, DynamicIslandNative.WDA_NONE);
         }

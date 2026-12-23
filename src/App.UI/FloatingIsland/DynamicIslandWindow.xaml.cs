@@ -114,6 +114,10 @@ public sealed partial class DynamicIslandWindow : Window
         _idleClockTimer.Tick += (_, _) =>
         {
             if (!_isShowing) return;
+            if (_isLiquidGlassActive)
+            {
+                RefreshLiquidGlassFrame(resampleWallpaper: true);
+            }
             if (!_isExpanded && _service.ActivityEngine.PrimaryActivity is null)
             {
                 RefreshCompactIdleLabel();
@@ -784,7 +788,11 @@ public sealed partial class DynamicIslandWindow : Window
                 _liquidLightX,
                 _liquidLightY,
                 refractionStrength: _isExpanded ? 1.15f : 1.35f,
-                blurRadius: _isExpanded ? 4 : 3)
+                blurRadius: _isExpanded ? 4 : 3,
+                screenX: AppWindow.Position.X,
+                screenY: AppWindow.Position.Y,
+                screenW: (int)Math.Round(pxW),
+                screenH: (int)Math.Round(pxH))
             : _liquidRenderer.UpdateLightingOnly(
                 renderW, renderH,
                 renderRadius,

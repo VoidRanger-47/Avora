@@ -30,6 +30,13 @@ internal sealed class LiquidGlassPhysicsRenderer
     private byte[] _blurTemp = [];
     private byte[] _blurBuf = [];
     private byte[] _outBuf = [];
+    private byte[] _liveCapBuf = [];
+    private int _lastCapX;
+    private int _lastCapY;
+    private int _lastCapW;
+    private int _lastCapH;
+    private bool _lastCapHasWindows;
+    private DateTimeOffset _lastLiveCapUtc;
     private int _outW;
     private int _outH;
     private int _blurW;
@@ -137,7 +144,11 @@ internal sealed class LiquidGlassPhysicsRenderer
         float lightNx,
         float lightNy,
         float refractionStrength = 1.15f,
-        int blurRadius = 4)
+        int blurRadius = 4,
+        int screenX = 0,
+        int screenY = 0,
+        int screenW = 0,
+        int screenH = 0)
     {
         if (renderW < 8 || renderH < 8) return false;
 
@@ -150,15 +161,124 @@ internal sealed class LiquidGlassPhysicsRenderer
             wallH = s_cachedH;
         }
 
-        if (wall is null || wallW < 8 || wallH < 8)
+        var needed = renderW * renderH * 4;
+        if (_downBuf.Length != needed) _downBuf = new byte[needed];
+        if (_blurTemp.Length != needed) _blurTemp = new byte[needed];
+        if (_blurBuf.Length != needed) _blurBuf = new byte[needed];
+
+        if (wall is not null && wallW >= 8 && wallH >= 8)
         {
-            _ = RenderOverSyntheticBackdrop(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, 0.25f, refractionStrength);
-            return true;
+            CropWallpaperToDownBuf(wall, wallW, wallH, normX, normY, normW, normH, renderW, renderH);
+        }
+        else
+        {
+            FillBaseToneDownBuf(renderW, renderH, isLight);
         }
 
-        CropAndBlurWallpaper(wall, wallW, wallH, normX, normY, normW, normH, renderW, renderH, blurRadius);
+        // Composite any live desktop app windows above the wallpaper behind this glass region.
+        if (screenW >= 8 && screenH >= 8)
+        {
+            TryOverlayLiveWindowsToDownBuf(screenX, screenY, screenW, screenH, renderW, renderH);
+        }
+
+        _blurW = renderW;
+        _blurH = renderH;
+        if (blurRadius > 0)
+        {
+            var r = Math.Clamp(blurRadius, 1, 8);
+            BoxBlurH(_downBuf, _blurTemp, renderW, renderH, r);
+            BoxBlurV(_blurTemp, _blurBuf, renderW, renderH, r);
+            BoxBlurH(_blurBuf, _blurTemp, renderW, renderH, Math.Max(1, r - 1));
+            BoxBlurV(_blurTemp, _blurBuf, renderW, renderH, Math.Max(1, r - 1));
+        }
+        else
+        {
+            Buffer.BlockCopy(_downBuf, 0, _blurBuf, 0, needed);
+        }
+
+        _hasBackdrop = true;
         RenderOpticalPass(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
         return true;
+    }
+
+    private void TryOverlayLiveWindowsToDownBuf(int screenX, int screenY, int screenW, int screenH, int dstW, int dstH)
+    {
+        var capW = Math.Clamp(screenW, 8, 960);
+        var capH = Math.Clamp(screenH, 8, 720);
+        var capBytes = capW * capH * 4;
+        if (_liveCapBuf.Length != capBytes)
+        {
+            _liveCapBuf = new byte[capBytes];
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var rectChanged = screenX != _lastCapX || screenY != _lastCapY || capW != _lastCapW || capH != _lastCapH;
+        if (rectChanged || (now - _lastLiveCapUtc).TotalMilliseconds >= 420)
+        {
+            // Seed capture buffer with upscaled wallpaper/base pixels so non-window margins stay seamless.
+            ResampleBgra(_downBuf, dstW, dstH, _liveCapBuf, capW, capH);
+            _lastCapHasWindows = DesktopWindowBackdropSampler.CompositeVisibleWindowsIntoBgra(
+                screenX, screenY, capW, capH, _liveCapBuf);
+            _lastCapX = screenX;
+            _lastCapY = screenY;
+            _lastCapW = capW;
+            _lastCapH = capH;
+            _lastLiveCapUtc = now;
+        }
+
+        if (_lastCapHasWindows)
+        {
+            ResampleBgra(_liveCapBuf, capW, capH, _downBuf, dstW, dstH);
+        }
+    }
+
+    private void FillBaseToneDownBuf(int dstW, int dstH, bool isLight)
+    {
+        byte r = isLight ? (byte)222 : (byte)26;
+        byte g = isLight ? (byte)234 : (byte)34;
+        byte b = isLight ? (byte)248 : (byte)48;
+        var total = dstW * dstH * 4;
+        for (var i = 0; i < total; i += 4)
+        {
+            _downBuf[i] = b;
+            _downBuf[i + 1] = g;
+            _downBuf[i + 2] = r;
+            _downBuf[i + 3] = 255;
+        }
+    }
+
+    private static void ResampleBgra(byte[] src, int srcW, int srcH, byte[] dst, int dstW, int dstH)
+    {
+        var scaleX = (float)srcW / dstW;
+        var scaleY = (float)srcH / dstH;
+        for (var y = 0; y < dstH; y++)
+        {
+            var sy = (y + 0.5f) * scaleY - 0.5f;
+            var y0 = Math.Clamp((int)MathF.Floor(sy), 0, srcH - 1);
+            var y1 = Math.Clamp(y0 + 1, 0, srcH - 1);
+            var fy = sy - MathF.Floor(sy);
+            for (var x = 0; x < dstW; x++)
+            {
+                var sx = (x + 0.5f) * scaleX - 0.5f;
+                var x0 = Math.Clamp((int)MathF.Floor(sx), 0, srcW - 1);
+                var x1 = Math.Clamp(x0 + 1, 0, srcW - 1);
+                var fx = sx - MathF.Floor(sx);
+
+                var i00 = (y0 * srcW + x0) * 4;
+                var i10 = (y0 * srcW + x1) * 4;
+                var i01 = (y1 * srcW + x0) * 4;
+                var i11 = (y1 * srcW + x1) * 4;
+                var di = (y * dstW + x) * 4;
+
+                for (var ch = 0; ch < 3; ch++)
+                {
+                    var top = src[i00 + ch] + (src[i10 + ch] - src[i00 + ch]) * fx;
+                    var bot = src[i01 + ch] + (src[i11 + ch] - src[i01 + ch]) * fx;
+                    dst[di + ch] = (byte)Math.Clamp(top + (bot - top) * fy, 0, 255);
+                }
+                dst[di + 3] = 255;
+            }
+        }
     }
 
     /// <summary>
@@ -241,7 +361,7 @@ internal sealed class LiquidGlassPhysicsRenderer
         return true;
     }
 
-    private void CropAndBlurWallpaper(
+    private void CropWallpaperToDownBuf(
         byte[] wall,
         int wallW,
         int wallH,
@@ -250,15 +370,8 @@ internal sealed class LiquidGlassPhysicsRenderer
         double normW,
         double normH,
         int dstW,
-        int dstH,
-        int radius)
+        int dstH)
     {
-        _blurW = dstW;
-        _blurH = dstH;
-        var needed = dstW * dstH * 4;
-        if (_downBuf.Length != needed) _downBuf = new byte[needed];
-        if (_blurTemp.Length != needed) _blurTemp = new byte[needed];
-        if (_blurBuf.Length != needed) _blurBuf = new byte[needed];
 
         var xStart = normX * wallW;
         var yStart = normY * wallH;
@@ -295,21 +408,6 @@ internal sealed class LiquidGlassPhysicsRenderer
                 _downBuf[di + 3] = 255;
             }
         }
-
-        if (radius > 0)
-        {
-            var r = Math.Clamp(radius, 1, 8);
-            BoxBlurH(_downBuf, _blurTemp, dstW, dstH, r);
-            BoxBlurV(_blurTemp, _blurBuf, dstW, dstH, r);
-            BoxBlurH(_blurBuf, _blurTemp, dstW, dstH, Math.Max(1, r - 1));
-            BoxBlurV(_blurTemp, _blurBuf, dstW, dstH, Math.Max(1, r - 1));
-        }
-        else
-        {
-            Buffer.BlockCopy(_downBuf, 0, _blurBuf, 0, needed);
-        }
-
-        _hasBackdrop = true;
     }
 
     private void RenderOpticalPass(

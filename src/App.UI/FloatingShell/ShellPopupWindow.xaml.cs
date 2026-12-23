@@ -268,7 +268,11 @@ public sealed partial class ShellPopupWindow : Window
             isLight,
             -0.58f, -0.68f,
             refractionStrength: 1.08f,
-            blurRadius: 5);
+            blurRadius: 5,
+            screenX: capX,
+            screenY: capY,
+            screenW: (int)Math.Round(wDip * scale),
+            screenH: (int)Math.Round(hDip * scale));
         if (ok && _liquidRenderer.Bitmap is { } bmp && !ReferenceEquals(PopupLiquidLens.Source, bmp))
         {
             PopupLiquidLens.Source = bmp;

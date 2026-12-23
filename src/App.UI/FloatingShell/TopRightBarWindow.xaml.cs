@@ -191,7 +191,8 @@ public sealed partial class TopRightBarWindow : Window
         var ok = _liquidRenderer.RenderFromWallpaperRegion(
             normX, normY, normW, normH,
             64, 64, 31f, isLight, _isHovered ? -0.35f : -0.58f, _isHovered ? -0.45f : -0.68f,
-            refractionStrength: 1.45f, blurRadius: 3);
+            refractionStrength: 1.45f, blurRadius: 3,
+            screenX: bounds.X, screenY: bounds.Y, screenW: bounds.Width, screenH: bounds.Height);
         if (ok && _liquidRenderer.Bitmap is { } bmp && !ReferenceEquals(LiquidLensImage.Source, bmp))
         {
             LiquidLensImage.Source = bmp;
