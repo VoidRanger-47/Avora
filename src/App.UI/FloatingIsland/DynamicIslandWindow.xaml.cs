@@ -34,6 +34,7 @@ public sealed partial class DynamicIslandWindow : Window
     private readonly DispatcherQueueTimer _suppressionTimer;
     private readonly DispatcherQueueTimer _autoCollapseTimer;
     private readonly DispatcherQueueTimer _idleClockTimer;
+    private readonly DispatcherQueueTimer _liquidRefreshTimer;
     private readonly DispatcherQueueTimer _hoverExpandTimer;
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
     private float _liquidLightX = -0.58f;
@@ -90,6 +91,16 @@ public sealed partial class DynamicIslandWindow : Window
         _visualizerTimer.Interval = TimeSpan.FromMilliseconds(33);
         _visualizerTimer.Tick += (_, _) => UpdateVisualizerBars();
 
+        _liquidRefreshTimer = DispatcherQueue.CreateTimer();
+        _liquidRefreshTimer.Interval = TimeSpan.FromMilliseconds(180);
+        _liquidRefreshTimer.Tick += (_, _) =>
+        {
+            if (_isShowing && _isLiquidGlassActive)
+            {
+                RefreshLiquidGlassFrame(resampleWallpaper: true);
+            }
+        };
+
         _hoverExpandTimer = DispatcherQueue.CreateTimer();
         _hoverExpandTimer.IsRepeating = false;
         _hoverExpandTimer.Interval = TimeSpan.FromMilliseconds(170);
@@ -114,10 +125,6 @@ public sealed partial class DynamicIslandWindow : Window
         _idleClockTimer.Tick += (_, _) =>
         {
             if (!_isShowing) return;
-            if (_isLiquidGlassActive)
-            {
-                RefreshLiquidGlassFrame(resampleWallpaper: true);
-            }
             if (!_isExpanded && _service.ActivityEngine.PrimaryActivity is null)
             {
                 RefreshCompactIdleLabel();
@@ -178,6 +185,7 @@ public sealed partial class DynamicIslandWindow : Window
             centerTop: !isBottom);
         _suppressionTimer.Start();
         _idleClockTimer.Start();
+        if (_isLiquidGlassActive) _liquidRefreshTimer.Start();
         RefreshAllContent();
         _ = LoadShortcutsAsync();
     }
@@ -192,6 +200,7 @@ public sealed partial class DynamicIslandWindow : Window
         _suppressionTimer.Stop();
         _autoCollapseTimer.Stop();
         _idleClockTimer.Stop();
+        _liquidRefreshTimer.Stop();
         ReleaseTelemetrySubscription();
         ActivitiesContainer.Children.Clear();
         AppWindow.Hide();
@@ -427,12 +436,14 @@ public sealed partial class DynamicIslandWindow : Window
             IslandCapsule.Background = new SolidColorBrush(Colors.Transparent);
             IslandCapsule.BorderBrush = null;
             LiquidLensImage.Visibility = Visibility.Visible;
+            if (_isShowing && !_liquidRefreshTimer.IsRunning) _liquidRefreshTimer.Start();
             MediaCard.CornerRadius = new CornerRadius(18);
             MediaCard.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.IsLight ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 240, 244, 255), p.IsLight ? 0.24 : 0.14));
             MediaCard.BorderBrush = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)155 : (byte)96, 255, 255, 255));
         }
         else
         {
+            _liquidRefreshTimer.Stop();
             LiquidLensImage.Visibility = Visibility.Collapsed;
             LiquidLensImage.Source = null;
             IslandCapsule.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Bg, _isPointerHovering ? Math.Min(1.0, cfg.Opacity + 0.04) : cfg.Opacity));

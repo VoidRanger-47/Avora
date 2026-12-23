@@ -213,7 +213,7 @@ internal sealed class LiquidGlassPhysicsRenderer
 
         var now = DateTimeOffset.UtcNow;
         var rectChanged = screenX != _lastCapX || screenY != _lastCapY || capW != _lastCapW || capH != _lastCapH;
-        if (rectChanged || (now - _lastLiveCapUtc).TotalMilliseconds >= 420)
+        if (rectChanged || (now - _lastLiveCapUtc).TotalMilliseconds >= 120)
         {
             // Seed capture buffer with upscaled wallpaper/base pixels so non-window margins stay seamless.
             ResampleBgra(_downBuf, dstW, dstH, _liveCapBuf, capW, capH);

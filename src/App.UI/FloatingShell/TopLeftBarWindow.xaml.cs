@@ -38,6 +38,7 @@ public sealed partial class TopLeftBarWindow : Window
     private readonly IThemeEngine _themeEngine;
     private readonly DynamicIslandService _islandService;
     private readonly IntPtr _hwnd;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _liquidRefreshTimer;
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
 
     private IDisposable? _monitorSubscription;
@@ -79,6 +80,12 @@ public sealed partial class TopLeftBarWindow : Window
         _islandService.TimerEngine.StateChanged += OnStatusChanged;
         _islandService.ActivityEngine.ActivitiesChanged += OnStatusChanged;
         _islandService.SharedMonitor.SnapshotUpdated += OnTelemetryUpdated;
+        _liquidRefreshTimer = DispatcherQueue.CreateTimer();
+        _liquidRefreshTimer.Interval = TimeSpan.FromMilliseconds(220);
+        _liquidRefreshTimer.Tick += (_, _) =>
+        {
+            if (_isShowing && _isLiquidActive) RefreshLiquidFrame();
+        };
         AppWindow.Closing += OnClosing;
     }
 
@@ -129,6 +136,7 @@ public sealed partial class TopLeftBarWindow : Window
     public void HideBar()
     {
         _isShowing = false;
+        _liquidRefreshTimer.Stop();
         _monitorSubscription?.Dispose();
         _monitorSubscription = null;
         AppWindow.Hide();
@@ -138,6 +146,7 @@ public sealed partial class TopLeftBarWindow : Window
     {
         _allowClose = true;
         _isShowing = false;
+        _liquidRefreshTimer.Stop();
         _monitorSubscription?.Dispose();
         _monitorSubscription = null;
         _islandService.TimerEngine.StateChanged -= OnStatusChanged;
@@ -172,12 +181,14 @@ public sealed partial class TopLeftBarWindow : Window
             BarCapsule.BorderThickness = new Thickness(0);
             InnerLensRing.Visibility = Visibility.Collapsed;
             LiquidLensImage.Visibility = Visibility.Visible;
+            if (_isShowing && !_liquidRefreshTimer.IsRunning) _liquidRefreshTimer.Start();
             LiquidGlassPhysicsRenderer.EnsureWallpaperCacheLoadedAsync(() =>
                 DispatcherQueue.TryEnqueue(RefreshLiquidFrame));
             RefreshLiquidFrame();
         }
         else
         {
+            _liquidRefreshTimer.Stop();
             BarCapsule.BorderThickness = new Thickness(1);
             InnerLensRing.Visibility = Visibility.Visible;
             LiquidLensImage.Visibility = Visibility.Collapsed;

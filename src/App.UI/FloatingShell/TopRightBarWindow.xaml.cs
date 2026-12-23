@@ -30,6 +30,7 @@ public sealed partial class TopRightBarWindow : Window
     private readonly DynamicIslandService _islandService;
     private readonly IntPtr _hwnd;
     private readonly DispatcherQueueTimer _clockTimer;
+    private readonly DispatcherQueueTimer _liquidRefreshTimer;
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
     private bool _isLiquidActive;
     private bool _allowClose;
@@ -60,6 +61,13 @@ public sealed partial class TopRightBarWindow : Window
         _clockTimer = DispatcherQueue.CreateTimer();
         _clockTimer.Interval = TimeSpan.FromSeconds(15);
         _clockTimer.Tick += (_, _) => UpdateClockAndStatus();
+
+        _liquidRefreshTimer = DispatcherQueue.CreateTimer();
+        _liquidRefreshTimer.Interval = TimeSpan.FromMilliseconds(220);
+        _liquidRefreshTimer.Tick += (_, _) =>
+        {
+            if (_isShowing && _isLiquidActive) RefreshLiquidFrame();
+        };
 
         RootGrid.Loaded += (_, _) =>
         {
@@ -119,6 +127,7 @@ public sealed partial class TopRightBarWindow : Window
     {
         _isShowing = false;
         _clockTimer.Stop();
+        _liquidRefreshTimer.Stop();
         AppWindow.Hide();
     }
 
@@ -127,6 +136,7 @@ public sealed partial class TopRightBarWindow : Window
         _allowClose = true;
         _isShowing = false;
         _clockTimer.Stop();
+        _liquidRefreshTimer.Stop();
         _islandService.ActivityEngine.ActivitiesChanged -= OnActivitiesChanged;
         try { Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged; } catch { }
     }
@@ -158,6 +168,7 @@ public sealed partial class TopRightBarWindow : Window
             BarCapsule.BorderThickness = new Thickness(0);
             InnerLensRing.Visibility = Visibility.Collapsed;
             LiquidLensImage.Visibility = Visibility.Visible;
+            if (_isShowing && !_liquidRefreshTimer.IsRunning) _liquidRefreshTimer.Start();
             var whiteBrush = new SolidColorBrush(Microsoft.UI.Colors.White);
             var trackBrush = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
             SliderTrackTop.Background = trackBrush;
@@ -170,6 +181,7 @@ public sealed partial class TopRightBarWindow : Window
         }
         else
         {
+            _liquidRefreshTimer.Stop();
             BarCapsule.BorderThickness = new Thickness(1);
             InnerLensRing.Visibility = Visibility.Visible;
             LiquidLensImage.Visibility = Visibility.Collapsed;
