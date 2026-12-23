@@ -1848,11 +1848,7 @@ public sealed partial class DynamicIslandWindow : Window
         _autoCollapseTimer.Stop();
         ApplyAppearance();
 
-        if (!_isExpanded && _effectiveConfig.ExpandOnHover && !_isCompactDragging)
-        {
-            _hoverExpandTimer.Stop();
-            _hoverExpandTimer.Start();
-        }
+        // Expand only on click (hover keeps tactile scale & specular lighting without auto-expanding).
     }
 
     private void RootGrid_PointerMoved(object sender, PointerRoutedEventArgs e)
