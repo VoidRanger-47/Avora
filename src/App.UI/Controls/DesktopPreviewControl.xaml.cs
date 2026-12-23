@@ -29,6 +29,14 @@ public sealed partial class DesktopPreviewControl : UserControl
     {
         InitializeComponent();
         Loaded += (_, _) => ApplyThemeToVisuals();
+        SizeChanged += (_, e) => UpdateResponsiveLayout(e.NewSize.Width);
+    }
+
+    private void UpdateResponsiveLayout(double width)
+    {
+        if (width <= 0) return;
+        SimulatedWidgetCard.Visibility = width < 600 ? Visibility.Collapsed : Visibility.Visible;
+        DesktopIconsColumn.Visibility = width < 430 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public ThemeManifest? PreviewTheme

@@ -471,6 +471,11 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         }
     }
 
+    public void RefreshDisplayLayout()
+    {
+        _islandWindow?.DispatcherQueue.TryEnqueue(() => _islandWindow.RefreshDisplayLayout());
+    }
+
     public void Dispose()
     {
         if (_islandWindow is not null)

@@ -10,20 +10,20 @@
         <helpers:HexToBrushConverter x:Key="HexToBrushConverter" />
     </Page.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="28" MaxWidth="1180">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+        <StackPanel x:Name="HomeRootStack" Padding="{StaticResource StudioPagePadding}" Spacing="28" MaxWidth="1180" SizeChanged="HomeRootStack_SizeChanged">
 
             <!-- Editorial Hero Header (Drapeo-inspired: crisp mono eyebrow, bold tight title, calm actions) -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                <StackPanel Spacing="6" VerticalAlignment="Center">
+            <Grid x:Name="HeroHeaderGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20">
+                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Text="AVORA DESKTOP STUDIO" Style="{StaticResource StudioEyebrowStyle}" />
-                    <TextBlock Text="Your desktop, dressed up." Style="{StaticResource StudioPageTitleStyle}" />
+                    <TextBlock Text="Your desktop, dressed up." Style="{StaticResource StudioPageTitleStyle}" TextWrapping="Wrap" />
                     <TextBlock
                         Text="Pick a look, tune your floating Dynamic Island, or customize individual Windows surfaces."
                         Style="{StaticResource StudioBodySecondaryStyle}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                <StackPanel x:Name="HeroActionsPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
                     <Button
                         x:Name="HomeIslandToggleButton"
                         Style="{StaticResource StudioPrimaryButtonStyle}"
@@ -86,14 +86,14 @@
             </Border>
 
             <!-- Borderless 2-Column Editorial Section (hairline top rules instead of wireframe boxes) -->
-            <Grid ColumnSpacing="36">
+            <Grid x:Name="BottomColumnsGrid" ColumnSpacing="36" RowDefinitions="Auto,Auto">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.25*" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="BottomLeftColDef" Width="1.25*" />
+                    <ColumnDefinition x:Name="BottomRightColDef" Width="*" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Left Column: Looks List -->
-                <StackPanel Grid.Column="0" Spacing="14">
+                <StackPanel x:Name="LooksColumnStack" Grid.Row="0" Grid.Column="0" Spacing="14">
                     <Border Height="1" Background="{ThemeResource StudioDividerBrush}" />
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Spacing="2">
@@ -154,7 +154,7 @@
                 </StackPanel>
 
                 <!-- Right Column: Controls & Quick Jumps -->
-                <StackPanel Grid.Column="1" Spacing="28">
+                <StackPanel x:Name="AppearanceColumnStack" Grid.Row="0" Grid.Column="1" Spacing="28">
                     <!-- Appearance -->
                     <StackPanel Spacing="14">
                         <Border Height="1" Background="{ThemeResource StudioDividerBrush}" />

@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly AppServices _services;
     private readonly MainShellViewModel _viewModel;
+    private DisplayAreaWatcher? _displayWatcher;
     private bool _isSyncingSelection;
 
     public MainWindow(AppServices services)
@@ -61,10 +62,59 @@ public sealed partial class MainWindow : Window
 
         RootShellGrid.Loaded += async (_, _) => await InitializeShellAsync();
         RootShellGrid.SizeChanged += (_, _) => UpdateTitleBarInsets();
-        Closed += (_, _) => _services.DisposeFloatingControllers();
+        Closed += (_, _) =>
+        {
+            _displayWatcher?.Stop();
+            _services.DisposeFloatingControllers();
+        };
         if (AppWindow is not null)
         {
             AppWindow.Changed += OnMainWindowChanged;
+        }
+        StartDisplayWatcher();
+    }
+
+    private void StartDisplayWatcher()
+    {
+        try
+        {
+            _displayWatcher = DisplayArea.CreateWatcher();
+            _displayWatcher.Added += (_, _) => OnDisplayTopologyChanged();
+            _displayWatcher.Removed += (_, _) => OnDisplayTopologyChanged();
+            _displayWatcher.Updated += (_, _) => OnDisplayTopologyChanged();
+            _displayWatcher.Start();
+        }
+        catch
+        {
+            // Ignore on environments where DisplayAreaWatcher is unavailable.
+        }
+    }
+
+    private void OnDisplayTopologyChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ClampMainWindowToWorkArea();
+            _services.DynamicIslandService.RefreshDisplayLayout();
+        });
+    }
+
+    private void ClampMainWindowToWorkArea()
+    {
+        if (AppWindow is null) return;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        var work = area.WorkArea;
+        var pos = AppWindow.Position;
+        var size = AppWindow.Size;
+
+        var clampedW = Math.Min(size.Width, Math.Max(480, (int)Math.Round(work.Width * 0.96)));
+        var clampedH = Math.Min(size.Height, Math.Max(360, (int)Math.Round(work.Height * 0.96)));
+        var clampedX = Math.Clamp(pos.X, work.X, Math.Max(work.X, work.X + work.Width - clampedW));
+        var clampedY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - clampedH));
+
+        if (clampedW != size.Width || clampedH != size.Height || clampedX != pos.X || clampedY != pos.Y)
+        {
+            AppWindow.MoveAndResize(new RectInt32(clampedX, clampedY, clampedW, clampedH));
         }
     }
 
@@ -95,8 +145,10 @@ public sealed partial class MainWindow : Window
             var scale = Helpers.WindowChromeUtility.GetScaleForWindow(hwnd, null);
             var areas = Helpers.WindowChromeUtility.GetOrderedDisplayAreas();
             var work = areas.Count > 0 ? areas[0].WorkArea : DisplayArea.Primary.WorkArea;
-            var targetW = Math.Clamp((int)Math.Round(1180 * scale), 960, (int)Math.Round(work.Width * 0.94));
-            var targetH = Math.Clamp((int)Math.Round(760 * scale), 640, (int)Math.Round(work.Height * 0.94));
+            var maxW = Math.Max(520, (int)Math.Round(work.Width * 0.94));
+            var maxH = Math.Max(420, (int)Math.Round(work.Height * 0.94));
+            var targetW = Math.Clamp((int)Math.Round(1180 * scale), Math.Min(820, maxW), maxW);
+            var targetH = Math.Clamp((int)Math.Round(760 * scale), Math.Min(560, maxH), maxH);
             AppWindow.Resize(new SizeInt32(targetW, targetH));
             if (AppWindow.Presenter is OverlappedPresenter presenter)
             {
@@ -272,6 +324,18 @@ public sealed partial class MainWindow : Window
         {
             var rightInset = Math.Max(144, AppWindow.TitleBar.RightInset + 16);
             TitleBarContainer.Padding = new Thickness(16, 0, rightInset, 0);
+        }
+
+        var w = RootShellGrid.ActualWidth;
+        if (w > 0)
+        {
+            var showThemePill = w >= 760;
+            TitleBarThemeDivider.Visibility = showThemePill ? Visibility.Visible : Visibility.Collapsed;
+            TitleBarActiveThemePanel.Visibility = showThemePill ? Visibility.Visible : Visibility.Collapsed;
+
+            var showFullSearch = w >= 620;
+            CommandPalettePlaceholderText.Text = showFullSearch ? "Search commands, themes..." : "Search...";
+            CommandPaletteShortcutBadge.Visibility = showFullSearch ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

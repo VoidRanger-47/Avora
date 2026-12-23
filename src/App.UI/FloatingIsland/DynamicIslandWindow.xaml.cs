@@ -674,6 +674,8 @@ public sealed partial class DynamicIslandWindow : Window
         IdleSnipTileSub.Foreground = mutedBrush;
     }
 
+    public void RefreshDisplayLayout() => PositionAndResizeWindow();
+
     private void PositionAndResizeWindow()
     {
         var cfg = _effectiveConfig;

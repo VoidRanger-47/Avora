@@ -31,6 +31,7 @@
 
                     <!-- Left Desktop Icons (Simulated) -->
                     <StackPanel
+                        x:Name="DesktopIconsColumn"
                         Grid.Column="0"
                         Spacing="14"
                         Margin="0,4,16,0"

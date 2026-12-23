@@ -163,4 +163,37 @@ public sealed partial class HomePage : Page
             ? "Hide Dynamic Island"
             : "Show Dynamic Island";
     }
+
+    private void HomeRootStack_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width > 0 && e.NewSize.Width < 740;
+        HomeRootStack.Padding = narrow ? new Thickness(20, 18, 20, 32) : new Thickness(36, 26, 36, 44);
+
+        if (narrow)
+        {
+            Grid.SetRow(HeroActionsPanel, 1);
+            Grid.SetColumn(HeroActionsPanel, 0);
+            HeroActionsPanel.HorizontalAlignment = HorizontalAlignment.Left;
+            HeroActionsPanel.Margin = new Thickness(0, 14, 0, 0);
+
+            BottomLeftColDef.Width = new GridLength(1, GridUnitType.Star);
+            BottomRightColDef.Width = new GridLength(0);
+            Grid.SetRow(AppearanceColumnStack, 1);
+            Grid.SetColumn(AppearanceColumnStack, 0);
+            AppearanceColumnStack.Margin = new Thickness(0, 26, 0, 0);
+        }
+        else
+        {
+            Grid.SetRow(HeroActionsPanel, 0);
+            Grid.SetColumn(HeroActionsPanel, 1);
+            HeroActionsPanel.HorizontalAlignment = HorizontalAlignment.Right;
+            HeroActionsPanel.Margin = new Thickness(0);
+
+            BottomLeftColDef.Width = new GridLength(1.25, GridUnitType.Star);
+            BottomRightColDef.Width = new GridLength(1, GridUnitType.Star);
+            Grid.SetRow(AppearanceColumnStack, 0);
+            Grid.SetColumn(AppearanceColumnStack, 1);
+            AppearanceColumnStack.Margin = new Thickness(0);
+        }
+    }
 }

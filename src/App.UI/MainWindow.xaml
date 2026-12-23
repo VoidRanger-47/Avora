@@ -61,8 +61,8 @@
                 Click="OpenCommandPalette_Click">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <FontIcon Glyph="&#xE721;" FontSize="11" Foreground="{ThemeResource StudioTextMutedBrush}" />
-                    <TextBlock Text="Search commands, themes..." FontSize="11.5" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
-                    <Border Padding="5,1" CornerRadius="4" Background="{ThemeResource StudioSurfacePrimaryBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
+                    <TextBlock x:Name="CommandPalettePlaceholderText" Text="Search commands, themes..." FontSize="11.5" Foreground="{ThemeResource StudioTextSecondaryBrush}" />
+                    <Border x:Name="CommandPaletteShortcutBadge" Padding="5,1" CornerRadius="4" Background="{ThemeResource StudioSurfacePrimaryBrush}" BorderBrush="{ThemeResource StudioCardBorderBrush}" BorderThickness="1">
                         <TextBlock Text="Ctrl+K" FontFamily="Cascadia Mono, Consolas" FontSize="9.5" Foreground="{ThemeResource StudioTextMutedBrush}" />
                     </Border>
                 </StackPanel>
@@ -103,9 +103,9 @@
                         </StackPanel>
                     </Button>
 
-                    <Border Width="1" Height="14" Background="{ThemeResource StudioDividerBrush}" VerticalAlignment="Center" />
+                    <Border x:Name="TitleBarThemeDivider" Width="1" Height="14" Background="{ThemeResource StudioDividerBrush}" VerticalAlignment="Center" />
 
-                    <StackPanel Orientation="Horizontal" Spacing="6" Padding="10,0" VerticalAlignment="Center">
+                    <StackPanel x:Name="TitleBarActiveThemePanel" Orientation="Horizontal" Spacing="6" Padding="10,0" VerticalAlignment="Center">
                         <Ellipse Width="5" Height="5" Fill="{ThemeResource StudioAccentBrush}" VerticalAlignment="Center" />
                         <TextBlock
                             x:Name="TitleBarActiveThemeText"
@@ -132,8 +132,8 @@
             PaneDisplayMode="Left"
             CompactPaneLength="48"
             OpenPaneLength="216"
-            CompactModeThresholdWidth="680"
-            ExpandedModeThresholdWidth="980"
+            CompactModeThresholdWidth="640"
+            ExpandedModeThresholdWidth="1120"
             SelectionChanged="RootNavigationView_SelectionChanged">
 
             <NavigationView.MenuItems>
