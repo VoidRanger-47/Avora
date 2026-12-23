@@ -49,6 +49,9 @@ public sealed class DesktopShellController : IDisposable
 
     public event EventHandler? ModuleVisibilityChanged;
     private bool _use24HourClock;
+    private DesktopShellSettings _shellSettings = new();
+    public event EventHandler? ModuleSettingsChanged;
+    public DesktopShellSettings CurrentShellSettings => _shellSettings;
     private Window? _studioWindow;
     private bool _hasIslandBounds;
     private int _islandLeftPx;
@@ -161,6 +164,7 @@ public sealed class DesktopShellController : IDisposable
         _isInitialized = true;
 
         var settings = await _settingsStore.LoadAsync();
+        _shellSettings = settings.DesktopShell;
         _use24HourClock = settings.DesktopShell.Use24HourClock;
         if (forceShow || (settings.DesktopShell.EnableTopShellBars && settings.DesktopShell.ShowOnAppLaunch))
         {
@@ -175,6 +179,20 @@ public sealed class DesktopShellController : IDisposable
             _isLeftModuleVisible = false;
             _isRightModuleVisible = false;
         }
+    }
+
+    public async Task ApplyModuleSettingsAsync(DesktopShellSettings updated)
+    {
+        var full = await _settingsStore.LoadAsync();
+        full.DesktopShell = updated;
+        await _settingsStore.SaveAsync(full);
+        _shellSettings = updated;
+        _use24HourClock = updated.Use24HourClock;
+
+        await ApplyTopModuleVisibilityAsync(updated.EnableLeftModule, updated.EnableRightModule, persist: false);
+        ModuleSettingsChanged?.Invoke(this, EventArgs.Empty);
+        _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.ReloadModulePreferences());
+        _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.ReloadModulePreferences());
     }
 
     public async Task SetTopShellBarsVisibleAsync(bool visible)

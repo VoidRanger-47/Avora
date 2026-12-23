@@ -82,11 +82,36 @@ public sealed partial class TopLeftBarWindow : Window
         AppWindow.Closing += OnClosing;
     }
 
+    public void ReloadModulePreferences()
+    {
+        var s = _controller.CurrentShellSettings;
+        var enabled = GetEnabledModes(s);
+        var defaultIdx = enabled.IndexOf(s.LeftOrbDefaultMode);
+        _orbModeIndex = defaultIdx >= 0 ? defaultIdx : 0;
+        UpdateStatusVisuals();
+    }
+
+    private static List<string> GetEnabledModes(DesktopShellSettings s)
+    {
+        var valid = (s.LeftOrbEnabledModes ?? [])
+            .Where(m => OrbModes.Contains(m, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return valid.Count > 0 ? valid : ["Vitals"];
+    }
+
+    private string CurrentModeName()
+    {
+        var enabled = GetEnabledModes(_controller.CurrentShellSettings);
+        return enabled[_orbModeIndex % enabled.Count];
+    }
+
     public void ShowBar()
     {
         _isShowing = true;
         _monitorSubscription ??= _islandService.SharedMonitor.AcquireSubscription();
         _telemetry = _islandService.SharedMonitor.LatestSnapshot;
+        ReloadModulePreferences();
 
         ApplyTheme(_themeEngine.ActiveTheme);
         UpdateStatusVisuals();
@@ -239,7 +264,12 @@ public sealed partial class TopLeftBarWindow : Window
         var focusOn = _islandService.FocusEngine.IsActive;
         var cpuHigh = _telemetry.CpuPercent >= 80;
 
-        if (cpuHigh)
+        var s = _controller.CurrentShellSettings;
+        if (!s.LeftOrbShowStatusDot)
+        {
+            StatusDot.Visibility = Visibility.Collapsed;
+        }
+        else if (cpuHigh)
         {
             StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11)); // High CPU amber
             StatusDot.Visibility = Visibility.Visible;
@@ -262,7 +292,8 @@ public sealed partial class TopLeftBarWindow : Window
         UpdateGaugeArcs(p);
         UpdateCenterModeVisual(p, isGlass);
 
-        var mode = OrbModes[_orbModeIndex];
+        var mode = CurrentModeName();
+        var enabledModes = string.Join(" • ", GetEnabledModes(s));
         var gpuPart = _telemetry.GpuPercent is double gpu ? $" • GPU {gpu:0}%" : string.Empty;
         var timerPart = timerRunning
             ? $"Timer {TimerStopwatchEngine.FormatDuration(_islandService.TimerEngine.CurrentDisplayTime)}"
@@ -277,45 +308,63 @@ public sealed partial class TopLeftBarWindow : Window
 
         ToolTipService.SetToolTip(
             BarCapsule,
-            $"Left Hub • {mode}\nCPU {_telemetry.CpuPercent:0}% • RAM {_telemetry.RamPercent:0}%{gpuPart}\n{timerPart}\n{actionHint}\nScroll: Vitals • Timer • AI • Snap");
+            $"Left Hub • {mode}\nCPU {_telemetry.CpuPercent:0}% • RAM {_telemetry.RamPercent:0}%{gpuPart}\n{timerPart}\n{actionHint}\nScroll: {enabledModes}");
     }
 
     private void UpdateGaugeArcs(ResolvedShellPalette p)
     {
-        // Left semicircle arc: Live CPU % climbing upward from bottom-left (252° - sweep → 252°)
-        var cpuFrac = Math.Clamp(_telemetry.CpuPercent / 100.0, 0.10, 1.0);
-        var cpuSweep = cpuFrac * 144.0;
-        CpuArcPath.Data = BuildArcGeometry(startDeg: 252.0 - cpuSweep, sweepDeg: cpuSweep, radius: 13.0);
-        var cpuColor = _telemetry.CpuPercent >= 80
-            ? Color.FromArgb(240, 239, 68, 68)
-            : _telemetry.CpuPercent >= 55
-                ? Color.FromArgb(235, 245, 158, 11)
-                : Color.FromArgb(230, 52, 211, 153);
-        CpuArcPath.Stroke = new SolidColorBrush(cpuColor);
+        var s = _controller.CurrentShellSettings;
 
-        // Right semicircle arc (-72° to +72°): Focus Timer progress when running, otherwise live RAM %
-        if (_islandService.TimerEngine.IsRunning && _islandService.TimerEngine.IsCountdownMode)
+        // Left semicircle arc: Live CPU % climbing upward from bottom-left (252° - sweep → 252°)
+        if (s.LeftOrbShowCpuArc)
         {
-            var targetSec = Math.Max(1.0, _islandService.TimerEngine.CountdownTarget.TotalSeconds);
-            var remSec = Math.Max(0.0, _islandService.TimerEngine.CurrentDisplayTime.TotalSeconds);
-            var frac = Math.Clamp(remSec / targetSec, 0.06, 1.0);
-            TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: frac * 144.0, radius: 13.0);
-            TimerOrMemArcPath.Stroke = p.AccentBrush;
+            var cpuFrac = Math.Clamp(_telemetry.CpuPercent / 100.0, 0.10, 1.0);
+            var cpuSweep = cpuFrac * 144.0;
+            CpuArcPath.Data = BuildArcGeometry(startDeg: 252.0 - cpuSweep, sweepDeg: cpuSweep, radius: 13.0);
+            var cpuColor = _telemetry.CpuPercent >= 80
+                ? Color.FromArgb(240, 239, 68, 68)
+                : _telemetry.CpuPercent >= 55
+                    ? Color.FromArgb(235, 245, 158, 11)
+                    : Color.FromArgb(230, 52, 211, 153);
+            CpuArcPath.Stroke = new SolidColorBrush(cpuColor);
+            CpuArcPath.Visibility = Visibility.Visible;
         }
         else
         {
-            var ramFrac = Math.Clamp(_telemetry.RamPercent / 100.0, 0.10, 1.0);
-            TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: ramFrac * 144.0, radius: 13.0);
-            var ramColor = _telemetry.RamPercent >= 85
-                ? Color.FromArgb(235, 239, 68, 68)
-                : Color.FromArgb(220, 129, 140, 248);
-            TimerOrMemArcPath.Stroke = new SolidColorBrush(ramColor);
+            CpuArcPath.Visibility = Visibility.Collapsed;
+        }
+
+        // Right semicircle arc (-72° to +72°): Focus Timer progress when running, otherwise live RAM %
+        if (s.LeftOrbShowTimerOrRamArc)
+        {
+            TimerOrMemArcPath.Visibility = Visibility.Visible;
+            if (_islandService.TimerEngine.IsRunning && _islandService.TimerEngine.IsCountdownMode)
+            {
+                var targetSec = Math.Max(1.0, _islandService.TimerEngine.CountdownTarget.TotalSeconds);
+                var remSec = Math.Max(0.0, _islandService.TimerEngine.CurrentDisplayTime.TotalSeconds);
+                var frac = Math.Clamp(remSec / targetSec, 0.06, 1.0);
+                TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: frac * 144.0, radius: 13.0);
+                TimerOrMemArcPath.Stroke = p.AccentBrush;
+            }
+            else
+            {
+                var ramFrac = Math.Clamp(_telemetry.RamPercent / 100.0, 0.10, 1.0);
+                TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: ramFrac * 144.0, radius: 13.0);
+                var ramColor = _telemetry.RamPercent >= 85
+                    ? Color.FromArgb(235, 239, 68, 68)
+                    : Color.FromArgb(220, 129, 140, 248);
+                TimerOrMemArcPath.Stroke = new SolidColorBrush(ramColor);
+            }
+        }
+        else
+        {
+            TimerOrMemArcPath.Visibility = Visibility.Collapsed;
         }
     }
 
     private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass)
     {
-        var mode = OrbModes[_orbModeIndex];
+        var mode = CurrentModeName();
         var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : p.PrimaryText);
         var timerRunning = _islandService.TimerEngine.IsRunning;
 
@@ -385,8 +434,10 @@ public sealed partial class TopLeftBarWindow : Window
 
         e.Handled = true;
         _lastWheelUtc = DateTimeOffset.UtcNow;
+        var enabled = GetEnabledModes(_controller.CurrentShellSettings);
+        if (enabled.Count <= 1) return;
         var step = delta < 0 ? 1 : -1;
-        _orbModeIndex = (_orbModeIndex + step + OrbModes.Length) % OrbModes.Length;
+        _orbModeIndex = (_orbModeIndex + step + enabled.Count) % enabled.Count;
         UpdateStatusVisuals();
         IslandMotionHelper.AnimateSpringScale(BarCapsule, new Vector3(1.10f, 1.10f, 1f), _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.62f, periodMs: 42);
     }
@@ -425,7 +476,14 @@ public sealed partial class TopLeftBarWindow : Window
         IslandMotionHelper.AnimateSpringScale(BarCapsule, target, _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.64f, periodMs: 62);
         if (_isRightClick) return;
 
-        switch (OrbModes[_orbModeIndex])
+        var configuredClick = _controller.CurrentShellSettings.LeftOrbClickAction;
+        if (configuredClick != "Default")
+        {
+            ExecuteConfiguredAction(configuredClick);
+            return;
+        }
+
+        switch (CurrentModeName())
         {
             case "Timer":
                 ToggleTimerQuick();
@@ -439,6 +497,32 @@ public sealed partial class TopLeftBarWindow : Window
                 _ = CycleWindowLayoutAsync();
                 break;
 
+            default:
+                _controller.TogglePopup(ShellPopupKind.TasksTimer, this);
+                break;
+        }
+    }
+
+    private void ExecuteConfiguredAction(string action)
+    {
+        switch (action)
+        {
+            case "TasksTimer":
+                _controller.TogglePopup(ShellPopupKind.TasksTimer, this);
+                break;
+            case "Apps":
+                _controller.TogglePopup(ShellPopupKind.Apps, this);
+                break;
+            case "QuickAI":
+                _controller.OpenCommandPaletteFromShell();
+                break;
+            case "CycleLayout":
+                _ = CycleWindowLayoutAsync();
+                break;
+            case "ResetTimer":
+                _islandService.TimerEngine.StopAndReset();
+                _controller.ShowBriefDesktopToast("Timer Reset");
+                break;
             default:
                 _controller.TogglePopup(ShellPopupKind.TasksTimer, this);
                 break;
@@ -508,7 +592,14 @@ public sealed partial class TopLeftBarWindow : Window
     private void Orb_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
         e.Handled = true;
-        switch (OrbModes[_orbModeIndex])
+        var configuredRight = _controller.CurrentShellSettings.LeftOrbRightClickAction;
+        if (configuredRight != "Default")
+        {
+            ExecuteConfiguredAction(configuredRight);
+            return;
+        }
+
+        switch (CurrentModeName())
         {
             case "Timer":
                 _islandService.TimerEngine.StopAndReset();

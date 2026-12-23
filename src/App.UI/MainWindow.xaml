@@ -147,6 +147,11 @@
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="Modules" Tag="Modules">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE74C;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Wallpapers" Tag="Wallpapers">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEB9F;" />

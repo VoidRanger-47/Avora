@@ -104,6 +104,7 @@ public sealed class AppServices
         {
             ["Home"] = typeof(HomePage),
             ["DynamicIsland"] = typeof(DynamicIslandPage),
+            ["Modules"] = typeof(ModulesPage),
             ["ActivityHub"] = typeof(ActivityHubPage),
             ["MyThemes"] = typeof(MyThemesPage),
             ["ThemeStudio"] = typeof(ThemeStudioPage),

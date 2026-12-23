@@ -195,7 +195,7 @@ public sealed partial class MainWindow : Window
     {
         var tags = new[]
         {
-            "DynamicIsland", "ActivityHub", "ThemeStudio", "MyThemes", "Customize",
+            "DynamicIsland", "Modules", "ActivityHub", "ThemeStudio", "MyThemes", "Customize",
             "DesktopModes", "Widgets", "Wallpapers", "Productivity", "Automation",
             "Gaming", "Developer", "DeviceHub", "Plugins", "Marketplace", "Settings", "Home"
         };

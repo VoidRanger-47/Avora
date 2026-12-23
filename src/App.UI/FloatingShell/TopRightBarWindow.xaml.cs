@@ -76,9 +76,34 @@ public sealed partial class TopRightBarWindow : Window
         AppWindow.Closing += OnClosing;
     }
 
+    public void ReloadModulePreferences()
+    {
+        var s = _controller.CurrentShellSettings;
+        var enabled = GetEnabledModes(s);
+        var defaultIdx = enabled.IndexOf(s.RightOrbDefaultMode);
+        _orbModeIndex = defaultIdx >= 0 ? defaultIdx : 0;
+        UpdateClockAndStatus();
+    }
+
+    private static List<string> GetEnabledModes(DesktopShellSettings s)
+    {
+        var valid = (s.RightOrbEnabledModes ?? [])
+            .Where(m => OrbModes.Contains(m, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return valid.Count > 0 ? valid : ["Sliders"];
+    }
+
+    private string CurrentModeName()
+    {
+        var enabled = GetEnabledModes(_controller.CurrentShellSettings);
+        return enabled[_orbModeIndex % enabled.Count];
+    }
+
     public void ShowBar()
     {
         _isShowing = true;
+        ReloadModulePreferences();
         UpdateClockAndStatus();
         ApplyTheme(_themeEngine.ActiveTheme);
         PositionWindow();
@@ -227,18 +252,23 @@ public sealed partial class TopRightBarWindow : Window
                 : $"Ethernet: {_network.Name}";
         var volText = _volumePercent is int v ? (v == 0 ? "Muted" : $"{v}%") : "--";
         var privacyText = privacy.IsCameraActive ? "Cam Active" : privacy.IsMicrophoneActive ? "Mic Active" : "Mic/Cam Idle";
-        var modeName = OrbModes[_orbModeIndex];
+        var modeName = CurrentModeName();
+        var enabledModes = string.Join(" • ", GetEnabledModes(_controller.CurrentShellSettings));
 
         var tip = $"{nextClock} • {modeName}\n" +
                   $"Battery: {batText}\n" +
                   $"{netText}\n" +
                   $"Volume: {volText} • Focus: {(focusOn ? "On" : "Off")}\n" +
                   $"Privacy: {privacyText} • RAM: {ramPct:F0}%\n" +
-                  $"{(activeCount > 0 ? $"{activeCount} active • " : "")}Scroll to switch • Right-click: Notifications";
+                  $"{(activeCount > 0 ? $"{activeCount} active • " : "")}Scroll: {enabledModes}";
         ToolTipService.SetToolTip(BarCapsule, tip);
 
-        // Priority corner indicator dot: Mic/Cam active > Focus Mode > Offline warning > Unread notifications
-        if (privacy.IsCameraActive || privacy.IsMicrophoneActive)
+        // Priority corner indicator dot: Mic/Cam active > Offline warning > Focus Mode > Unread notifications
+        if (!_controller.CurrentShellSettings.RightOrbShowStatusDot)
+        {
+            NotifyUnreadDot.Visibility = Visibility.Collapsed;
+        }
+        else if (privacy.IsCameraActive || privacy.IsMicrophoneActive)
         {
             NotifyUnreadDot.Fill = new SolidColorBrush(Color.FromArgb(255, 255, 159, 10)); // Privacy amber
             NotifyUnreadDot.Visibility = Visibility.Visible;
@@ -273,6 +303,13 @@ public sealed partial class TopRightBarWindow : Window
 
     private void UpdateBatteryArcVisual(ResolvedShellPalette p)
     {
+        if (!_controller.CurrentShellSettings.RightOrbShowBatteryArc)
+        {
+            BatteryArcPath.Visibility = Visibility.Collapsed;
+            return;
+        }
+        BatteryArcPath.Visibility = Visibility.Visible;
+
         if (_batteryPercent is not int pct)
         {
             BatteryArcPath.Data = BuildArcGeometry(startDeg: -72, sweepDeg: 144, radius: 13.0);
@@ -307,6 +344,13 @@ public sealed partial class TopRightBarWindow : Window
 
     private void UpdateSignalArcVisual(ResolvedShellPalette p)
     {
+        if (!_controller.CurrentShellSettings.RightOrbShowSignalArc)
+        {
+            SignalArcPath.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SignalArcPath.Visibility = Visibility.Visible;
+
         // Left semicircle arc (+252° sweeping counter-clockwise / +108° sweeping clockwise up to +252° = 144°)
         if (!_network.IsConnected)
         {
@@ -342,7 +386,7 @@ public sealed partial class TopRightBarWindow : Window
 
     private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass)
     {
-        var mode = OrbModes[_orbModeIndex];
+        var mode = CurrentModeName();
         var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : p.PrimaryText);
 
         SlidersGlyphPanel.Visibility = mode == "Sliders" ? Visibility.Visible : Visibility.Collapsed;
@@ -433,8 +477,10 @@ public sealed partial class TopRightBarWindow : Window
 
         e.Handled = true;
         _lastWheelUtc = DateTimeOffset.UtcNow;
+        var enabled = GetEnabledModes(_controller.CurrentShellSettings);
+        if (enabled.Count <= 1) return;
         var step = delta < 0 ? 1 : -1;
-        _orbModeIndex = (_orbModeIndex + step + OrbModes.Length) % OrbModes.Length;
+        _orbModeIndex = (_orbModeIndex + step + enabled.Count) % enabled.Count;
         UpdateClockAndStatus();
         IslandMotionHelper.AnimateSpringScale(BarCapsule, new Vector3(1.10f, 1.10f, 1f), _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.62f, periodMs: 42);
     }
@@ -483,7 +529,7 @@ public sealed partial class TopRightBarWindow : Window
         IslandMotionHelper.AnimateSpringScale(BarCapsule, target, _islandService.GetEffectiveConfig().ExpansionSpeed, damping: 0.64f, periodMs: 62);
         if (!_isRightClick)
         {
-            _controller.TogglePopup(ShellPopupKind.Overview, this);
+            _controller.TogglePopup(ParsePopupKind(_controller.CurrentShellSettings.RightOrbClickAction, ShellPopupKind.Overview), this);
         }
     }
 
@@ -497,8 +543,19 @@ public sealed partial class TopRightBarWindow : Window
     private void Orb_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
         e.Handled = true;
-        _controller.TogglePopup(ShellPopupKind.Notifications, this);
+        _controller.TogglePopup(ParsePopupKind(_controller.CurrentShellSettings.RightOrbRightClickAction, ShellPopupKind.Notifications), this);
     }
+
+    private static ShellPopupKind ParsePopupKind(string? name, ShellPopupKind fallback) => name switch
+    {
+        "Overview" => ShellPopupKind.Overview,
+        "Notifications" => ShellPopupKind.Notifications,
+        "Volume" => ShellPopupKind.Volume,
+        "Wifi" => ShellPopupKind.Wifi,
+        "Battery" => ShellPopupKind.Battery,
+        "Calendar" => ShellPopupKind.Calendar,
+        _ => fallback
+    };
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
