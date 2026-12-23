@@ -124,6 +124,7 @@ public sealed class DesktopShellSettings
     public bool EnableTopShellBars { get; set; } = true;
     public bool EnableLeftModule { get; set; } = true;
     public bool EnableRightModule { get; set; } = true;
+    public double OrbGaugeThickness { get; set; } = 2.6;
     public string LeftOrbDefaultMode { get; set; } = "Vitals";
     public bool LeftOrbShowCpuArc { get; set; } = true;
     public bool LeftOrbShowTimerOrRamArc { get; set; } = true;

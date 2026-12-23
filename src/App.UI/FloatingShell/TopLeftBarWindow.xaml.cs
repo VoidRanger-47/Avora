@@ -85,6 +85,9 @@ public sealed partial class TopLeftBarWindow : Window
     public void ReloadModulePreferences()
     {
         var s = _controller.CurrentShellSettings;
+        var strokeW = Math.Clamp(s.OrbGaugeThickness, 1.4, 4.0);
+        CpuArcPath.StrokeThickness = strokeW;
+        TimerOrMemArcPath.StrokeThickness = strokeW;
         var enabled = GetEnabledModes(s);
         var defaultIdx = enabled.IndexOf(s.LeftOrbDefaultMode);
         _orbModeIndex = defaultIdx >= 0 ? defaultIdx : 0;
@@ -266,6 +269,9 @@ public sealed partial class TopLeftBarWindow : Window
         var cpuHigh = _telemetry.CpuPercent >= 80;
 
         var s = _controller.CurrentShellSettings;
+        var strokeW = Math.Clamp(s.OrbGaugeThickness, 1.4, 4.0);
+        CpuArcPath.StrokeThickness = strokeW;
+        TimerOrMemArcPath.StrokeThickness = strokeW;
         if (!s.LeftOrbShowStatusDot)
         {
             StatusDot.Visibility = Visibility.Collapsed;
@@ -315,6 +321,9 @@ public sealed partial class TopLeftBarWindow : Window
     private void UpdateGaugeArcs(ResolvedShellPalette p)
     {
         var s = _controller.CurrentShellSettings;
+        var strokeW = Math.Clamp(s.OrbGaugeThickness, 1.4, 4.0);
+        CpuArcPath.StrokeThickness = strokeW;
+        TimerOrMemArcPath.StrokeThickness = strokeW;
 
         // Left semicircle arc: Live CPU % climbing upward from bottom-left (252° - sweep → 252°)
         if (s.LeftOrbShowCpuArc)

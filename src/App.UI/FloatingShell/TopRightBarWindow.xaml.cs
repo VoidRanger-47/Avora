@@ -310,6 +310,7 @@ public sealed partial class TopRightBarWindow : Window
             return;
         }
         BatteryArcPath.Visibility = Visibility.Visible;
+        BatteryArcPath.StrokeThickness = Math.Clamp(_controller.CurrentShellSettings.OrbGaugeThickness, 1.4, 4.0);
 
         if (_batteryPercent is not int pct)
         {
@@ -351,6 +352,7 @@ public sealed partial class TopRightBarWindow : Window
             return;
         }
         SignalArcPath.Visibility = Visibility.Visible;
+        SignalArcPath.StrokeThickness = Math.Clamp(_controller.CurrentShellSettings.OrbGaugeThickness, 1.4, 4.0);
 
         // Left semicircle arc (+252° sweeping counter-clockwise / +108° sweeping clockwise up to +252° = 144°)
         if (!_network.IsConnected)

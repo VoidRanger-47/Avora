@@ -35,6 +35,8 @@ public sealed partial class ModulesPage : Page
             LeftOrbEnableToggle.IsOn = s.EnableLeftModule;
             RightOrbEnableToggle.IsOn = s.EnableRightModule;
             Use24HourToggle.IsOn = s.Use24HourClock;
+            OrbGaugeThicknessSlider.Value = Math.Clamp(s.OrbGaugeThickness, 1.4, 4.0);
+            OrbGaugeThicknessValueText.Text = $"{OrbGaugeThicknessSlider.Value:F1} px";
 
             LeftCpuArcToggle.IsOn = s.LeftOrbShowCpuArc;
             LeftTimerRamArcToggle.IsOn = s.LeftOrbShowTimerOrRamArc;
@@ -80,6 +82,7 @@ public sealed partial class ModulesPage : Page
         existing.EnableRightModule = RightOrbEnableToggle.IsOn;
         existing.EnableTopShellBars = existing.EnableLeftModule || existing.EnableRightModule;
         existing.Use24HourClock = Use24HourToggle.IsOn;
+        existing.OrbGaugeThickness = Math.Round(Math.Clamp(OrbGaugeThicknessSlider.Value, 1.4, 4.0), 1);
 
         existing.LeftOrbShowCpuArc = LeftCpuArcToggle.IsOn;
         existing.LeftOrbShowTimerOrRamArc = LeftTimerRamArcToggle.IsOn;
@@ -117,6 +120,11 @@ public sealed partial class ModulesPage : Page
 
     private void RefreshMiniPreviews()
     {
+        var thickness = Math.Clamp(OrbGaugeThicknessSlider.Value, 1.4, 4.0);
+        PreviewLeftCpuArc.StrokeThickness = thickness;
+        PreviewLeftRamArc.StrokeThickness = thickness;
+        PreviewRightSignalArc.StrokeThickness = thickness;
+        PreviewRightBatteryArc.StrokeThickness = thickness;
         PreviewLeftCpuArc.Visibility = LeftCpuArcToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
         PreviewLeftRamArc.Visibility = LeftTimerRamArcToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
         PreviewLeftDot.Visibility = LeftStatusDotToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -164,6 +172,7 @@ public sealed partial class ModulesPage : Page
         s.EnableLeftModule = true;
         s.EnableRightModule = true;
         s.EnableTopShellBars = true;
+        s.OrbGaugeThickness = 2.6;
         s.LeftOrbDefaultMode = "Vitals";
         s.LeftOrbShowCpuArc = true;
         s.LeftOrbShowTimerOrRamArc = true;
@@ -199,6 +208,12 @@ public sealed partial class ModulesPage : Page
 
     private void AnyCheckChanged(object sender, RoutedEventArgs e)
     {
+        if (!_isBinding) RefreshMiniPreviews();
+    }
+
+    private void OrbGaugeThicknessSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        OrbGaugeThicknessValueText.Text = $"{e.NewValue:F1} px";
         if (!_isBinding) RefreshMiniPreviews();
     }
 
