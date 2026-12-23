@@ -97,6 +97,7 @@ public sealed partial class DynamicIslandWindow : Window
         {
             if (_isShowing && _isLiquidGlassActive)
             {
+                Helpers.LiquidGlassPhysicsRenderer.EnsureWallpaperCacheLoadedAsync();
                 RefreshLiquidGlassFrame(resampleWallpaper: true);
             }
         };

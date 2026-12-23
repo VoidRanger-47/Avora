@@ -523,13 +523,13 @@ internal sealed class LiquidGlassPhysicsRenderer
 
                 // iOS 26 clarity & vibrant color transmission boost
                 var luma = 0.2126f * refR + 0.7152f * refG + 0.0722f * refB;
-                var sat = 1.22f;
+                var sat = 1.45f;
                 refR = Math.Clamp(luma + (refR - luma) * sat, 0f, 255f);
                 refG = Math.Clamp(luma + (refG - luma) * sat, 0f, 255f);
                 refB = Math.Clamp(luma + (refB - luma) * sat, 0f, 255f);
 
                 // Crisp clear-neutral iOS 26 glass veil (high transmission, NOT milky/foggy)
-                var veil = isLight ? 0.18f : 0.10f;
+                var veil = isLight ? 0.14f : 0.07f;
                 var cr = refR * (1f - veil) + 248f * veil;
                 var cg = refG * (1f - veil) + 248f * veil;
                 var cb = refB * (1f - veil) + 255f * veil;
