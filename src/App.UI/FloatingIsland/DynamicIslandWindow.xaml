@@ -25,7 +25,8 @@
             Background="#F208080A"
             BorderBrush="#36FFFFFF"
             BorderThickness="1"
-            CornerRadius="17">
+            CornerRadius="17"
+            RightTapped="IslandCapsule_RightTapped">
 
             <Grid>
                 <!-- Live Snell's-law refraction + Fresnel reflection lens (anti-aliased SDF, zero boxy borders) -->

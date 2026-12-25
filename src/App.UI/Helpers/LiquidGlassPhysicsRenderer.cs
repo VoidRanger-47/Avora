@@ -45,6 +45,7 @@ internal sealed class LiquidGlassPhysicsRenderer
     private WriteableBitmap? _bitmap;
 
     public WriteableBitmap? Bitmap => _bitmap;
+    public (byte R, byte G, byte B) LastAverageColor { get; private set; } = (28, 36, 48);
 
     /// <summary>
     /// Preloads/refreshes the user's current Windows wallpaper asynchronously into the shared cache.
@@ -197,8 +198,33 @@ internal sealed class LiquidGlassPhysicsRenderer
         }
 
         _hasBackdrop = true;
+        UpdateAverageColor(_blurBuf, renderW, renderH);
         RenderOpticalPass(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
         return true;
+    }
+
+    private void UpdateAverageColor(byte[] bgra, int w, int h)
+    {
+        if (w <= 0 || h <= 0) return;
+        var stepX = Math.Max(1, w / 16);
+        var stepY = Math.Max(1, h / 8);
+        long sr = 0, sg = 0, sb = 0, count = 0;
+        for (var y = 0; y < h; y += stepY)
+        {
+            var row = y * w * 4;
+            for (var x = 0; x < w; x += stepX)
+            {
+                var i = row + x * 4;
+                sb += bgra[i];
+                sg += bgra[i + 1];
+                sr += bgra[i + 2];
+                count++;
+            }
+        }
+        if (count > 0)
+        {
+            LastAverageColor = ((byte)(sr / count), (byte)(sg / count), (byte)(sb / count));
+        }
     }
 
     private void TryOverlayLiveWindowsToDownBuf(int screenX, int screenY, int screenW, int screenH, int dstW, int dstH)
@@ -567,21 +593,21 @@ internal sealed class LiquidGlassPhysicsRenderer
                 cg += topArc * 255f;
                 cb += topArc * 255f;
 
-                // Keep the flat text-reading interior comfortably readable even over bright wallpapers
+                // Keep the flat text-reading interior comfortably readable without crushing vivid background colors
                 if (!isLight && rimBand < 0.25f)
                 {
                     var lumOut = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb;
-                    if (lumOut > 158f)
+                    if (lumOut > 210f)
                     {
-                        var cap = 158f / lumOut;
+                        var cap = 210f / lumOut;
                         cr *= cap;
                         cg *= cap;
                         cb *= cap;
                     }
                 }
 
-                // Slightly translucent optical glass interior (0.86 dark / 0.90 light so desktop shows through cleanly!)
-                var glassAlpha = Math.Clamp(coverage * (isLight ? 0.90f : 0.86f) + rimBand * coverage * 0.14f, 0f, 1f);
+                // True translucent optical glass interior (0.68 dark / 0.74 light so live background colors shine through!)
+                var glassAlpha = Math.Clamp(coverage * (isLight ? 0.74f : 0.68f) + rimBand * coverage * 0.26f, 0f, 1f);
                 dst[oIdx] = (byte)Math.Clamp(cb * glassAlpha, 0f, 255f);
                 dst[oIdx + 1] = (byte)Math.Clamp(cg * glassAlpha, 0f, 255f);
                 dst[oIdx + 2] = (byte)Math.Clamp(cr * glassAlpha, 0f, 255f);

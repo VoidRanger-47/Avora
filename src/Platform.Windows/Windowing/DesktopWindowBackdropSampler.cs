@@ -3,20 +3,25 @@ using System.Runtime.InteropServices;
 namespace WinPersonalization.Platform.Windowing;
 
 /// <summary>
-/// Captures the live desktop application windows directly behind a floating glass rectangle
+/// Captures the exact live desktop application pixels directly behind a floating glass rectangle
 /// without hiding the floating window or using WDA_EXCLUDEFROMCAPTURE (100% screenshot-safe,
-/// zero self-capture feedback loop).
+/// zero self-capture feedback loop, exact coordinate cropping for PW_RENDERFULLCONTENT apps).
 /// </summary>
 public static class DesktopWindowBackdropSampler
 {
     private const uint GW_HWNDNEXT = 2;
     private const int DWMWA_CLOAKED = 14;
     private const uint PW_RENDERFULLCONTENT = 0x00000002;
+    private const uint SRCCOPY = 0x00CC0020;
     private const int GWL_EXSTYLE = -20;
     private const long WS_EX_TOOLWINDOW = 0x00000080L;
 
     private static readonly object ExcludedLock = new();
     private static readonly HashSet<IntPtr> ExcludedHwnds = [];
+
+    private static readonly object BufferLock = new();
+    private static byte[] s_scratch = [];
+    private static byte[] s_zero = [];
 
     public static void RegisterExcludedWindow(IntPtr hwnd)
     {
@@ -63,14 +68,14 @@ public static class DesktopWindowBackdropSampler
         var hdcScreen = GetDC(IntPtr.Zero);
         if (hdcScreen == IntPtr.Zero) return false;
 
-        var memDc = CreateCompatibleDC(hdcScreen);
-        if (memDc == IntPtr.Zero)
+        var dstDc = CreateCompatibleDC(hdcScreen);
+        if (dstDc == IntPtr.Zero)
         {
             _ = ReleaseDC(IntPtr.Zero, hdcScreen);
             return false;
         }
 
-        var bmi = new BITMAPINFO
+        var dstBmi = new BITMAPINFO
         {
             bmiHeader = new BITMAPINFOHEADER
             {
@@ -83,84 +88,124 @@ public static class DesktopWindowBackdropSampler
             }
         };
 
-        var dib = CreateDIBSection(memDc, ref bmi, 0, out var bitsPtr, IntPtr.Zero, 0);
-        if (dib == IntPtr.Zero || bitsPtr == IntPtr.Zero)
+        var dstDib = CreateDIBSection(dstDc, ref dstBmi, 0, out var dstBitsPtr, IntPtr.Zero, 0);
+        if (dstDib == IntPtr.Zero || dstBitsPtr == IntPtr.Zero)
         {
-            _ = DeleteDC(memDc);
+            _ = DeleteDC(dstDc);
             _ = ReleaseDC(IntPtr.Zero, hdcScreen);
             return false;
         }
 
-        var oldObj = SelectObject(memDc, dib);
+        var oldDstObj = SelectObject(dstDc, dstDib);
         var renderedAny = false;
 
-        try
+        lock (BufferLock)
         {
-            var byteCount = width * height * 4;
-            var scratch = new byte[byteCount];
-
-            // Draw back-to-front so topmost app window behind the Island wins.
-            for (var i = hits.Count - 1; i >= 0; i--)
+            try
             {
-                var (winHwnd, winRect) = hits[i];
+                var byteCount = width * height * 4;
+                if (s_scratch.Length != byteCount) s_scratch = new byte[byteCount];
+                if (s_zero.Length != byteCount) s_zero = new byte[byteCount];
 
-                // Clear scratch DIB to 0 before PrintWindow
-                Marshal.Copy(new byte[byteCount], 0, bitsPtr, byteCount);
-
-                _ = SetViewportOrgEx(memDc, winRect.Left - screenX, winRect.Top - screenY, IntPtr.Zero);
-                var ok = PrintWindow(winHwnd, memDc, PW_RENDERFULLCONTENT);
-                _ = SetViewportOrgEx(memDc, 0, 0, IntPtr.Zero);
-
-                if (!ok) continue;
-
-                Marshal.Copy(bitsPtr, scratch, 0, byteCount);
-
-                // Compute intersection bounds inside [0..width, 0..height]
-                var ix0 = Math.Max(0, winRect.Left - screenX);
-                var iy0 = Math.Max(0, winRect.Top - screenY);
-                var ix1 = Math.Min(width, winRect.Right - screenX);
-                var iy1 = Math.Min(height, winRect.Bottom - screenY);
-
-                // Check that PrintWindow actually painted non-empty content inside the intersection
-                var hasNonZero = false;
-                for (var y = iy0; y < iy1 && !hasNonZero; y++)
+                // Draw back-to-front so topmost app window directly behind the Island wins.
+                for (var i = hits.Count - 1; i >= 0; i--)
                 {
-                    var rowBase = y * width * 4;
-                    for (var x = ix0; x < ix1; x++)
+                    var (winHwnd, winRect) = hits[i];
+
+                    // Intersection in screen coordinates
+                    var ix0 = Math.Max(screenX, winRect.Left);
+                    var iy0 = Math.Max(screenY, winRect.Top);
+                    var ix1 = Math.Min(screenX + width, winRect.Right);
+                    var iy1 = Math.Min(screenY + height, winRect.Bottom);
+                    var iw = ix1 - ix0;
+                    var ih = iy1 - iy0;
+                    if (iw < 2 || ih < 2) continue;
+
+                    // PW_RENDERFULLCONTENT ignores SetViewportOrgEx on Chromium/Edge/WinUI 3 windows
+                    // and always renders starting at the target window's (0, 0). Capture a tight slice
+                    // from (0, 0) up to (ix1 - winRect.Left, iy1 - winRect.Top), then BitBlt the exact
+                    // sub-rectangle directly behind the Island!
+                    var srcX = Math.Max(0, ix0 - winRect.Left);
+                    var srcY = Math.Max(0, iy0 - winRect.Top);
+                    var capWinW = Math.Clamp(srcX + iw, 4, 3840);
+                    var capWinH = Math.Clamp(srcY + ih, 4, 2160);
+
+                    // Skip excessively tall bottom-of-screen crops (>600px) to keep CPU negligible
+                    if (capWinH > 640) continue;
+
+                    var winDc = CreateCompatibleDC(hdcScreen);
+                    if (winDc == IntPtr.Zero) continue;
+
+                    var winBmp = CreateCompatibleBitmap(hdcScreen, capWinW, capWinH);
+                    if (winBmp == IntPtr.Zero)
                     {
-                        var idx = rowBase + x * 4;
-                        if (scratch[idx] != 0 || scratch[idx + 1] != 0 || scratch[idx + 2] != 0 || scratch[idx + 3] != 0)
+                        _ = DeleteDC(winDc);
+                        continue;
+                    }
+
+                    var oldWinObj = SelectObject(winDc, winBmp);
+                    try
+                    {
+                        // Render target window's top-left slice [0..capWinW, 0..capWinH]
+                        var ok = PrintWindow(winHwnd, winDc, PW_RENDERFULLCONTENT);
+                        if (!ok) continue;
+
+                        // Clear dst DIB slice before BitBlt
+                        Marshal.Copy(s_zero, 0, dstBitsPtr, byteCount);
+
+                        var dstX = ix0 - screenX;
+                        var dstY = iy0 - screenY;
+                        _ = BitBlt(dstDc, dstX, dstY, iw, ih, winDc, srcX, srcY, SRCCOPY);
+                        Marshal.Copy(dstBitsPtr, s_scratch, 0, byteCount);
+
+                        // Verify we actually captured non-empty pixels inside the intersection
+                        var hasNonZero = false;
+                        for (var y = dstY; y < dstY + ih && !hasNonZero; y++)
                         {
-                            hasNonZero = true;
-                            break;
+                            var rowBase = y * width * 4;
+                            for (var x = dstX; x < dstX + iw; x++)
+                            {
+                                var idx = rowBase + x * 4;
+                                if (s_scratch[idx] != 0 || s_scratch[idx + 1] != 0 || s_scratch[idx + 2] != 0)
+                                {
+                                    hasNonZero = true;
+                                    break;
+                                }
+                            }
                         }
+
+                        if (!hasNonZero) continue;
+
+                        for (var y = dstY; y < dstY + ih; y++)
+                        {
+                            var rowBase = y * width * 4;
+                            for (var x = dstX; x < dstX + iw; x++)
+                            {
+                                var idx = rowBase + x * 4;
+                                dstBgra[idx] = s_scratch[idx];
+                                dstBgra[idx + 1] = s_scratch[idx + 1];
+                                dstBgra[idx + 2] = s_scratch[idx + 2];
+                                dstBgra[idx + 3] = 255;
+                            }
+                        }
+
+                        renderedAny = true;
                     }
-                }
-
-                if (!hasNonZero) continue;
-
-                for (var y = iy0; y < iy1; y++)
-                {
-                    var rowBase = y * width * 4;
-                    for (var x = ix0; x < ix1; x++)
+                    finally
                     {
-                        var idx = rowBase + x * 4;
-                        dstBgra[idx] = scratch[idx];
-                        dstBgra[idx + 1] = scratch[idx + 1];
-                        dstBgra[idx + 2] = scratch[idx + 2];
-                        dstBgra[idx + 3] = 255;
+                        _ = SelectObject(winDc, oldWinObj);
+                        _ = DeleteObject(winBmp);
+                        _ = DeleteDC(winDc);
                     }
                 }
-
-                renderedAny = true;
             }
-        }
-        finally
-        {
-            _ = SelectObject(memDc, oldObj);
-            _ = DeleteObject(dib);
-            _ = DeleteDC(memDc);
-            _ = ReleaseDC(IntPtr.Zero, hdcScreen);
+            finally
+            {
+                _ = SelectObject(dstDc, oldDstObj);
+                _ = DeleteObject(dstDib);
+                _ = DeleteDC(dstDc);
+                _ = ReleaseDC(IntPtr.Zero, hdcScreen);
+            }
         }
 
         return renderedAny;
@@ -200,7 +245,6 @@ public static class DesktopWindowBackdropSampler
                             r.Bottom > screenY && r.Top < bottom &&
                             (r.Right - r.Left) >= 40 && (r.Bottom - r.Top) >= 24)
                         {
-                            // Skip Windows desktop host / shell tray / invisible input windows
                             var cls = GetWindowClassName(hwnd);
                             if (cls is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Windows.UI.Core.CoreWindow"))
                             {
@@ -301,6 +345,9 @@ public static class DesktopWindowBackdropSampler
     private static extern bool DeleteDC(IntPtr hdc);
 
     [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
+
+    [DllImport("gdi32.dll")]
     private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFO pbmi, uint usage, out IntPtr ppvBits, IntPtr hSection, uint offset);
 
     [DllImport("gdi32.dll")]
@@ -312,5 +359,5 @@ public static class DesktopWindowBackdropSampler
 
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetViewportOrgEx(IntPtr hdc, int x, int y, IntPtr lppt);
+    private static extern bool BitBlt(IntPtr hdc, int x, int y, int cx, int cy, IntPtr hdcSrc, int x1, int y1, uint rop);
 }

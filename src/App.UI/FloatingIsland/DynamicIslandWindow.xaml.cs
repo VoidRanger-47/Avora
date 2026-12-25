@@ -39,6 +39,7 @@ public sealed partial class DynamicIslandWindow : Window
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
     private float _liquidLightX = -0.58f;
     private float _liquidLightY = -0.68f;
+    private (byte R, byte G, byte B) _lastAppliedBgAvg = (28, 36, 48);
 
     private static readonly string[] CompactLenses = ["Clock", "Media", "Vitals", "Focus", "Weather"];
     private static readonly string[] ExpandedTabs = ["Live", "Mixer", "Files", "Stats", "Tools"];
@@ -254,10 +255,10 @@ public sealed partial class DynamicIslandWindow : Window
     {
         _outsideClickHook ??= FloatingWindowHelper.AttachOutsideClickDetector(
             _hwnd,
-            () => _isExpanded && !_isDragOverActive && (DateTimeOffset.UtcNow - _expandedAtUtc).TotalMilliseconds >= 180,
+            () => _isExpanded && !_effectiveConfig.PinExpanded && !_isDragOverActive && (DateTimeOffset.UtcNow - _expandedAtUtc).TotalMilliseconds >= 180,
             () => DispatcherQueue.TryEnqueue(() =>
             {
-                if (_isExpanded && !_isDragOverActive)
+                if (_isExpanded && !_effectiveConfig.PinExpanded && !_isDragOverActive)
                 {
                     _service.ToggleExpanded(false);
                 }
@@ -817,6 +818,42 @@ public sealed partial class DynamicIslandWindow : Window
         {
             LiquidLensImage.Source = bmp;
         }
+
+        if (ok)
+        {
+            ApplyAdaptiveGlassTint(_liquidRenderer.LastAverageColor, isLight);
+        }
+    }
+
+    private void ApplyAdaptiveGlassTint((byte R, byte G, byte B) avg, bool isLight)
+    {
+        var delta = Math.Abs(avg.R - _lastAppliedBgAvg.R)
+                  + Math.Abs(avg.G - _lastAppliedBgAvg.G)
+                  + Math.Abs(avg.B - _lastAppliedBgAvg.B);
+        if (delta < 8) return;
+        _lastAppliedBgAvg = avg;
+
+        // Subtle luminous adaptive tint matching the live window/wallpaper color directly behind the Island
+        var tintColor = Color.FromArgb(isLight ? (byte)76 : (byte)88, avg.R, avg.G, avg.B);
+        var edgeColor = Color.FromArgb(isLight ? (byte)130 : (byte)120,
+            (byte)Math.Min(255, avg.R + 48),
+            (byte)Math.Min(255, avg.G + 48),
+            (byte)Math.Min(255, avg.B + 48));
+
+        CompactIdleDateBadge.Background = new SolidColorBrush(tintColor);
+        CompactIdleDateBadge.BorderBrush = new SolidColorBrush(edgeColor);
+        CompactIdleDateBadge.BorderThickness = new Thickness(0.8);
+
+        LiquidMeniscusOverlay.Background = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = Color.FromArgb(isLight ? (byte)64 : (byte)54, avg.R, avg.G, avg.B), Offset = 0.0 },
+                new GradientStop { Color = Color.FromArgb(0, avg.R, avg.G, avg.B), Offset = 1.0 }
+            }
+        };
     }
 
     private void EvaluateSuppression()
@@ -1573,7 +1610,7 @@ public sealed partial class DynamicIslandWindow : Window
     private void RestartAutoCollapseTimer()
     {
         _autoCollapseTimer.Stop();
-        if (_isExpanded && _effectiveConfig.AutoCollapseSeconds > 0)
+        if (_isExpanded && !_effectiveConfig.PinExpanded && _effectiveConfig.AutoCollapseSeconds > 0)
         {
             _autoCollapseTimer.Interval = TimeSpan.FromSeconds(_effectiveConfig.AutoCollapseSeconds);
             _autoCollapseTimer.Start();
@@ -1625,7 +1662,26 @@ public sealed partial class DynamicIslandWindow : Window
             }
             default:
             {
-                CompactIdleDateText.Text = now.ToString("ddd d");
+                ApplyClockCharacterVisual(_effectiveConfig.ClockCharacter);
+                var media = _service.MediaProvider.Current;
+                if (_effectiveConfig.ShowLyricsInCompact && media.HasActiveSession && media.IsPlaying)
+                {
+                    var (_, curr, _, hasLyrics) = LrcLyricsHelper.GetThreeLineTriplet(GetLiveMediaPosition(media));
+                    CompactTitleText.Text = hasLyrics && !string.IsNullOrWhiteSpace(curr) ? curr : media.Title;
+                    CompactIdleDateText.Text = "LYRIC";
+                    break;
+                }
+
+                if (_effectiveConfig.ShowWeatherInCompact)
+                {
+                    var cityTemp = App.Services.DesktopShell?.CurrentShellSettings.WeatherTempLabel ?? "26°";
+                    CompactIdleDateText.Text = cityTemp;
+                }
+                else
+                {
+                    CompactIdleDateText.Text = now.ToString("ddd d");
+                }
+
                 if (_service.FocusEngine.IsActive)
                 {
                     CompactTitleText.Text = $"Focus • {timeStr}";
@@ -1638,6 +1694,175 @@ public sealed partial class DynamicIslandWindow : Window
                 break;
             }
         }
+    }
+
+    private void ApplyClockCharacterVisual(string? character)
+    {
+        switch (character)
+        {
+            case "SkyCat":
+                CompactIdleOrbOuter.Background = new SolidColorBrush(Color.FromArgb(255, 24, 32, 68));
+                CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(Color.FromArgb(200, 147, 197, 253));
+                CompactIdleOrbInner.Width = 7; CompactIdleOrbInner.Height = 7;
+                CompactIdleOrbInner.CornerRadius = new CornerRadius(3.5);
+                CompactIdleOrbInner.Background = new SolidColorBrush(Color.FromArgb(255, 253, 224, 71));
+                break;
+
+            case "AuroraPlanet":
+                CompactIdleOrbOuter.Background = new SolidColorBrush(Color.FromArgb(255, 42, 24, 68));
+                CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(Color.FromArgb(220, 196, 181, 253));
+                CompactIdleOrbInner.Width = 10; CompactIdleOrbInner.Height = 4;
+                CompactIdleOrbInner.CornerRadius = new CornerRadius(2);
+                CompactIdleOrbInner.Background = new SolidColorBrush(Color.FromArgb(255, 103, 232, 249));
+                break;
+
+            case "Astronaut":
+                CompactIdleOrbOuter.Background = new SolidColorBrush(Color.FromArgb(255, 232, 238, 248));
+                CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(Color.FromArgb(200, 148, 163, 184));
+                CompactIdleOrbInner.Width = 9; CompactIdleOrbInner.Height = 6;
+                CompactIdleOrbInner.CornerRadius = new CornerRadius(3);
+                CompactIdleOrbInner.Background = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11));
+                break;
+
+            case "BlackHole":
+                CompactIdleOrbOuter.Background = new SolidColorBrush(Color.FromArgb(255, 8, 8, 12));
+                CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(Color.FromArgb(230, 251, 146, 60));
+                CompactIdleOrbInner.Width = 8; CompactIdleOrbInner.Height = 8;
+                CompactIdleOrbInner.CornerRadius = new CornerRadius(4);
+                CompactIdleOrbInner.Background = new SolidColorBrush(Color.FromArgb(255, 4, 4, 6));
+                break;
+
+            default:
+                CompactIdleOrbInner.Width = 6; CompactIdleOrbInner.Height = 6;
+                CompactIdleOrbInner.CornerRadius = new CornerRadius(3);
+                break;
+        }
+    }
+
+    private void IslandCapsule_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+
+        var pinItem = new ToggleMenuFlyoutItem
+        {
+            Text = "Pin expanded",
+            IsChecked = _effectiveConfig.PinExpanded
+        };
+        pinItem.Click += (_, _) =>
+        {
+            _effectiveConfig.PinExpanded = pinItem.IsChecked;
+            if (_effectiveConfig.PinExpanded)
+            {
+                _autoCollapseTimer.Stop();
+            }
+            else if (_isExpanded)
+            {
+                RestartAutoCollapseTimer();
+            }
+        };
+        flyout.Items.Add(pinItem);
+
+        var lyricsItem = new ToggleMenuFlyoutItem
+        {
+            Text = "Show lyrics on collapsed pill",
+            IsChecked = _effectiveConfig.ShowLyricsInCompact
+        };
+        lyricsItem.Click += (_, _) =>
+        {
+            _effectiveConfig.ShowLyricsInCompact = lyricsItem.IsChecked;
+            RefreshCompactIdleLabel();
+        };
+        flyout.Items.Add(lyricsItem);
+
+        var weatherItem = new ToggleMenuFlyoutItem
+        {
+            Text = "Show weather on collapsed pill",
+            IsChecked = _effectiveConfig.ShowWeatherInCompact
+        };
+        weatherItem.Click += (_, _) =>
+        {
+            _effectiveConfig.ShowWeatherInCompact = weatherItem.IsChecked;
+            RefreshCompactIdleLabel();
+        };
+        flyout.Items.Add(weatherItem);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        // Clock characters submenu (Windhawk v1.5.1 inspired)
+        var charSub = new MenuFlyoutSubItem { Text = "Clock character" };
+        foreach (var (label, key) in new[] { ("Minimal", "Minimal"), ("Sky Cat", "SkyCat"), ("Aurora Planet", "AuroraPlanet"), ("Astronaut", "Astronaut"), ("Black Hole", "BlackHole") })
+        {
+            var item = new ToggleMenuFlyoutItem
+            {
+                Text = label,
+                IsChecked = string.Equals(_effectiveConfig.ClockCharacter, key, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) =>
+            {
+                _effectiveConfig.ClockCharacter = key;
+                ApplyAppearance();
+                RefreshCompactIdleLabel();
+            };
+            charSub.Items.Add(item);
+        }
+        flyout.Items.Add(charSub);
+
+        // Quick Look Style submenu
+        var styleSub = new MenuFlyoutSubItem { Text = "Theme preset" };
+        foreach (var (label, preset) in new[]
+        {
+            ("Liquid Glass", ShellStylePreset.Glass),
+            ("Monochrome", ShellStylePreset.Nothing),
+            ("Material", ShellStylePreset.Material),
+            ("Arcade", ShellStylePreset.Arcade),
+            ("Neo", ShellStylePreset.Neo),
+            ("Matte", ShellStylePreset.Matte),
+            ("Windows 11", ShellStylePreset.Windows11),
+            ("Warm Stone", ShellStylePreset.WabiSabi),
+            ("Forest Amber", ShellStylePreset.ForestAmber)
+        })
+        {
+            var item = new MenuFlyoutItem { Text = label };
+            item.Click += async (_, _) =>
+            {
+                if (App.Services.DesktopShell is not null)
+                {
+                    await App.Services.DesktopShell.ApplyLookStyleAsync(preset);
+                }
+            };
+            styleSub.Items.Add(item);
+        }
+        flyout.Items.Add(styleSub);
+
+        // Lyrics sync submenu
+        var syncSub = new MenuFlyoutSubItem { Text = "Lyrics sync" };
+        foreach (var (label, delta) in new[] { ("-0.50s", -0.50), ("-0.20s", -0.20), ("Reset (0.00s)", 0.0), ("+0.20s", 0.20), ("+0.50s", 0.50) })
+        {
+            var item = new MenuFlyoutItem { Text = label };
+            item.Click += (_, _) =>
+            {
+                if (delta == 0.0)
+                {
+                    LrcLyricsHelper.NudgeOffset(-LrcLyricsHelper.SyncOffset.TotalSeconds);
+                }
+                else
+                {
+                    LrcLyricsHelper.NudgeOffset(delta);
+                }
+                RenderInlineLyrics(GetLiveMediaPosition(_service.MediaProvider.Current));
+            };
+            syncSub.Items.Add(item);
+        }
+        flyout.Items.Add(syncSub);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var hideItem = new MenuFlyoutItem { Text = "Hide Island" };
+        hideItem.Click += async (_, _) => await _service.SetIslandVisibleAsync(false);
+        flyout.Items.Add(hideItem);
+
+        flyout.ShowAt(IslandCapsule, e.GetPosition(IslandCapsule));
     }
 
     private void SwitchExpandedTab(string tab)

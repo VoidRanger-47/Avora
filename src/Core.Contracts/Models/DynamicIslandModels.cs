@@ -176,6 +176,12 @@ public sealed class DynamicIslandConfig
 
     // Behavior & Reliability
     public bool AlwaysOnTop { get; set; } = true;
+    public bool PinExpanded { get; set; }
+    public bool ShowLyricsInCompact { get; set; }
+    public bool ShowWeatherInCompact { get; set; }
+    public string ClockCharacter { get; set; } = "Minimal";
+    public bool ReactToClock { get; set; } = true;
+    public int LyricsSyncOffsetMs { get; set; }
     public bool AutoHideWhenIdle { get; set; }
     public bool ExpandOnHover { get; set; } = true;
     public int AutoCollapseSeconds { get; set; } = 8;
