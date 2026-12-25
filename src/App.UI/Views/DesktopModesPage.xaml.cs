@@ -830,15 +830,8 @@ public sealed partial class DesktopModesPage : Page
         _ => "\uE8F1"
     };
 
-    private static Brush ResolveThemeBrush(string key, Color fallback)
-    {
-        if (Application.Current.Resources.TryGetValue(key, out var val) && val is Brush brush)
-        {
-            return brush;
-        }
-
-        return new SolidColorBrush(fallback);
-    }
+    private Brush ResolveThemeBrush(string key, Color fallback) =>
+        Helpers.ThemeResourceHelper.ResolveBrush(this, key, new SolidColorBrush(fallback));
 }
 
 public sealed class DesktopModeCardItem

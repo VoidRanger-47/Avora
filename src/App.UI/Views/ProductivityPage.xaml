@@ -10,7 +10,7 @@
         <helpers:HexToBrushConverter x:Key="HexToBrushConverter" />
     </Page.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
 
             <!-- Header -->

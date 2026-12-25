@@ -5,7 +5,7 @@
     xmlns:controls="using:WinPersonalization.App.Controls"
     xmlns:local="using:WinPersonalization.App.Views">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
 
             <!-- Header -->
@@ -127,7 +127,9 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Button
                                     x:Name="LaunchToggleButton"
-                                    Style="{StaticResource AccentButtonStyle}"
+                                    Style="{StaticResource StudioPrimaryButtonStyle}"
+                                    Padding="12,6"
+                                    CornerRadius="7"
                                     Content="Launch Live Widget"
                                     Click="LaunchToggleButton_Click" />
                                 <Button
@@ -197,13 +199,13 @@
                             <TextBox
                                 x:Name="CustomBgTextBox"
                                 Header="Custom Background Hex (when Follow Theme is Off)"
-                                PlaceholderText="#0D2D23"
+                                PlaceholderText="#181B22"
                                 LostFocus="CustomColorBox_LostFocus" />
                             <TextBox
                                 x:Name="CustomAccentTextBox"
                                 Grid.Column="1"
                                 Header="Custom Accent Hex (when Follow Theme is Off)"
-                                PlaceholderText="#A55704"
+                                PlaceholderText="#5E8BFF"
                                 LostFocus="CustomColorBox_LostFocus" />
                         </Grid>
 

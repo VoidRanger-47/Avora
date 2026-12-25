@@ -71,15 +71,6 @@ public sealed partial class CapabilityBadge : UserControl
         LabelText.Text = string.IsNullOrWhiteSpace(CustomText) ? defaultLabel : CustomText;
     }
 
-    private bool TryGetThemeBrush(string key, out Brush? brush)
-    {
-        if (Application.Current.Resources.TryGetValue(key, out var val) && val is Brush b)
-        {
-            brush = b;
-            return true;
-        }
-
-        brush = null;
-        return false;
-    }
+    private bool TryGetThemeBrush(string key, out Brush? brush) =>
+        Helpers.ThemeResourceHelper.TryResolveBrush(this, key, out brush);
 }

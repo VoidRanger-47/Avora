@@ -982,7 +982,7 @@ public sealed partial class DynamicIslandWindow : Window
             : Visibility.Collapsed;
 
         var hasGlyphOrArt = primary is not null || _service.FocusEngine.IsActive || _compactLensIndex > 0;
-        _ = UpdateThumbnailAsync(CompactThumbBorder, CompactThumbImage, CompactGlyphIcon, CompactIdleOrbOuter, hasGlyphOrArt, primary?.Kind == ActivityKind.Music ? media.ThumbnailBytes : null);
+        _ = UpdateThumbnailAsync(CompactThumbBorder, null, CompactGlyphIcon, CompactIdleOrbOuter, hasGlyphOrArt, primary?.Kind == ActivityKind.Music ? media.ThumbnailBytes : null);
 
         if (_isExpanded) RefreshExpandedContent();
     }
@@ -1451,7 +1451,7 @@ public sealed partial class DynamicIslandWindow : Window
         UpdateMediaProgressWidth(frac);
     }
 
-    private async Task UpdateThumbnailAsync(Border container, Image image, FontIcon fallbackIcon, Border idleOrb, bool hasGlyphOrArt, byte[]? bytes)
+    private async Task UpdateThumbnailAsync(Border container, Image? image, FontIcon fallbackIcon, Border idleOrb, bool hasGlyphOrArt, byte[]? bytes)
     {
         if (bytes is null || bytes.Length == 0)
         {
@@ -1471,7 +1471,18 @@ public sealed partial class DynamicIslandWindow : Window
                 idleOrb.Visibility = hasGlyphOrArt ? Visibility.Collapsed : Visibility.Visible;
                 return;
             }
-            image.Source = bmp;
+            if (image is not null)
+            {
+                image.Source = bmp;
+            }
+            else
+            {
+                container.Background = new ImageBrush
+                {
+                    ImageSource = bmp,
+                    Stretch = Stretch.UniformToFill
+                };
+            }
             container.Visibility = Visibility.Visible;
             fallbackIcon.Visibility = Visibility.Collapsed;
             idleOrb.Visibility = Visibility.Collapsed;

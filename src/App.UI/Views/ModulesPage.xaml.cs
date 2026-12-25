@@ -213,8 +213,9 @@ public sealed partial class ModulesPage : Page
 
     private void OrbGaugeThicknessSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
+        if (OrbGaugeThicknessValueText is null) return;
         OrbGaugeThicknessValueText.Text = $"{e.NewValue:F1} px";
-        if (!_isBinding) RefreshMiniPreviews();
+        if (IsLoaded && !_isBinding) RefreshMiniPreviews();
     }
 
     private static void SelectByTag(ComboBox combo, string? tag)

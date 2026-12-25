@@ -5,7 +5,7 @@
     xmlns:controls="using:WinPersonalization.App.Controls"
     xmlns:local="using:WinPersonalization.App.Views">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
             <!-- Header -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -24,7 +24,7 @@
 
             <controls:PhaseStatusBanner
                 Title="Local-First Connected Device Registry"
-                PhaseLabel="Phase 6 • Explicit LAN Permissions"
+                PhaseLabel="Explicit LAN Permissions"
                 Description="Bluetooth Classic and BLE devices are queried live from Windows. Remote Android client transport (clipboard sync, file transfer, notification mirror) requires the companion app over local LAN; zero silent sync runs in the background." />
 
             <!-- Live Bluetooth Peripherals -->
@@ -86,7 +86,7 @@
                             <TextBlock Text="Opt-In Local LAN Companion Listener" Style="{StaticResource StudioSectionTitleStyle}" />
                             <TextBlock
                                 x:Name="LanServerStatusText"
-                                Text="Idle — off by default until explicitly enabled. Authenticates paired devices using HMAC-SHA256 challenge proofs."
+                                Text="Idle &#x2014; off by default until explicitly enabled. Authenticates paired devices using HMAC-SHA256 challenge proofs."
                                 Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
                         <controls:CapabilityBadge Grid.Column="1" Tier="OfficialApi" CustomText="HMAC-SHA256 TCP" />

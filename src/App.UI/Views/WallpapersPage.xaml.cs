@@ -94,6 +94,14 @@ public sealed partial class WallpapersPage : Page
         RuleEndTimePicker.Time = new TimeSpan(7, 0, 0);
 
         Loaded += WallpapersPage_Loaded;
+        ActualThemeChanged += (_, _) =>
+        {
+            if (IsLoaded)
+            {
+                BuildGenrePills();
+                RenderGalleryCards();
+            }
+        };
     }
 
     private async void WallpapersPage_Loaded(object sender, RoutedEventArgs e)
@@ -137,7 +145,7 @@ public sealed partial class WallpapersPage : Page
         NextPlaylistItemButton.IsEnabled = hasWallpaper;
         AnimatedEngineNoteText.Text = _wallpaperEngine?.IsAnimatedEngineAvailable == true
             ? "Animated / shader wallpaper engine active."
-            : "Animated / shader wallpapers: disabled in Phase 3 (static Win32 SPI_SETDESKWALLPAPER active).";
+            : "Static desktop wallpaper engine active (animated shader wallpapers coming soon).";
 
         var hasScheduler = _themeScheduler is not null;
         SaveRuleButton.IsEnabled = hasScheduler;
@@ -767,14 +775,15 @@ public sealed partial class WallpapersPage : Page
 
             if (isSelected)
             {
-                pill.Style = (Style)Application.Current.Resources["StudioPrimaryButtonStyle"];
+                pill.Style = ThemeResourceHelper.ResolveStyle("StudioPrimaryButtonStyle");
                 pill.Padding = new Thickness(11, 5, 11, 5);
                 pill.CornerRadius = new CornerRadius(14);
             }
             else
             {
-                pill.Background = (Brush)Application.Current.Resources["StudioSurfaceSubtleBrush"];
-                pill.BorderBrush = (Brush)Application.Current.Resources["StudioCardBorderBrush"];
+                pill.Background = ThemeResourceHelper.ResolveBrush(this, "StudioSurfaceSubtleBrush");
+                pill.Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextPrimaryBrush");
+                pill.BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush");
                 pill.BorderThickness = new Thickness(1);
             }
 
@@ -826,7 +835,9 @@ public sealed partial class WallpapersPage : Page
 
             var card = new Border
             {
-                Style = (Style)Application.Current.Resources["StudioElevatedCardStyle"],
+                Style = ThemeResourceHelper.ResolveStyle("StudioElevatedCardStyle"),
+                Background = ThemeResourceHelper.ResolveBrush(this, "StudioSurfaceElevatedBrush"),
+                BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush"),
                 Padding = new Thickness(12)
             };
 
@@ -839,7 +850,7 @@ public sealed partial class WallpapersPage : Page
             {
                 Height = 112,
                 CornerRadius = new CornerRadius(6),
-                BorderBrush = (Brush)Application.Current.Resources["StudioCardBorderBrush"],
+                BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush"),
                 BorderThickness = new Thickness(1),
                 Background = new LinearGradientBrush
                 {
@@ -897,7 +908,8 @@ public sealed partial class WallpapersPage : Page
             var titleText = new TextBlock
             {
                 Text = entry.Name,
-                Style = (Style)Application.Current.Resources["StudioBodyStrongStyle"],
+                Style = ThemeResourceHelper.ResolveStyle("StudioBodyStrongStyle"),
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextPrimaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             Grid.SetColumn(titleText, 0);
@@ -907,14 +919,17 @@ public sealed partial class WallpapersPage : Page
             {
                 Padding = new Thickness(6, 2, 6, 2),
                 CornerRadius = new CornerRadius(4),
-                Background = (Brush)Application.Current.Resources["StudioSurfaceSubtleBrush"],
+                Background = ThemeResourceHelper.ResolveBrush(this, "StudioSurfaceSubtleBrush"),
+                BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush"),
+                BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center
             };
             genreTag.Child = new TextBlock
             {
                 Text = entry.Genre,
                 FontSize = 10,
-                Foreground = (Brush)Application.Current.Resources["StudioTextSecondaryBrush"]
+                FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextSecondaryBrush")
             };
             Grid.SetColumn(genreTag, 1);
             titleRow.Children.Add(genreTag);
@@ -923,7 +938,8 @@ public sealed partial class WallpapersPage : Page
             stack.Children.Add(new TextBlock
             {
                 Text = entry.Subtitle,
-                Style = (Style)Application.Current.Resources["StudioCaptionStyle"],
+                Style = ThemeResourceHelper.ResolveStyle("StudioCaptionStyle"),
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextMutedBrush"),
                 MaxLines = 2,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Height = 32
@@ -937,7 +953,9 @@ public sealed partial class WallpapersPage : Page
             var applyBtn = new Button
             {
                 Content = "Apply 4K",
-                Style = (Style)Application.Current.Resources["StudioPrimaryButtonStyle"],
+                Style = ThemeResourceHelper.ResolveStyle("StudioPrimaryButtonStyle"),
+                Background = ThemeResourceHelper.ResolveBrush(this, "StudioPrimaryButtonBgBrush"),
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioPrimaryButtonFgBrush"),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(8, 6, 8, 6),
                 CornerRadius = new CornerRadius(8),

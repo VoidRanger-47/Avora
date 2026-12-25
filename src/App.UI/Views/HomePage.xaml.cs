@@ -16,6 +16,7 @@ public sealed partial class HomePage : Page
         InitializeComponent();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
+        ActualThemeChanged += (_, _) => UpdateModeSegmentHighlight();
     }
 
     private async void OnPageLoaded(object sender, RoutedEventArgs e)
@@ -81,13 +82,16 @@ public sealed partial class HomePage : Page
         HomePreviewControl.RefreshVisuals();
     }
 
+    private Microsoft.UI.Xaml.Media.Brush ResolveThemeBrush(string key) =>
+        Helpers.ThemeResourceHelper.ResolveBrush(this, key);
+
     private void UpdateModeSegmentHighlight()
     {
         var current = App.Services.AppearanceService.CurrentThemeMode;
-        var activeBg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["StudioPrimaryButtonBgBrush"];
-        var activeFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["StudioPrimaryButtonFgBrush"];
+        var activeBg = ResolveThemeBrush("StudioPrimaryButtonBgBrush");
+        var activeFg = ResolveThemeBrush("StudioPrimaryButtonFgBrush");
         var idleBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var idleFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["StudioTextSecondaryBrush"];
+        var idleFg = ResolveThemeBrush("StudioTextSecondaryBrush");
 
         void StyleBtn(Button btn, bool selected)
         {
@@ -166,7 +170,7 @@ public sealed partial class HomePage : Page
 
     private void HomeRootStack_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var narrow = e.NewSize.Width > 0 && e.NewSize.Width < 740;
+        var narrow = e.NewSize.Width > 0 && e.NewSize.Width < 840;
         HomeRootStack.Padding = narrow ? new Thickness(20, 18, 20, 32) : new Thickness(36, 26, 36, 44);
 
         if (narrow)

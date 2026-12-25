@@ -5,14 +5,14 @@
     xmlns:controls="using:WinPersonalization.App.Controls"
     xmlns:views="using:WinPersonalization.App.Views">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="20" MaxWidth="1360">
 
             <!-- Header -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Spacing="12">
                 <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="Desktop Modes &amp; Layout Studio" Style="{StaticResource StudioPageTitleStyle}" />
+                        <TextBlock Text="Desktop Modes &amp; Layout Studio" Style="{StaticResource StudioPageTitleStyle}" TextWrapping="Wrap" />
                         <Border
                             Padding="10,4"
                             CornerRadius="4"
@@ -31,13 +31,15 @@
                         Style="{StaticResource StudioBodySecondaryStyle}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Content="Refresh All" Click="RefreshAll_Click" />
-                    <Button Content="Import Mode" Click="ImportMode_Click" />
-                    <Button Content="Evaluate Time Trigger" Click="EvaluateTimeTrigger_Click" />
-                    <Button Style="{StaticResource AccentButtonStyle}" Content="Quick Snapshot" Click="QuickSnapshot_Click" />
-                </StackPanel>
-            </Grid>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{StaticResource StudioPrimaryButtonStyle}" Content="Quick Snapshot" Padding="14,6" CornerRadius="7" Click="QuickSnapshot_Click" />
+                        <Button Content="Evaluate Time Trigger" Padding="12,6" CornerRadius="7" Click="EvaluateTimeTrigger_Click" />
+                        <Button Content="Import Mode" Padding="12,6" CornerRadius="7" Click="ImportMode_Click" />
+                        <Button Content="Refresh All" Padding="12,6" CornerRadius="7" Click="RefreshAll_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </StackPanel>
 
             <InfoBar
                 x:Name="StatusInfoBar"
@@ -64,31 +66,18 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- Left: Mode Cards Grid -->
-                        <GridView
+                        <!-- Left: Mode Cards List (ItemsControl avoids ItemsWrapGrid uniform-height clipping) -->
+                        <ItemsControl
                             x:Name="ModesGridView"
-                            Grid.Column="0"
-                            SelectionMode="None"
-                            IsItemClickEnabled="False"
-                            ScrollViewer.VerticalScrollMode="Disabled"
-                            ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                            <GridView.ItemsPanel>
+                            Grid.Column="0">
+                            <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <ItemsWrapGrid Orientation="Horizontal" />
+                                    <StackPanel Spacing="10" />
                                 </ItemsPanelTemplate>
-                            </GridView.ItemsPanel>
-                            <GridView.ItemContainerStyle>
-                                <Style TargetType="GridViewItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Margin" Value="0,0,10,10" />
-                                    <Setter Property="Padding" Value="0" />
-                                </Style>
-                            </GridView.ItemContainerStyle>
-                            <GridView.ItemTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="views:DesktopModeCardItem">
                                     <Border
-                                        Width="350"
                                         Padding="14"
                                         CornerRadius="8"
                                         Background="{ThemeResource StudioSurfaceElevatedBrush}"
@@ -149,28 +138,38 @@
 
                                             <TextBlock Text="{x:Bind ConfigSummary}" Style="{StaticResource StudioMonoValueStyle}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{x:Bind BehaviorSummary}" Style="{StaticResource StudioCaptionStyle}" />
-                                            <TextBlock Text="{x:Bind TriggerSummary}" Style="{StaticResource StudioCaptionStyle}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind TriggerSummary}" Style="{StaticResource StudioCaptionStyle}" TextWrapping="NoWrap" MaxLines="1" TextTrimming="CharacterEllipsis" />
 
                                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
                                                 <Button
-                                                    Style="{StaticResource AccentButtonStyle}"
+                                                    Style="{StaticResource StudioPrimaryButtonStyle}"
+                                                    Padding="12,5"
+                                                    CornerRadius="6"
                                                     Content="Activate Mode"
                                                     Tag="{x:Bind Id}"
                                                     Click="ActivateMode_Click" />
                                                 <Button
                                                     Content="Edit"
+                                                    Padding="10,5"
+                                                    CornerRadius="6"
                                                     Tag="{x:Bind Id}"
                                                     Click="EditMode_Click" />
                                                 <Button
                                                     Content="Duplicate"
+                                                    Padding="10,5"
+                                                    CornerRadius="6"
                                                     Tag="{x:Bind Id}"
                                                     Click="DuplicateMode_Click" />
                                                 <Button
                                                     Content="Share"
+                                                    Padding="10,5"
+                                                    CornerRadius="6"
                                                     Tag="{x:Bind Id}"
                                                     Click="ShareMode_Click" />
                                                 <Button
                                                     Content="Delete"
+                                                    Padding="10,5"
+                                                    CornerRadius="6"
                                                     Tag="{x:Bind Id}"
                                                     Visibility="{x:Bind DeleteVisibility}"
                                                     Click="DeleteMode_Click" />
@@ -178,15 +177,15 @@
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
-                            </GridView.ItemTemplate>
-                        </GridView>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
                         <!-- Right: Custom Mode Creator & Automatic Trigger Configuration -->
                         <Border Grid.Column="1" Style="{StaticResource StudioElevatedCardStyle}" VerticalAlignment="Top">
                             <StackPanel Spacing="10">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock x:Name="ModeEditorHeaderText" Text="Custom Mode &amp; Trigger Editor" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Content="New Custom Mode" Click="NewMode_Click" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBlock x:Name="ModeEditorHeaderText" Text="Custom Mode Editor" Style="{StaticResource StudioBodyStrongStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1" Content="+ New Mode" Padding="10,5" CornerRadius="6" Click="NewMode_Click" />
                                 </Grid>
 
                                 <TextBox x:Name="ModeNameBox" Header="Mode Name" PlaceholderText="e.g. Deep Research" />
@@ -261,7 +260,7 @@
                         <StackPanel Spacing="2">
                             <TextBlock Text="Window Layout Studio" Style="{StaticResource StudioSectionTitleStyle}" />
                             <TextBlock
-                                Text="Tile visible non-minimized user windows across monitor work areas using normalized 0.0–1.0 coordinates. Protected Windows shell surfaces are never touched."
+                                Text="Tile visible non-minimized user windows across monitor work areas using normalized 0.0&#x2013;1.0 coordinates. Protected Windows shell surfaces are never touched."
                                 Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
                         <controls:CapabilityBadge Grid.Column="1" Tier="OfficialApi" CustomText="Win32 EnumWindows + SetWindowPos" />
@@ -333,7 +332,7 @@
 
                                 <!-- Proportional Monitor Canvas Preview -->
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Normalized Monitor Preview (0.0 – 1.0 Work Area)" Style="{StaticResource StudioCaptionStyle}" />
+                                    <TextBlock Text="Normalized Monitor Preview (0.0 &#x2013; 1.0 Work Area)" Style="{StaticResource StudioCaptionStyle}" />
                                     <Border
                                         Width="320"
                                         Height="168"

@@ -12,7 +12,7 @@
         </Grid.RowDefinitions>
 
         <!-- Studio Header Toolbar -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Row="0" Spacing="12">
             <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <TextBlock Text="Theme Studio" Style="{StaticResource StudioPageTitleStyle}" />
@@ -34,21 +34,23 @@
                     Style="{StaticResource StudioBodySecondaryStyle}" />
             </StackPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Content="Dynamic Island" Click="OpenIslandStudio_Click" />
-                <Button x:Name="UndoButton" Content="Undo" Click="UndoButton_Click" />
-                <Button x:Name="RedoButton" Content="Redo" Click="RedoButton_Click" />
-                <Button Content="Reset" Click="ResetButton_Click" />
-                <Button Content="Rollback OS" Click="RollbackOsButton_Click" ToolTipService.ToolTip="Restore Windows Dark/Light, Wallpaper &amp; Cursors from last SQLite snapshot" />
-                <Button Content="Apply to Windows" Click="ApplyToWindowsButton_Click" ToolTipService.ToolTip="Save rollback snapshot and apply supported Windows theme settings" />
-                <Button Style="{StaticResource AccentButtonStyle}" Content="Save Copy" Click="SaveCopyButton_Click" />
-            </StackPanel>
-        </Grid>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Style="{StaticResource StudioPrimaryButtonStyle}" Content="Save Copy" Padding="14,6" CornerRadius="7" Click="SaveCopyButton_Click" />
+                    <Button Content="Apply to Windows" Padding="12,6" CornerRadius="7" Click="ApplyToWindowsButton_Click" ToolTipService.ToolTip="Save rollback snapshot and apply supported Windows theme settings" />
+                    <Button Content="Rollback OS" Padding="12,6" CornerRadius="7" Click="RollbackOsButton_Click" ToolTipService.ToolTip="Restore Windows Dark/Light, Wallpaper &amp; Cursors from last SQLite snapshot" />
+                    <Button Content="Dynamic Island" Padding="12,6" CornerRadius="7" Click="OpenIslandStudio_Click" />
+                    <Button x:Name="UndoButton" Content="Undo" Padding="12,6" CornerRadius="7" Click="UndoButton_Click" />
+                    <Button x:Name="RedoButton" Content="Redo" Padding="12,6" CornerRadius="7" Click="RedoButton_Click" />
+                    <Button Content="Reset" Padding="12,6" CornerRadius="7" Click="ResetButton_Click" />
+                </StackPanel>
+            </ScrollViewer>
+        </StackPanel>
 
         <controls:PhaseStatusBanner
             Grid.Row="1"
             Title="Interactive Live Preview &amp; Safe Windows Apply"
-            PhaseLabel="Snapshot-Backed • Rollback Protected"
+            PhaseLabel="Snapshot-Backed &#x2022; Rollback Protected"
             Description="Adjust colours, typography, window geometry, wallpaper gradient, and widgets below. Applying to Windows automatically captures a SQLite rollback snapshot first." />
 
         <!-- Three-Pane Studio Workspace: Categories (Left) | Live Preview (Center) | Inspector (Right) -->
@@ -90,7 +92,7 @@
 
             <!-- RIGHT: Properties Panel -->
             <Border Grid.Column="2" Style="{StaticResource StudioSurfaceCardStyle}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                     <StackPanel Spacing="14">
                         <TextBlock x:Name="InspectorHeaderText" Text="Colours" Style="{StaticResource StudioSectionTitleStyle}" />
 
@@ -122,20 +124,23 @@
                             <StackPanel Spacing="6">
                                 <TextBlock Text="Accent Presets" Style="{StaticResource StudioCaptionStyle}" />
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Button Tag="#A55704" Width="30" Height="28" Padding="0" Click="AccentPreset_Click">
-                                        <Border Width="16" Height="16" CornerRadius="4" Background="#A55704" />
+                                    <Button Tag="#007AFF" Width="30" Height="28" Padding="0" ToolTipService.ToolTip="Sapphire Blue" Click="AccentPreset_Click">
+                                        <Border Width="16" Height="16" CornerRadius="4" Background="#007AFF" />
                                     </Button>
-                                    <Button Tag="#D67A19" Width="30" Height="28" Padding="0" Click="AccentPreset_Click">
-                                        <Border Width="16" Height="16" CornerRadius="4" Background="#D67A19" />
+                                    <Button Tag="#D71920" Width="30" Height="28" Padding="0" ToolTipService.ToolTip="Signal Red" Click="AccentPreset_Click">
+                                        <Border Width="16" Height="16" CornerRadius="4" Background="#D71920" />
                                     </Button>
-                                    <Button Tag="#F3D2AF" Width="30" Height="28" Padding="0" Click="AccentPreset_Click">
-                                        <Border Width="16" Height="16" CornerRadius="4" Background="#F3D2AF" />
+                                    <Button Tag="#10B981" Width="30" Height="28" Padding="0" ToolTipService.ToolTip="Emerald" Click="AccentPreset_Click">
+                                        <Border Width="16" Height="16" CornerRadius="4" Background="#10B981" />
                                     </Button>
-                                    <Button Tag="#195E47" Width="30" Height="28" Padding="0" Click="AccentPreset_Click">
-                                        <Border Width="16" Height="16" CornerRadius="4" Background="#195E47" />
+                                    <Button Tag="#F59E0B" Width="30" Height="28" Padding="0" ToolTipService.ToolTip="Amber" Click="AccentPreset_Click">
+                                        <Border Width="16" Height="16" CornerRadius="4" Background="#F59E0B" />
                                     </Button>
-                                    <Button Tag="#F8EADC" Width="30" Height="28" Padding="0" Click="AccentPreset_Click">
-                                        <Border Width="16" Height="16" CornerRadius="4" Background="#F8EADC" />
+                                    <Button Tag="#8B5CF6" Width="30" Height="28" Padding="0" ToolTipService.ToolTip="Violet" Click="AccentPreset_Click">
+                                        <Border Width="16" Height="16" CornerRadius="4" Background="#8B5CF6" />
+                                    </Button>
+                                    <Button Tag="#EDEAE0" Width="30" Height="28" Padding="0" ToolTipService.ToolTip="Warm Bone" Click="AccentPreset_Click">
+                                        <Border Width="16" Height="16" CornerRadius="4" Background="#EDEAE0" BorderBrush="#40000000" BorderThickness="1" />
                                     </Button>
                                 </StackPanel>
                             </StackPanel>
@@ -252,7 +257,7 @@
                                 </StackPanel>
                             </StackPanel>
 
-                            <controls:CapabilityBadge Tier="OfficialApi" CustomText="Local image apply via IDesktopWallpaper (Phase 4)" />
+                            <controls:CapabilityBadge Tier="OfficialApi" CustomText="Official Windows wallpaper API" />
                         </StackPanel>
 
                         <!-- WIDGETS PANEL -->

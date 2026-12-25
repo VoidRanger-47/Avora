@@ -143,8 +143,10 @@ public sealed partial class GamingPage : Page
 
         var activeId = _gameDetection.ActiveGame?.Id;
         var accentBrush = new SolidColorBrush(Color.FromArgb(255, 165, 87, 4));
-        var neutralBrush = Application.Current.Resources["StudioCardBorderBrush"] as Brush
-                           ?? new SolidColorBrush(Color.FromArgb(80, 243, 210, 175));
+        var neutralBrush = Helpers.ThemeResourceHelper.ResolveBrush(
+            this,
+            "StudioCardBorderBrush",
+            new SolidColorBrush(Color.FromArgb(80, 148, 163, 184)));
 
         var rows = _gameDetection.Profiles.Select(p =>
         {

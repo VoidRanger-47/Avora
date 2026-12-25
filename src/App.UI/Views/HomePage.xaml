@@ -108,12 +108,9 @@
                         SelectionMode="Single"
                         SelectionChanged="StarterThemesList_SelectionChanged">
                         <ListView.Resources>
-                            <SolidColorBrush x:Key="ListViewItemSelectedBackground" Color="#14E8E5DA" />
-                            <SolidColorBrush x:Key="ListViewItemSelectedPointerOverBackground" Color="#1CE8E5DA" />
-                            <SolidColorBrush x:Key="ListViewItemSelectedPressedBackground" Color="#10E8E5DA" />
-                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#EDEAE0" />
-                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="#EDEAE0" />
-                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="#DEDBD0" />
+                            <SolidColorBrush x:Key="ListViewItemSelectedBackground" Color="#18888888" />
+                            <SolidColorBrush x:Key="ListViewItemSelectedPointerOverBackground" Color="#24888888" />
+                            <SolidColorBrush x:Key="ListViewItemSelectedPressedBackground" Color="#14888888" />
                         </ListView.Resources>
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">

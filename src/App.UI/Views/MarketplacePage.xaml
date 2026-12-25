@@ -5,7 +5,7 @@
     xmlns:controls="using:WinPersonalization.App.Controls"
     xmlns:local="using:WinPersonalization.App.Views">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
             <!-- Header -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

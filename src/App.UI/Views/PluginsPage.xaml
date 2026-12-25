@@ -5,7 +5,7 @@
     xmlns:controls="using:WinPersonalization.App.Controls"
     xmlns:local="using:WinPersonalization.App.Views">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
             <!-- Header -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -20,7 +20,7 @@
 
             <controls:PhaseStatusBanner
                 Title="Permission-Scoped Local Plugin Registry"
-                PhaseLabel="Phase 6 • Least-Privilege SDK"
+                PhaseLabel="Least-Privilege SDK"
                 Description="Manifests declare PluginPermissions flags (ReadSystemState, ProvideThemeComponents, ProvideDesktopWidget, ProvideWallpaperRenderer, OptionalWindowsIntegration). Newly installed packages start disabled until you review their permission badges and enable them." />
 
             <Grid ColumnSpacing="16">

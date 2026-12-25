@@ -127,9 +127,7 @@
                                 CornerRadius="10"
                                 BorderBrush="#48FFFFFF"
                                 BorderThickness="1"
-                                Visibility="Collapsed">
-                                <Image x:Name="CompactThumbImage" Stretch="UniformToFill" />
-                            </Border>
+                                Visibility="Collapsed" />
                             <FontIcon
                                 x:Name="CompactGlyphIcon"
                                 Glyph="&#xE8D6;"

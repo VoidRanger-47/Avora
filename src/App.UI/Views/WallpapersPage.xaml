@@ -6,7 +6,7 @@
     xmlns:local="using:WinPersonalization.App.Views"
     xmlns:models="using:WinPersonalization.Core.Models">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
 
             <!-- Editorial Header -->
@@ -40,7 +40,7 @@
                 <StackPanel Spacing="12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="CURATED COLLECTION • 3840×2160" Style="{StaticResource StudioEyebrowStyle}" />
+                            <TextBlock Text="CURATED COLLECTION &#x2022; 3840&#x00D7;2160" Style="{StaticResource StudioEyebrowStyle}" />
                             <TextBlock Text="4K Wallpaper Gallery" Style="{StaticResource StudioSectionTitleStyle}" />
                         </StackPanel>
 
@@ -197,7 +197,7 @@
 
                         <TextBlock
                             x:Name="AnimatedEngineNoteText"
-                            Text="Animated / shader wallpapers: disabled in Phase 3 (static Win32 wallpaper engine active)."
+                            Text="Static desktop wallpaper engine active (animated shader wallpapers coming soon)."
                             Style="{StaticResource StudioCaptionStyle}" />
                     </StackPanel>
                 </Border>

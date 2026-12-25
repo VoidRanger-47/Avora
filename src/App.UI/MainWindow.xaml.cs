@@ -273,7 +273,7 @@ public sealed partial class MainWindow : Window
     {
         TitleBarIslandText.Text = visible ? "Island: On" : "Island: Off";
         var dotBrushKey = visible ? "StudioSuccessDotBrush" : "StudioTextMutedBrush";
-        if (Application.Current.Resources.TryGetValue(dotBrushKey, out var brushObj) && brushObj is Brush brush)
+        if (ThemeResourceHelper.TryResolveBrush(RootShellGrid, dotBrushKey, out var brush) && brush is not null)
         {
             TitleBarIslandDot.Fill = brush;
         }

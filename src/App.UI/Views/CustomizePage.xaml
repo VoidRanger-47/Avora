@@ -4,13 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:WinPersonalization.App.Controls">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <StackPanel Spacing="4">
                     <TextBlock Text="Theme Component Composer" Style="{StaticResource StudioPageTitleStyle}" />
                     <TextBlock
-                        Text="Mix and match independent components across themes—combine Colors from Theme A, Typography from Theme B, Window Chrome from Theme C, and pair any Dynamic Island preset."
+                        Text="Mix and match independent components across themes&#x2014;combine Colors from Theme A, Typography from Theme B, Window Chrome from Theme C, and pair any Dynamic Island preset."
                         Style="{StaticResource StudioBodySecondaryStyle}" />
                 </StackPanel>
                 <Button

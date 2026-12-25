@@ -224,12 +224,12 @@
         </Border>
 
         <!-- Real vs Simulated Capability Legend -->
-        <Grid x:Name="CapabilityLegendStrip" ColumnDefinitions="*,Auto" Margin="2,0">
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <controls:CapabilityBadge Tier="OfficialApi" CustomText="Wallpaper &amp; App Chrome: Official API" />
-                <controls:CapabilityBadge Tier="RegistryShell" CustomText="Accent &amp; OS Mode: Registry/Shell (Phase 4)" />
-                <controls:CapabilityBadge Tier="SimulatedOnly" CustomText="Taskbar &amp; Global Chrome: Simulated Preview" />
+        <ScrollViewer x:Name="CapabilityLegendStrip" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="2,0">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:CapabilityBadge Tier="OfficialApi" CustomText="Official API" />
+                <controls:CapabilityBadge Tier="RegistryShell" CustomText="Registry" />
+                <controls:CapabilityBadge Tier="SimulatedOnly" CustomText="Preview" />
             </StackPanel>
-        </Grid>
+        </ScrollViewer>
     </StackPanel>
 </UserControl>

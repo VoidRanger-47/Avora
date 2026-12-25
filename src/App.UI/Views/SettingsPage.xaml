@@ -5,7 +5,7 @@
     xmlns:controls="using:WinPersonalization.App.Controls"
     xmlns:models="using:WinPersonalization.Core.Models">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1120">
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Spacing="4">
@@ -58,7 +58,7 @@
                     <Grid ColumnDefinitions="*,220" ColumnSpacing="16">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Language" Style="{StaticResource StudioBodyStrongStyle}" />
-                            <TextBlock Text="UI display language (additional localization resources planned post-Phase 1)." Style="{StaticResource StudioCaptionStyle}" />
+                            <TextBlock Text="UI display language for Avora Studio." Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
                         <ComboBox x:Name="LanguageCombo" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="LanguageCombo_SelectionChanged">
                             <ComboBoxItem Content="English (en-US)" Tag="en-US" />
@@ -130,7 +130,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Create Rollback Snapshot Before System Apply" Style="{StaticResource StudioBodyStrongStyle}" />
-                            <TextBlock Text="Required safety invariant prior to Phase 4 Windows modifications." Style="{StaticResource StudioCaptionStyle}" />
+                            <TextBlock Text="Captures a local rollback snapshot before applying Windows theme changes." Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
                         <ToggleSwitch x:Name="AutoRollbackToggle" Grid.Column="1" Toggled="PersonalizationToggle_Toggled" />
                     </Grid>
@@ -171,7 +171,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Pause Animated Wallpapers on Battery &amp; Fullscreen" Style="{StaticResource StudioBodyStrongStyle}" />
-                            <TextBlock Text="Protects GPU/CPU headroom during gaming or unplugged work (Phase 5)." Style="{StaticResource StudioCaptionStyle}" />
+                            <TextBlock Text="Protects GPU and CPU headroom during fullscreen gaming or unplugged work." Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
                         <ToggleSwitch x:Name="PauseFullscreenToggle" Grid.Column="1" Toggled="PerformanceToggle_Toggled" />
                     </Grid>
@@ -224,7 +224,7 @@
 
                     <Border Style="{StaticResource StudioElevatedCardStyle}" Padding="12">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Phase 7 Adapter &amp; Hotkey Diagnostics" Style="{StaticResource StudioBodyStrongStyle}" />
+                            <TextBlock Text="Adapter &amp; Hotkey Diagnostics" Style="{StaticResource StudioBodyStrongStyle}" />
                             <TextBlock x:Name="AdapterDiagnosticsText" Style="{StaticResource StudioMonoValueStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
