@@ -197,21 +197,21 @@
 
                         <!-- Note Editor Fields -->
                         <StackPanel x:Name="NoteEditorPanel" Spacing="10">
-                            <Grid ColumnDefinitions="*,140,Auto" ColumnSpacing="8">
-                                <TextBox
-                                    x:Name="NoteTitleBox"
-                                    Header="Note Title"
-                                    PlaceholderText="Note title"
-                                    TextChanged="NoteField_TextChanged" />
+                            <TextBox
+                                x:Name="NoteTitleBox"
+                                Header="Note Title"
+                                PlaceholderText="Note title"
+                                TextChanged="NoteField_TextChanged" />
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <TextBox
                                     x:Name="NoteCategoryBox"
-                                    Grid.Column="1"
                                     Header="Category"
                                     PlaceholderText="General"
                                     TextChanged="NoteField_TextChanged" />
                                 <ToggleSwitch
                                     x:Name="NotePinToggle"
-                                    Grid.Column="2"
+                                    Grid.Column="1"
                                     Header="Pinned"
                                     OnContent="Yes"
                                     OffContent="No"
@@ -220,20 +220,20 @@
 
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="Accent:" Style="{StaticResource StudioCaptionStyle}" VerticalAlignment="Center" />
-                                <Button Tag="#A55704" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Burnished Amber" Click="NoteAccent_Click">
-                                    <Border Width="14" Height="14" CornerRadius="3" Background="#A55704" />
+                                <Button Tag="#007AFF" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Sapphire Blue" Click="NoteAccent_Click">
+                                    <Border Width="14" Height="14" CornerRadius="3" Background="#007AFF" />
                                 </Button>
-                                <Button Tag="#195E47" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Deep Pine" Click="NoteAccent_Click">
-                                    <Border Width="14" Height="14" CornerRadius="3" Background="#195E47" />
+                                <Button Tag="#D71920" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Signal Red" Click="NoteAccent_Click">
+                                    <Border Width="14" Height="14" CornerRadius="3" Background="#D71920" />
                                 </Button>
-                                <Button Tag="#D67A19" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Warm Ochre" Click="NoteAccent_Click">
-                                    <Border Width="14" Height="14" CornerRadius="3" Background="#D67A19" />
+                                <Button Tag="#10B981" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Emerald" Click="NoteAccent_Click">
+                                    <Border Width="14" Height="14" CornerRadius="3" Background="#10B981" />
                                 </Button>
-                                <Button Tag="#F3D2AF" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Apricot Sand" Click="NoteAccent_Click">
-                                    <Border Width="14" Height="14" CornerRadius="3" Background="#F3D2AF" />
+                                <Button Tag="#F59E0B" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Amber" Click="NoteAccent_Click">
+                                    <Border Width="14" Height="14" CornerRadius="3" Background="#F59E0B" />
                                 </Button>
-                                <Button Tag="#F8EADC" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Ivory Cream" Click="NoteAccent_Click">
-                                    <Border Width="14" Height="14" CornerRadius="3" Background="#F8EADC" />
+                                <Button Tag="#8B5CF6" Width="28" Height="24" Padding="0" ToolTipService.ToolTip="Violet" Click="NoteAccent_Click">
+                                    <Border Width="14" Height="14" CornerRadius="3" Background="#8B5CF6" />
                                 </Button>
                             </StackPanel>
 

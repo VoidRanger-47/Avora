@@ -9,10 +9,10 @@
         <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="1360">
 
             <!-- Header -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Spacing="12">
                 <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="Gaming Ecosystem &amp; Telemetry HUD" Style="{StaticResource StudioPageTitleStyle}" />
+                        <TextBlock Text="Gaming Ecosystem &amp; Telemetry HUD" Style="{StaticResource StudioPageTitleStyle}" TextWrapping="Wrap" />
                         <Border
                             Padding="10,4"
                             CornerRadius="4"
@@ -31,13 +31,15 @@
                         Style="{StaticResource StudioBodySecondaryStyle}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <controls:CapabilityBadge Tier="OfficialApi" CustomText="Zero Process Injection" />
-                    <Button Content="Check Foreground App" Click="CheckForeground_Click" />
-                    <Button x:Name="EndSessionButton" Content="End Active Session" Click="EndSession_Click" />
-                    <Button x:Name="ToggleHudButton" Style="{StaticResource AccentButtonStyle}" Content="Show Gaming HUD" Click="ToggleHud_Click" />
-                </StackPanel>
-            </Grid>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="ToggleHudButton" Style="{StaticResource StudioPrimaryButtonStyle}" Padding="14,6" CornerRadius="7" Content="Show Gaming HUD" Click="ToggleHud_Click" />
+                        <Button Content="Check Foreground App" Padding="12,6" CornerRadius="7" Click="CheckForeground_Click" />
+                        <Button x:Name="EndSessionButton" Content="End Active Session" Padding="12,6" CornerRadius="7" Click="EndSession_Click" />
+                        <controls:CapabilityBadge Tier="OfficialApi" CustomText="Zero Process Injection" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ScrollViewer>
+            </StackPanel>
 
             <InfoBar
                 x:Name="StatusInfoBar"
@@ -152,8 +154,8 @@
                             IsOn="True" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Style="{StaticResource AccentButtonStyle}" Content="Save Game Profile" Click="SaveProfile_Click" />
-                            <Button Content="Clear Form" Click="ClearForm_Click" />
+                            <Button Style="{StaticResource StudioPrimaryButtonStyle}" Padding="14,6" CornerRadius="7" Content="Save Game Profile" Click="SaveProfile_Click" />
+                            <Button Content="Clear Form" Padding="12,6" CornerRadius="7" Click="ClearForm_Click" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -176,19 +178,19 @@
                                         Background="{ThemeResource StudioSurfaceElevatedBrush}"
                                         BorderBrush="{x:Bind BorderBrush}"
                                         BorderThickness="1">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <StackPanel Spacing="8">
                                             <StackPanel Spacing="2">
-                                                <TextBlock Text="{x:Bind GameName}" Style="{StaticResource StudioBodyStrongStyle}" />
-                                                <TextBlock Text="{x:Bind ProcessLine}" Style="{StaticResource StudioMonoValueStyle}" />
-                                                <TextBlock Text="{x:Bind OptionsLine}" Style="{StaticResource StudioCaptionStyle}" />
+                                                <TextBlock Text="{x:Bind GameName}" Style="{StaticResource StudioBodyStrongStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind ProcessLine}" Style="{StaticResource StudioMonoValueStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind OptionsLine}" Style="{StaticResource StudioCaptionStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
 
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <Button Content="Simulate Launch" Tag="{x:Bind ProcessName}" Click="SimulateLaunch_Click" />
-                                                <Button Content="Edit" Tag="{x:Bind Id}" Click="EditProfile_Click" />
-                                                <Button Content="Delete" Tag="{x:Bind Id}" Click="DeleteProfile_Click" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Button Content="Simulate Launch" Padding="10,5" CornerRadius="6" Tag="{x:Bind ProcessName}" Click="SimulateLaunch_Click" />
+                                                <Button Content="Edit" Padding="10,5" CornerRadius="6" Tag="{x:Bind Id}" Click="EditProfile_Click" />
+                                                <Button Content="Delete" Padding="10,5" CornerRadius="6" Tag="{x:Bind Id}" Click="DeleteProfile_Click" />
                                             </StackPanel>
-                                        </Grid>
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -59,7 +59,9 @@
                             <Button
                                 x:Name="InstallManifestButton"
                                 Grid.Column="1"
-                                Style="{StaticResource AccentButtonStyle}"
+                                Style="{StaticResource StudioPrimaryButtonStyle}"
+                                Padding="14,6"
+                                CornerRadius="7"
                                 Content="Install Local Manifest"
                                 Click="InstallManifest_Click" />
                         </Grid>
@@ -85,14 +87,14 @@
                                         BorderBrush="{ThemeResource StudioCardBorderBrush}"
                                         BorderThickness="1">
                                         <StackPanel Spacing="8">
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="6">
                                                 <StackPanel Spacing="2">
-                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource StudioBodyStrongStyle}" />
-                                                    <TextBlock Text="{x:Bind MetaLine}" Style="{StaticResource StudioMonoValueStyle}" />
-                                                    <TextBlock Text="{x:Bind Description}" Style="{StaticResource StudioCaptionStyle}" />
+                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource StudioBodyStrongStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{x:Bind MetaLine}" Style="{StaticResource StudioMonoValueStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{x:Bind Description}" Style="{StaticResource StudioCaptionStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
 
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                                                <Grid ColumnDefinitions="*,Auto">
                                                     <ToggleSwitch
                                                         IsOn="{x:Bind IsEnabled, Mode=OneWay}"
                                                         Tag="{x:Bind PluginId}"
@@ -100,27 +102,32 @@
                                                         OffContent="Disabled"
                                                         Toggled="PluginEnable_Toggled" />
                                                     <Button
+                                                        Grid.Column="1"
                                                         Content="Uninstall"
+                                                        Padding="10,5"
+                                                        CornerRadius="6"
                                                         Tag="{x:Bind PluginId}"
                                                         VerticalAlignment="Center"
                                                         Click="UninstallPlugin_Click" />
-                                                </StackPanel>
-                                            </Grid>
+                                                </Grid>
+                                            </StackPanel>
 
                                             <StackPanel Spacing="4">
                                                 <TextBlock Text="Declared Least-Privilege Permissions" Style="{StaticResource StudioCaptionStyle}" />
-                                                <ItemsControl ItemsSource="{x:Bind PermissionBadges}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal" Spacing="6" />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="local:PermissionBadgeRow">
-                                                            <controls:CapabilityBadge Tier="{x:Bind Tier}" CustomText="{x:Bind Label}" />
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                                    <ItemsControl ItemsSource="{x:Bind PermissionBadges}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="local:PermissionBadgeRow">
+                                                                <controls:CapabilityBadge Tier="{x:Bind Tier}" CustomText="{x:Bind Label}" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>

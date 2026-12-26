@@ -333,7 +333,9 @@ public sealed partial class MainWindow : Window
             TitleBarThemeDivider.Visibility = showThemePill ? Visibility.Visible : Visibility.Collapsed;
             TitleBarActiveThemePanel.Visibility = showThemePill ? Visibility.Visible : Visibility.Collapsed;
 
-            var showFullSearch = w >= 620;
+            var showFullSearch = w >= 680;
+            var showSearchLabel = w >= 500;
+            CommandPalettePlaceholderText.Visibility = showSearchLabel ? Visibility.Visible : Visibility.Collapsed;
             CommandPalettePlaceholderText.Text = showFullSearch ? "Search commands, themes..." : "Search...";
             CommandPaletteShortcutBadge.Visibility = showFullSearch ? Visibility.Visible : Visibility.Collapsed;
         }

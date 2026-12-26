@@ -37,6 +37,11 @@ public sealed partial class DesktopPreviewControl : UserControl
         if (width <= 0) return;
         SimulatedWidgetCard.Visibility = width < 600 ? Visibility.Collapsed : Visibility.Visible;
         DesktopIconsColumn.Visibility = width < 430 ? Visibility.Collapsed : Visibility.Visible;
+        var ultraCompact = width < 320;
+        CaptionControl1.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        CaptionControl2.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        CaptionControl3.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        SimulatedWindowTitleText.TextTrimming = TextTrimming.CharacterEllipsis;
     }
 
     public ThemeManifest? PreviewTheme

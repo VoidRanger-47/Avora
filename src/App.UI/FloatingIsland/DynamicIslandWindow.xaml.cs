@@ -1499,17 +1499,29 @@ public sealed partial class DynamicIslandWindow : Window
     {
         if (bytes is null || bytes.Length == 0)
         {
-            ExpandedAlbumArt.Source = null;
+            if (MediaArtImageLayer is not null) MediaArtImageLayer.Background = null;
+            if (MediaArtFallbackIcon is not null) MediaArtFallbackIcon.Visibility = Visibility.Visible;
             return;
         }
 
         try
         {
-            ExpandedAlbumArt.Source = await GetOrDecodeThumbnailAsync(bytes);
+            var bmp = await GetOrDecodeThumbnailAsync(bytes);
+            if (bmp is not null && MediaArtImageLayer is not null)
+            {
+                MediaArtImageLayer.Background = new ImageBrush { ImageSource = bmp, Stretch = Stretch.UniformToFill };
+                if (MediaArtFallbackIcon is not null) MediaArtFallbackIcon.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                if (MediaArtImageLayer is not null) MediaArtImageLayer.Background = null;
+                if (MediaArtFallbackIcon is not null) MediaArtFallbackIcon.Visibility = Visibility.Visible;
+            }
         }
         catch
         {
-            ExpandedAlbumArt.Source = null;
+            if (MediaArtImageLayer is not null) MediaArtImageLayer.Background = null;
+            if (MediaArtFallbackIcon is not null) MediaArtFallbackIcon.Visibility = Visibility.Visible;
         }
     }
 

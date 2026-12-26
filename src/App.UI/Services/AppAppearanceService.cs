@@ -55,7 +55,8 @@ public sealed class AppAppearanceService : IAppAppearanceService
             UpdatePanelFallback();
         }
 
-        SyncTitleBarColors();
+        // Re-sync global Fluent & DesignTokens brushes with the new Light/Dark theme mode.
+        ApplyStyleTokens(_currentPreset);
     }
 
     private sealed record HubToneSet(

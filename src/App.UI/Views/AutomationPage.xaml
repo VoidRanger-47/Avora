@@ -21,23 +21,25 @@
             <Border Style="{StaticResource StudioSurfaceCardStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock Text="Create Automation Rule" Style="{StaticResource StudioSectionTitleStyle}" />
-                    <Grid ColumnDefinitions="1.2*,180,200,1*,Auto" ColumnSpacing="8">
-                        <TextBox x:Name="RuleNameBox" PlaceholderText="Rule name" />
-                        <ComboBox x:Name="TriggerCombo" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
+                    <Grid ColumnDefinitions="*,1.2*" ColumnSpacing="10">
+                        <TextBox x:Name="RuleNameBox" Header="Rule Name" PlaceholderText="e.g. Build Done Notice" />
+                        <TextBox x:Name="ParamBox" Grid.Column="1" Header="Parameter" PlaceholderText="message / themeId / on|off" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="10">
+                        <ComboBox x:Name="TriggerCombo" Header="Trigger" HorizontalAlignment="Stretch" SelectedIndex="0">
                             <ComboBoxItem Content="ActivityCompleted" />
                             <ComboBoxItem Content="ActivityStarted" />
                             <ComboBoxItem Content="FocusModeEnabled" />
                             <ComboBoxItem Content="BatteryLow" />
                             <ComboBoxItem Content="Manual" />
                         </ComboBox>
-                        <ComboBox x:Name="ActionCombo" Grid.Column="2" HorizontalAlignment="Stretch" SelectedIndex="0">
+                        <ComboBox x:Name="ActionCombo" Grid.Column="1" Header="Action" HorizontalAlignment="Stretch" SelectedIndex="0">
                             <ComboBoxItem Content="PublishActivityNotification" />
                             <ComboBoxItem Content="SetFocusMode" />
                             <ComboBoxItem Content="ToggleDynamicIsland" />
                             <ComboBoxItem Content="ApplyTheme" />
                         </ComboBox>
-                        <TextBox x:Name="ParamBox" Grid.Column="3" PlaceholderText="Parameter (message / themeId / on|off)" />
-                        <Button Grid.Column="4" Style="{StaticResource AccentButtonStyle}" Content="Add Rule" Click="AddRule_Click" />
+                        <Button Grid.Column="2" Style="{StaticResource StudioPrimaryButtonStyle}" Padding="16,6" CornerRadius="7" VerticalAlignment="Bottom" Content="Add Rule" Click="AddRule_Click" />
                     </Grid>
                     <TextBlock x:Name="StatusText" Style="{StaticResource StudioCaptionStyle}" />
                 </StackPanel>
@@ -63,17 +65,17 @@
                                         Background="{ThemeResource StudioSurfaceElevatedBrush}"
                                         BorderBrush="{ThemeResource StudioCardBorderBrush}"
                                         BorderThickness="1">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <StackPanel Spacing="8">
                                             <StackPanel Spacing="2">
-                                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource StudioBodyStrongStyle}" />
-                                                <TextBlock Text="{x:Bind Description}" Style="{StaticResource StudioCaptionStyle}" />
+                                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource StudioBodyStrongStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind Description}" Style="{StaticResource StudioCaptionStyle}" TextWrapping="Wrap" />
                                                 <TextBlock Text="{x:Bind Trigger}" Style="{StaticResource StudioMonoValueStyle}" />
                                             </StackPanel>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <ToggleSwitch IsOn="{x:Bind IsEnabled, Mode=OneWay}" Tag="{x:Bind Id}" Toggled="RuleToggle_Toggled" />
-                                                <Button Content="Delete" Tag="{x:Bind Id}" Click="DeleteRule_Click" />
-                                            </StackPanel>
-                                        </Grid>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <ToggleSwitch IsOn="{x:Bind IsEnabled, Mode=OneWay}" OnContent="On" OffContent="Off" Tag="{x:Bind Id}" Toggled="RuleToggle_Toggled" />
+                                                <Button Grid.Column="1" Content="Delete" Padding="10,5" CornerRadius="6" VerticalAlignment="Center" Tag="{x:Bind Id}" Click="DeleteRule_Click" />
+                                            </Grid>
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -129,10 +129,10 @@
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
-            PaneDisplayMode="Left"
+            PaneDisplayMode="Auto"
             CompactPaneLength="48"
             OpenPaneLength="216"
-            CompactModeThresholdWidth="640"
+            CompactModeThresholdWidth="680"
             ExpandedModeThresholdWidth="1120"
             SelectionChanged="RootNavigationView_SelectionChanged">
 

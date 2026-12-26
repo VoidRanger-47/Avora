@@ -171,7 +171,19 @@ public sealed partial class HomePage : Page
     private void HomeRootStack_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width > 0 && e.NewSize.Width < 840;
-        HomeRootStack.Padding = narrow ? new Thickness(20, 18, 20, 32) : new Thickness(36, 26, 36, 44);
+        var minimal = e.NewSize.Width > 0 && e.NewSize.Width < 544;
+        var compactStage = e.NewSize.Width > 0 && e.NewSize.Width < 500;
+        HomeRootStack.Padding = minimal
+            ? new Thickness(20, 46, 20, 32)
+            : (narrow ? new Thickness(20, 18, 20, 32) : new Thickness(36, 26, 36, 44));
+        if (ActiveLookCategoryBadge is not null)
+        {
+            ActiveLookCategoryBadge.Visibility = compactStage ? Visibility.Collapsed : Visibility.Visible;
+        }
+        if (LiveStageEyebrow is not null)
+        {
+            LiveStageEyebrow.Visibility = compactStage ? Visibility.Collapsed : Visibility.Visible;
+        }
 
         if (narrow)
         {

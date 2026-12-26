@@ -298,7 +298,7 @@
                                                 BorderThickness="1">
                                                 <Grid>
                                                     <FontIcon x:Name="MediaArtFallbackIcon" Glyph="&#xE8D6;" FontSize="24" Foreground="#DCEBFF" />
-                                                    <Image x:Name="ExpandedAlbumArt" Stretch="UniformToFill" />
+                                                    <Border x:Name="MediaArtImageLayer" CornerRadius="14" />
                                                 </Grid>
                                             </Border>
                                         </Grid>
@@ -412,19 +412,19 @@
                                     x:Name="IdleDropBanner"
                                     Padding="12,10"
                                     CornerRadius="14"
-                                    Background="#0F2D23"
-                                    BorderBrush="#2CF3D2AF"
+                                    Background="#18181D"
+                                    BorderBrush="#26FFFFFF"
                                     BorderThickness="1">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                        <Border Width="34" Height="34" CornerRadius="10" Background="#24A55704" VerticalAlignment="Center">
-                                            <FontIcon x:Name="IdleDropIcon" Glyph="&#xE898;" FontSize="15" Foreground="#F3D2AF" />
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="#24D71920" VerticalAlignment="Center">
+                                            <FontIcon x:Name="IdleDropIcon" Glyph="&#xE898;" FontSize="15" Foreground="#F4F4F6" />
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock x:Name="IdleDropTitleText" Text="Drop files here to stage" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8EADC" />
-                                            <TextBlock x:Name="IdleDropSubText" Text="Drag files anytime • Scroll pill to switch Clock, Vitals, Focus &amp; Weather" FontSize="10.5" Foreground="#DFC3A5" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="IdleDropTitleText" Text="Drop files here to stage" FontSize="12.5" FontWeight="SemiBold" Foreground="#F4F4F6" />
+                                            <TextBlock x:Name="IdleDropSubText" Text="Drag files anytime • Scroll pill to switch Clock, Vitals, Focus &amp; Weather" FontSize="10.5" Foreground="#A4A4AE" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <Border Grid.Column="2" Padding="8,4" CornerRadius="8" Background="#1BF3D2AF" VerticalAlignment="Center">
-                                            <TextBlock x:Name="IdleClockLargeText" Text="12:52" FontFamily="Cascadia Mono, Consolas" FontSize="13" FontWeight="SemiBold" Foreground="#F3D2AF" />
+                                        <Border Grid.Column="2" Padding="8,4" CornerRadius="8" Background="#1CFFFFFF" VerticalAlignment="Center">
+                                            <TextBlock x:Name="IdleClockLargeText" Text="12:52" FontFamily="Cascadia Mono, Consolas" FontSize="13" FontWeight="SemiBold" Foreground="#F4F4F6" />
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -437,14 +437,14 @@
                                         HorizontalContentAlignment="Stretch"
                                         Padding="10,9"
                                         CornerRadius="12"
-                                        Background="#0F2D23"
-                                        BorderBrush="#24F3D2AF"
+                                        Background="#18181D"
+                                        BorderBrush="#22FFFFFF"
                                         BorderThickness="1"
                                         Click="FocusQuickButton_Click">
                                         <StackPanel Spacing="3">
-                                            <FontIcon x:Name="IdleFocusTileIcon" Glyph="&#xE708;" FontSize="14" Foreground="#F3D2AF" HorizontalAlignment="Left" />
-                                            <TextBlock x:Name="IdleFocusTileTitle" Text="Focus" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8EADC" />
-                                            <TextBlock x:Name="IdleFocusTileSub" Text="Mute alerts" FontSize="10" Foreground="#DFC3A5" />
+                                            <FontIcon x:Name="IdleFocusTileIcon" Glyph="&#xE708;" FontSize="14" Foreground="#F4F4F6" HorizontalAlignment="Left" />
+                                            <TextBlock x:Name="IdleFocusTileTitle" Text="Focus" FontSize="11.5" FontWeight="SemiBold" Foreground="#F4F4F6" />
+                                            <TextBlock x:Name="IdleFocusTileSub" Text="Mute alerts" FontSize="10" Foreground="#A4A4AE" />
                                         </StackPanel>
                                     </Button>
 
@@ -455,15 +455,15 @@
                                         HorizontalContentAlignment="Stretch"
                                         Padding="10,9"
                                         CornerRadius="12"
-                                        Background="#0F2D23"
-                                        BorderBrush="#24F3D2AF"
+                                        Background="#18181D"
+                                        BorderBrush="#22FFFFFF"
                                         BorderThickness="1"
                                         Tag="25"
                                         Click="TimerPreset_Click">
                                         <StackPanel Spacing="3">
-                                            <FontIcon x:Name="IdleTimerTileIcon" Glyph="&#xE916;" FontSize="14" Foreground="#F3D2AF" HorizontalAlignment="Left" />
-                                            <TextBlock x:Name="IdleTimerTileTitle" Text="25m Focus" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8EADC" />
-                                            <TextBlock x:Name="IdleTimerTileSub" Text="Start Pomodoro" FontSize="10" Foreground="#DFC3A5" />
+                                            <FontIcon x:Name="IdleTimerTileIcon" Glyph="&#xE916;" FontSize="14" Foreground="#F4F4F6" HorizontalAlignment="Left" />
+                                            <TextBlock x:Name="IdleTimerTileTitle" Text="25m Focus" FontSize="11.5" FontWeight="SemiBold" Foreground="#F4F4F6" />
+                                            <TextBlock x:Name="IdleTimerTileSub" Text="Start Pomodoro" FontSize="10" Foreground="#A4A4AE" />
                                         </StackPanel>
                                     </Button>
 
@@ -474,14 +474,14 @@
                                         HorizontalContentAlignment="Stretch"
                                         Padding="10,9"
                                         CornerRadius="12"
-                                        Background="#0F2D23"
-                                        BorderBrush="#24F3D2AF"
+                                        Background="#18181D"
+                                        BorderBrush="#22FFFFFF"
                                         BorderThickness="1"
                                         Click="Screenshot_Click">
                                         <StackPanel Spacing="3">
-                                            <FontIcon x:Name="IdleSnipTileIcon" Glyph="&#xE722;" FontSize="14" Foreground="#F3D2AF" HorizontalAlignment="Left" />
-                                            <TextBlock x:Name="IdleSnipTileTitle" Text="Screen Snip" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8EADC" />
-                                            <TextBlock x:Name="IdleSnipTileSub" Text="Capture region" FontSize="10" Foreground="#DFC3A5" />
+                                            <FontIcon x:Name="IdleSnipTileIcon" Glyph="&#xE722;" FontSize="14" Foreground="#F4F4F6" HorizontalAlignment="Left" />
+                                            <TextBlock x:Name="IdleSnipTileTitle" Text="Screen Snip" FontSize="11.5" FontWeight="SemiBold" Foreground="#F4F4F6" />
+                                            <TextBlock x:Name="IdleSnipTileSub" Text="Capture region" FontSize="10" Foreground="#A4A4AE" />
                                         </StackPanel>
                                     </Button>
                                 </Grid>
@@ -493,18 +493,18 @@
                     <ScrollViewer Grid.Row="0" x:Name="MixerTabPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="10">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock x:Name="AudioOutputHeaderText" Text="App Volume Mixer" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8EADC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="AudioOutputHeaderText" Text="App Volume Mixer" FontSize="11.5" FontWeight="SemiBold" Foreground="#F4F4F6" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 <Button Grid.Column="1" Content="Refresh" Padding="8,2" FontSize="10.5" CornerRadius="6" Click="RefreshMixerAndBt_Click" />
                             </Grid>
 
                             <StackPanel x:Name="AudioSessionsContainer" Spacing="6" />
-                            <TextBlock x:Name="MixerEmptyText" Text="No active audio streams detected." FontSize="11" Foreground="#F3D2AF" Visibility="Collapsed" />
+                            <TextBlock x:Name="MixerEmptyText" Text="No active audio streams detected." FontSize="11" Foreground="#A4A4AE" Visibility="Collapsed" />
 
-                            <Border x:Name="MixerDividerBorder" Height="1" Background="#33F3D2AF" Margin="0,2" />
+                            <Border x:Name="MixerDividerBorder" Height="1" Background="#24FFFFFF" Margin="0,2" />
 
-                            <TextBlock x:Name="BtSectionHeaderText" Text="Bluetooth Companion" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8EADC" />
+                            <TextBlock x:Name="BtSectionHeaderText" Text="Bluetooth Companion" FontSize="11.5" FontWeight="SemiBold" Foreground="#F4F4F6" />
                             <StackPanel x:Name="BluetoothDevicesContainer" Spacing="6" />
-                            <TextBlock x:Name="BtEmptyText" Text="No connected Bluetooth peripherals reported." FontSize="11" Foreground="#F3D2AF" Visibility="Collapsed" />
+                            <TextBlock x:Name="BtEmptyText" Text="No connected Bluetooth peripherals reported." FontSize="11" Foreground="#A4A4AE" Visibility="Collapsed" />
                         </StackPanel>
                     </ScrollViewer>
 

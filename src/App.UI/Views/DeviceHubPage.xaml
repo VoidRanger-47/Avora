@@ -133,22 +133,29 @@
                             <controls:CapabilityBadge Grid.Column="1" Tier="OfficialApi" CustomText="SHA-256 Registry" />
                         </Grid>
 
-                        <Grid ColumnDefinitions="1.1*,120,1.2*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="PairDeviceNameBox" PlaceholderText="Device name (e.g., Pixel 9)" />
-                            <ComboBox x:Name="PairPlatformCombo" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
-                                <ComboBoxItem Content="Android" />
-                                <ComboBoxItem Content="Windows" />
-                                <ComboBoxItem Content="Linux" />
-                                <ComboBoxItem Content="Tablet" />
-                            </ComboBox>
-                            <TextBox x:Name="PairEndpointBox" Grid.Column="2" PlaceholderText="LAN endpoint (192.168.1.42:8443)" />
-                            <Button
-                                x:Name="PairDeviceButton"
-                                Grid.Column="3"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Content="Pair"
-                                Click="PairDevice_Click" />
-                        </Grid>
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
+                                <TextBox x:Name="PairDeviceNameBox" Header="Device Name" PlaceholderText="e.g., Pixel 9" />
+                                <ComboBox x:Name="PairPlatformCombo" Grid.Column="1" Header="Platform" HorizontalAlignment="Stretch" SelectedIndex="0">
+                                    <ComboBoxItem Content="Android" />
+                                    <ComboBoxItem Content="Windows" />
+                                    <ComboBoxItem Content="Linux" />
+                                    <ComboBoxItem Content="Tablet" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox x:Name="PairEndpointBox" Header="LAN Endpoint" PlaceholderText="192.168.1.42:8443" />
+                                <Button
+                                    x:Name="PairDeviceButton"
+                                    Grid.Column="1"
+                                    Style="{StaticResource StudioPrimaryButtonStyle}"
+                                    Padding="16,6"
+                                    CornerRadius="7"
+                                    VerticalAlignment="Bottom"
+                                    Content="Pair"
+                                    Click="PairDevice_Click" />
+                            </Grid>
+                        </StackPanel>
 
                         <ItemsControl x:Name="PairedDevicesList">
                             <ItemsControl.ItemTemplate>

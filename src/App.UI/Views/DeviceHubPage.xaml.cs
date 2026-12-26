@@ -340,7 +340,9 @@ public sealed partial class DeviceHubPage : Page
         ToggleLanServerButton.Content = status.IsListening ? "Stop LAN Listener" : "Start LAN Listener";
         LanServerStatusText.Text = status.IsListening
             ? $"Active on port {status.Port} • {status.ActiveAuthenticatedClients} connected client(s) • {status.LastEventMessage}"
-            : $"Idle — {status.LastEventMessage}";
+            : (status.LastEventMessage.StartsWith("Idle", StringComparison.OrdinalIgnoreCase)
+                ? status.LastEventMessage
+                : $"Idle — {status.LastEventMessage}");
     }
 
     private async void RemoveSmartDevice_Click(object sender, RoutedEventArgs e)

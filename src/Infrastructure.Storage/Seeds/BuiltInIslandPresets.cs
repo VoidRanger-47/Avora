@@ -50,10 +50,10 @@ public static class BuiltInIslandPresets
                     CornerRadius = 16,
                     Anchor = IslandAnchorPosition.TopCenter,
                     OffsetY = 10,
-                    BackgroundHex = "#061812",
-                    BorderHex = "#38F3D2AF",
-                    AccentHex = "#A55704",
-                    TextHex = "#F8EADC",
+                    BackgroundHex = "#101318",
+                    BorderHex = "#48FFFFFF",
+                    AccentHex = "#0A84FF",
+                    TextHex = "#F6F6F8",
                     Opacity = 0.90,
                     BlurStrength = 0.85
                 }
