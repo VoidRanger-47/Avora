@@ -20,6 +20,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                        <Button CornerRadius="8" Padding="12,7" Content="Lite Island (~20 MB)" ToolTipService.ToolTip="Hide the WinUI 3 pill and launch the native Windhawk-style AvoraIsland.exe (~20 MB RAM)" Click="LaunchLiteIsland_Click" />
                         <Button CornerRadius="8" Padding="12,7" Content="Expand Live" Click="ToggleLiveExpand_Click" />
                         <Button CornerRadius="8" Padding="12,7" Content="Save Copy" Click="SaveCopy_Click" />
                         <Button Style="{StaticResource StudioPrimaryButtonStyle}" Padding="16,7" Content="Apply" Click="ApplyPreset_Click" />
