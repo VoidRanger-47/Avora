@@ -72,7 +72,7 @@ namespace AvoraIslandLite
                     FullWidth = false, Radius = 18f, FloatMargin = 9f, BorderW = 1.0f,
                     BarTop = A(244, 0x1A1D24), BarBot = A(248, 0x12141A), ItemBg = A(255, 0x272B35), Border = A(140, 0x393E4D),
                     Accent = A(255, 0x7C9EFF), TextColor = A(255, 0xF1F5F9), Indicator = RunningIndicatorStyle.Box },
-                new TaskbarThemeSpec { Id = TaskbarThemeId.MacOS, Name = "macOS", ShortNote = "Frosted dock + zoom",
+                new TaskbarThemeSpec { Id = TaskbarThemeId.MacOS, Name = "Cupertino", ShortNote = "Frosted dock + zoom",
                     FullWidth = false, GlassRim = true, Radius = 20f, FloatMargin = 6f, BorderW = 1.0f,
                     BarTop = A(148, 0x2A2E38), BarBot = A(122, 0x1C1F26), ItemBg = A(44, 0xFFFFFF), Border = A(140, 0xFFFFFF),
                     Accent = A(255, 0xF8FAFC), TextColor = A(255, 0xFFFFFF), Indicator = RunningIndicatorStyle.Dot },
@@ -88,11 +88,11 @@ namespace AvoraIslandLite
                     FullWidth = false, Radius = 12f, FloatMargin = 7f, BorderW = 1.0f,
                     BarTop = A(238, 0x181A1F), BarBot = A(244, 0x111317), ItemBg = A(255, 0x262A34), Border = A(135, 0x383D4C),
                     Accent = A(255, 0x34D399), TextColor = A(255, 0xF1F5F9), Indicator = RunningIndicatorStyle.Box },
-                new TaskbarThemeSpec { Id = TaskbarThemeId.WinXP, Name = "WinXP", ShortNote = "Classic Luna blue bar",
+                new TaskbarThemeSpec { Id = TaskbarThemeId.WinXP, Name = "Luna Blue", ShortNote = "Classic blue gradient bar",
                     FullWidth = true, XpLunaStyle = true, Radius = 0f, FloatMargin = 0f, BorderW = 1.0f,
                     BarTop = A(255, 0x245EDC), BarBot = A(255, 0x1941A5), ItemBg = A(255, 0x3C7CE8), Border = A(255, 0x0E2F82),
                     Accent = A(255, 0x45A832), TextColor = A(255, 0xFFFFFF), Indicator = RunningIndicatorStyle.Box },
-                new TaskbarThemeSpec { Id = TaskbarThemeId.WinVista, Name = "WinVista", ShortNote = "Aero glossy glass bar",
+                new TaskbarThemeSpec { Id = TaskbarThemeId.WinVista, Name = "Aero Classic", ShortNote = "Glossy dark glass bar",
                     FullWidth = true, VistaAeroStyle = true, Radius = 0f, FloatMargin = 0f, BorderW = 1.0f,
                     BarTop = A(214, 0x2B333E), BarBot = A(232, 0x0B0E14), ItemBg = A(65, 0xDCE8FF), Border = A(110, 0xFFFFFF),
                     Accent = A(255, 0x5CC8FF), TextColor = A(255, 0xFFFFFF), Indicator = RunningIndicatorStyle.Box },
@@ -214,7 +214,7 @@ namespace AvoraIslandLite
                 using (var gy = new SolidBrush(Color.FromArgb(200, 180, 194, 218)))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center })
                 {
-                    g.DrawString("macOS Genie Minimize", f1, wh, new RectangleF(20, 108, w - 40, 46), sf);
+                    g.DrawString("Fluid Funnel Minimize", f1, wh, new RectangleF(20, 108, w - 40, 46), sf);
                     g.DrawString("Curved cubic-Bezier funnel warp into your styled taskbar", f2, gy, new RectangleF(20, 162, w - 40, 32), sf);
                 }
             }
@@ -792,13 +792,13 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)thMenu.ToInt64()), "Taskbar Styler theme (15)");
 
             IntPtr gMenu = Native.CreatePopupMenu();
-            Native.AppendMenuW(gMenu, Native.MF_STRING | (_settings.MinimizeMode == MinimizeAnimMode.Genie ? Native.MF_CHECKED : 0), new UIntPtr(1100), "macOS Genie funnel");
+            Native.AppendMenuW(gMenu, Native.MF_STRING | (_settings.MinimizeMode == MinimizeAnimMode.Genie ? Native.MF_CHECKED : 0), new UIntPtr(1100), "Fluid Funnel");
             Native.AppendMenuW(gMenu, Native.MF_STRING | (_settings.MinimizeMode == MinimizeAnimMode.Scale ? Native.MF_CHECKED : 0), new UIntPtr(1101), "Smooth Scale");
             Native.AppendMenuW(gMenu, Native.MF_STRING | (_settings.MinimizeMode == MinimizeAnimMode.Off ? Native.MF_CHECKED : 0), new UIntPtr(1102), "Off");
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)gMenu.ToInt64()), "Minimize animation");
 
-            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1110), "Preview macOS Genie effect");
-            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.DockHoverZoom ? Native.MF_CHECKED : 0), new UIntPtr(1111), "macOS Dock hover zoom");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1110), "Preview Fluid Funnel effect");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.DockHoverZoom ? Native.MF_CHECKED : 0), new UIntPtr(1111), "Dock hover zoom");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.HideRealTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(1112), "Remove real Windows taskbar");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1113), "Close Styled Taskbar");

@@ -57,6 +57,7 @@ namespace AvoraIslandLite
         private static readonly IntPtr TIMER_SLOW = new IntPtr(2);
         private const int HOTKEY_TOGGLE = 0xA401;
         private const int HOTKEY_MIC = 0xA402;
+        private const int HOTKEY_RESTORE_TB = 0xA403;
 
         // Menu command IDs
         private const uint CMD_PIN = 100;
@@ -268,6 +269,7 @@ namespace AvoraIslandLite
             Native.AddClipboardFormatListener(_hwnd);
             Native.RegisterHotKey(_hwnd, HOTKEY_TOGGLE, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, Native.VK_D);
             Native.RegisterHotKey(_hwnd, HOTKEY_MIC, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, Native.VK_M);
+            Native.RegisterHotKey(_hwnd, HOTKEY_RESTORE_TB, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x54 /* T */);
 
             _telemetry.Sample();
             _downloads.Refresh();
@@ -500,6 +502,14 @@ namespace AvoraIslandLite
                         _micMuted = CoreAudioHelper.ToggleMicMute();
                         RenderFrame();
                     }
+                    else if (wParam.ToInt32() == HOTKEY_RESTORE_TB)
+                    {
+                        _settings.EnableStyledTaskbar = false;
+                        if (_taskbar != null) _taskbar.ApplyVisibility();
+                        TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1);
+                        _settings.Save();
+                        RenderFrame();
+                    }
                     return IntPtr.Zero;
 
                 case Native.WM_DISPLAYCHANGE:
@@ -538,6 +548,7 @@ namespace AvoraIslandLite
                     Native.RemoveClipboardFormatListener(hWnd);
                     Native.UnregisterHotKey(hWnd, HOTKEY_TOGGLE);
                     Native.UnregisterHotKey(hWnd, HOTKEY_MIC);
+                    Native.UnregisterHotKey(hWnd, HOTKEY_RESTORE_TB);
                     Native.KillTimer(hWnd, TIMER_ANIM);
                     Native.KillTimer(hWnd, TIMER_SLOW);
                     CleanupResources();
@@ -605,14 +616,8 @@ namespace AvoraIslandLite
                 if (h.Id == "qa:ram") { Native.TrimMemory(); _telemetry.Sample(); RenderFrame(); return; }
                 if (h.Id == "qa:tmp")
                 {
-                    try
-                    {
-                        foreach (var f in Directory.GetFiles(Path.GetTempPath()))
-                        {
-                            try { if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalHours > 24) File.Delete(f); } catch { }
-                        }
-                    }
-                    catch { }
+                    int fc; long bc;
+                    LyricsEngine.ClearCache(out fc, out bc);
                     RenderFrame(); return;
                 }
                 if (h.Id == "qa:focus" || h.Id == "focus:start") { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(25); RenderFrame(); return; }
@@ -1030,19 +1035,19 @@ namespace AvoraIslandLite
             IntPtr menu = Native.CreatePopupMenu();
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.PinExpanded ? Native.MF_CHECKED : 0), new UIntPtr(CMD_PIN), "Pin expanded");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_KINETIC), "Kinetic lyrics (full screen)");
-            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Styled Taskbar (15 themes)");
-            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_GENIE_DEMO), "Preview macOS Genie minimize");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Custom Taskbar (15 themes)");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_GENIE_DEMO), "Preview Fluid Funnel minimize");
             IntPtr tbMenu = Native.CreatePopupMenu();
             for (int i = 0; i < TaskbarThemeSpec.All.Length; i++)
                 Native.AppendMenuW(tbMenu, Native.MF_STRING | (_settings.TaskbarTheme == (TaskbarThemeId)i ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TB_BASE + (uint)i), TaskbarThemeSpec.All[i].Name);
-            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)tbMenu.ToInt64()), "Taskbar Styler theme");
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)tbMenu.ToInt64()), "Taskbar theme");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
 
-            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Windhawk (Off)", "Material (Sage)", "Arcade (Pixel)", "Windows 11 (Mica)", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass" }, (int)_settings.Look);
-            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)lookMenu.ToInt64()), "Drapeo look");
+            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Minimal (Off)", "Material (Sage)", "Arcade (Pixel)", "Mica Quiet", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass" }, (int)_settings.Look);
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)lookMenu.ToInt64()), "Studio look");
 
             IntPtr themeMenu = BuildEnumMenu(CMD_THEME_BASE, new[] { "Obsidian", "Graphite", "Slate", "Nord", "Evergreen", "Espresso", "Plum", "Porcelain" }, (int)_settings.Theme);
-            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)themeMenu.ToInt64()), "Windhawk theme");
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)themeMenu.ToInt64()), "Minimal theme");
 
             IntPtr matMenu = BuildEnumMenu(CMD_MATERIAL_BASE, new[] { "Solid (Flat)", "Translucent", "Acrylic (Frosted)" }, (int)_settings.Material);
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)matMenu.ToInt64()), "Backdrop material");

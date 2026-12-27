@@ -277,7 +277,7 @@ namespace AvoraIslandLite
                 // 4) Quick Actions 2x2 Grid (Real working actions!)
                 var qaRect = new RectangleF(vbRect.Right + gap, b.Y, qaW, r1H);
                 DrawSurfaceCard(g, qaRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
-                string[] qaLabels = { "Clean RAM", "Flush Tmp", "Focus 25m", "Kinetic" };
+                string[] qaLabels = { "Clean RAM", "Clr Cache", "Focus 25m", "Kinetic" };
                 string[] qaIds = { "qa:ram", "qa:tmp", "qa:focus", "qa:kinetic" };
                 Color[] qaCols = { ac2, ac3, ac1, ac4 };
                 float qw = (qaRect.Width - 20f) * 0.5f;
@@ -312,7 +312,7 @@ namespace AvoraIslandLite
                 using (var tb = new SolidBrush(pal.TextPrimary))
                     g.DrawString(IslandRenderers.Truncate(playing ? ctx.NowPlayingTitle : "Ready to play", 28), ctx.FontBody, tb, mx, mRect.Y + 10f);
                 using (var sb = new SolidBrush(pal.TextSecondary))
-                    g.DrawString(playing ? ctx.NowPlayingSrc : "Spotify / VLC / YouTube", ctx.FontMicro, sb, mx, mRect.Y + 27f);
+                    g.DrawString(playing ? ctx.NowPlayingSrc : "Any active media app", ctx.FontMicro, sb, mx, mRect.Y + 27f);
 
                 float pct = playing ? Math.Min(1f, (float)((DateTime.UtcNow - ctx.Lyrics.TrackStartUtc).TotalSeconds / 210.0)) : 0.42f;
                 DrapeoLook effLook = (spec != null && spec.Look != DrapeoLook.None) ? spec.Look : DrapeoLook.Matte;

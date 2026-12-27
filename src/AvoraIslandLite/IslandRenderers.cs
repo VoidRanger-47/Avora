@@ -776,7 +776,7 @@ namespace AvoraIslandLite
                 g.DrawString(Truncate(title, 34), ctx.FontTitle, tb, new RectangleF(rx, b.Y + 29f, rw, 26f));
 
             // Mini lyric preview line or status
-            string sub = playing ? "Click Lyrics tab for synced karaoke" : "Play Spotify, VLC or YouTube to react live";
+            string sub = playing ? "Click Lyrics tab for synced karaoke" : "Start playback in any media app to react live";
             if (playing && ctx.Lyrics.Lines.Count > 0)
             {
                 int li = ctx.Lyrics.GetCurrentIndex(ctx.Settings.LyricsOffsetMs);
@@ -1397,7 +1397,7 @@ namespace AvoraIslandLite
             }
 
             using (var ft = new SolidBrush(pal.TextMuted))
-                g.DrawString("15 Windhawk Taskbar Styler themes • macOS Genie active • Right-click dock to switch", ctx.FontMicro, ft, b.X, b.Bottom - 12f);
+                g.DrawString("15 Dock & Taskbar themes • Fluid Funnel active • Right-click dock to switch", ctx.FontMicro, ft, b.X, b.Bottom - 12f);
         }
 
         private static void DrawTransfersTab(Graphics g, RectangleF b, RenderContext ctx)

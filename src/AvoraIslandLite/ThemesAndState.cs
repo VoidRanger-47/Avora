@@ -197,7 +197,7 @@ namespace AvoraIslandLite
                     };
                 case DrapeoLook.Windows11:
                     return new DrapeoStyleSpec {
-                        Look = look, Name = "Windows 11",
+                        Look = look, Name = "Mica Quiet",
                         OuterRadius = 12f, CardRadius = 9f, BorderWidth = 1.0f, ShadowOffset = 0f,
                         UseMono = false, UseSegmentedMeters = false, GlassRim = false,
                         OuterBg = C(0x202124), CardBg = C(0x2C2D31), Border = C(0x3E4046),
