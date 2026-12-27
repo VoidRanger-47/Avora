@@ -246,7 +246,7 @@ public sealed partial class MainWindow : Window
         {
             "DynamicIsland", "Modules", "ActivityHub", "ThemeStudio", "MyThemes", "Customize",
             "DesktopModes", "Widgets", "Wallpapers", "Productivity", "Automation",
-            "Gaming", "Developer", "DeviceHub", "Plugins", "Marketplace", "Settings", "Home"
+            "Gaming", "Developer", "DeviceHub", "Plugins", "Marketplace", "Support", "Settings", "Home"
         };
 
         foreach (var tag in tags)

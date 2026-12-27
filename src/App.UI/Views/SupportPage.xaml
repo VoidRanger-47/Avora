@@ -1,0 +1,208 @@
+<Page
+    x:Class="WinPersonalization.App.Views.SupportPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+        <StackPanel Padding="{StaticResource StudioPagePadding}" Spacing="18" MaxWidth="980">
+
+            <!-- Editorial Header -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="SUPPORT &amp; DONATIONS" Style="{StaticResource StudioEyebrowStyle}" />
+                <TextBlock Text="Support free, open tools." Style="{StaticResource StudioPageTitleStyle}" />
+                <TextBlock
+                    Text="Avora is built independently and remains free without ads, tracking, or locked features. If it improves your desk, any voluntary contribution helps fund future free tools like this."
+                    TextWrapping="Wrap"
+                    Style="{StaticResource StudioBodySecondaryStyle}" />
+            </StackPanel>
+
+            <!-- Security & Creator Privacy Assurance -->
+            <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                    <Border
+                        Width="40"
+                        Height="40"
+                        CornerRadius="10"
+                        Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                        BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                        BorderThickness="1"
+                        VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE72E;" FontSize="17" Foreground="{ThemeResource StudioAccentBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="Safe, external HTTPS checkout &amp; privacy-first" Style="{StaticResource StudioSectionTitleStyle}" />
+                        <TextBlock
+                            Text="Avora never collects card details, bank info, or personal data inside the app. Clicking a button opens your browser to an allowlisted HTTPS platform displaying only the creator handle VoidRanger-47 — keeping both your payment details and the creator's personal details private."
+                            TextWrapping="Wrap"
+                            Style="{StaticResource StudioCaptionStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Verified Voluntary Checkout Options -->
+            <StackPanel Spacing="10">
+                <TextBlock Text="VOLUNTARY SUPPORT OPTIONS" Style="{StaticResource StudioEyebrowStyle}" />
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                    <!-- GitHub Sponsors -->
+                    <Border Grid.Column="0" Style="{StaticResource StudioSurfaceCardStyle}">
+                        <StackPanel Spacing="10">
+                            <Border
+                                Width="36"
+                                Height="36"
+                                CornerRadius="9"
+                                Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                                BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                                BorderThickness="1">
+                                <FontIcon Glyph="&#xEB51;" FontSize="16" Foreground="{ThemeResource StudioAccentBrush}" />
+                            </Border>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="GitHub Sponsors" Style="{StaticResource StudioSectionTitleStyle}" />
+                                <TextBlock
+                                    Text="Recommended. Powered by GitHub &amp; Stripe with no personal email, address, or phone shown."
+                                    TextWrapping="Wrap"
+                                    MinHeight="48"
+                                    Style="{StaticResource StudioCaptionStyle}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button
+                                    Style="{StaticResource StudioPrimaryButtonStyle}"
+                                    Padding="14,7"
+                                    Content="Open Sponsors"
+                                    Tag="https://github.com/sponsors/VoidRanger-47"
+                                    Click="OpenLink_Click" />
+                                <Button
+                                    CornerRadius="8"
+                                    Padding="10,7"
+                                    ToolTipService.ToolTip="Copy HTTPS link"
+                                    Tag="https://github.com/sponsors/VoidRanger-47"
+                                    Click="CopyLink_Click">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="13" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Ko-fi -->
+                    <Border Grid.Column="1" Style="{StaticResource StudioSurfaceCardStyle}">
+                        <StackPanel Spacing="10">
+                            <Border
+                                Width="36"
+                                Height="36"
+                                CornerRadius="9"
+                                Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                                BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                                BorderThickness="1">
+                                <FontIcon Glyph="&#xE7B8;" FontSize="16" Foreground="{ThemeResource StudioTextPrimaryBrush}" />
+                            </Border>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Ko-fi" Style="{StaticResource StudioSectionTitleStyle}" />
+                                <TextBlock
+                                    Text="Quick one-time tip via card or PayPal using a public creator alias only."
+                                    TextWrapping="Wrap"
+                                    MinHeight="48"
+                                    Style="{StaticResource StudioCaptionStyle}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button
+                                    CornerRadius="8"
+                                    Padding="14,7"
+                                    Content="Open Ko-fi"
+                                    Tag="https://ko-fi.com/voidranger47"
+                                    Click="OpenLink_Click" />
+                                <Button
+                                    CornerRadius="8"
+                                    Padding="10,7"
+                                    ToolTipService.ToolTip="Copy HTTPS link"
+                                    Tag="https://ko-fi.com/voidranger47"
+                                    Click="CopyLink_Click">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="13" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Buy Me a Coffee -->
+                    <Border Grid.Column="2" Style="{StaticResource StudioSurfaceCardStyle}">
+                        <StackPanel Spacing="10">
+                            <Border
+                                Width="36"
+                                Height="36"
+                                CornerRadius="9"
+                                Background="{ThemeResource StudioSurfaceElevatedBrush}"
+                                BorderBrush="{ThemeResource StudioCardBorderBrush}"
+                                BorderThickness="1">
+                                <FontIcon Glyph="&#xE734;" FontSize="16" Foreground="{ThemeResource StudioTextPrimaryBrush}" />
+                            </Border>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Buy Me a Coffee" Style="{StaticResource StudioSectionTitleStyle}" />
+                                <TextBlock
+                                    Text="Simple one-time contribution hosted externally via Stripe Checkout."
+                                    TextWrapping="Wrap"
+                                    MinHeight="48"
+                                    Style="{StaticResource StudioCaptionStyle}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button
+                                    CornerRadius="8"
+                                    Padding="14,7"
+                                    Content="Open Page"
+                                    Tag="https://buymeacoffee.com/voidranger47"
+                                    Click="OpenLink_Click" />
+                                <Button
+                                    CornerRadius="8"
+                                    Padding="10,7"
+                                    ToolTipService.ToolTip="Copy HTTPS link"
+                                    Tag="https://buymeacoffee.com/voidranger47"
+                                    Click="CopyLink_Click">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="13" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+
+            <!-- Free Ways to Support -->
+            <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="Support for free" Style="{StaticResource StudioSectionTitleStyle}" />
+                        <TextBlock
+                            Text="Starring the repository, reporting bugs, or sharing Avora with friends helps just as much."
+                            TextWrapping="Wrap"
+                            Style="{StaticResource StudioCaptionStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button
+                            CornerRadius="8"
+                            Padding="12,7"
+                            Content="Star on GitHub"
+                            Tag="https://github.com/VoidRanger-47/Avora"
+                            Click="OpenLink_Click" />
+                        <Button
+                            CornerRadius="8"
+                            Padding="12,7"
+                            Content="Report Issue"
+                            Tag="https://github.com/VoidRanger-47/Avora/issues"
+                            Click="OpenLink_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Voluntary Disclosure & Status -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock
+                    Text="All contributions are strictly optional. Every feature in Avora works identically without donating."
+                    TextWrapping="Wrap"
+                    Style="{StaticResource StudioCaptionStyle}" />
+                <TextBlock
+                    x:Name="SupportStatusText"
+                    Grid.Column="1"
+                    FontFamily="Cascadia Mono, Consolas"
+                    FontSize="11"
+                    Foreground="{ThemeResource StudioAccentBrush}" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -118,6 +118,7 @@ public sealed class AppServices
             ["DeviceHub"] = typeof(DeviceHubPage),
             ["Marketplace"] = typeof(MarketplacePage),
             ["Plugins"] = typeof(PluginsPage),
+            ["Support"] = typeof(SupportPage),
             ["Settings"] = typeof(SettingsPage)
         });
 
