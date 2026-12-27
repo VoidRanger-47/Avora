@@ -1,7 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Windows.ApplicationModel.DataTransfer;
 using WinPersonalization.Activity;
-using WinPersonalization.App.FloatingDock;
 using WinPersonalization.App.FloatingHud;
 using WinPersonalization.App.FloatingWidgets;
 using WinPersonalization.App.Services;
@@ -193,7 +192,6 @@ public sealed class AppServices
         try { ResolvePhaseService<IFpsTelemetryProvider>()?.Dispose(); } catch { }
         try { DesktopShell?.Dispose(); } catch { }
         try { GamingHud?.Dispose(); } catch { }
-        try { ResolvePhaseService<AppDockWindow>()?.Dispose(); } catch { }
         try { DesktopWidgetWindow.CloseAll(); } catch { }
         try { DynamicIslandService.Dispose(); } catch { }
     }

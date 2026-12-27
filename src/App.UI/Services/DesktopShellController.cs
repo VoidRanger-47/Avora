@@ -259,58 +259,9 @@ public sealed class DesktopShellController : IDisposable
         }
 
         ModuleVisibilityChanged?.Invoke(this, EventArgs.Empty);
-
-        // Bottom taskbar dock removed from default launch per UX spec.
-        await SyncBottomDockAsync(false);
     }
 
-    public async Task SyncBottomDockAsync(bool showDock)
-    {
-        var dockService = App.Services.ResolvePhaseService<IAppDockService>();
-        if (dockService is null)
-        {
-            return;
-        }
-
-        if (!showDock)
-        {
-            App.Services.ResolvePhaseService<FloatingDock.AppDockWindow>()?.HideDock();
-            return;
-        }
-
-        if (dockService.Config.PinnedApps.Count == 0)
-        {
-            await dockService.UpdateConfigAsync(cfg =>
-            {
-                cfg.IsEnabled = true;
-                cfg.Position = IslandAnchorPosition.BottomCenter;
-                cfg.PinnedApps =
-                [
-                    new PinnedDockApp { Label = "Terminal", Target = "wt.exe", IconGlyph = "\uE756", Order = 0 },
-                    new PinnedDockApp { Label = "Explorer", Target = "explorer.exe", IconGlyph = "\uE8B7", Order = 1 },
-                    new PinnedDockApp { Label = "Calculator", Target = "calc.exe", IconGlyph = "\uE8EF", Order = 2 },
-                    new PinnedDockApp { Label = "Settings", Target = "ms-settings:", IconGlyph = "\uE713", Order = 3 }
-                ];
-            });
-        }
-        else if (!dockService.Config.IsEnabled)
-        {
-            await dockService.UpdateConfigAsync(cfg => cfg.IsEnabled = true);
-        }
-
-        var dockWindow = App.Services.ResolvePhaseService<FloatingDock.AppDockWindow>();
-        if (dockWindow is null)
-        {
-            dockWindow = new FloatingDock.AppDockWindow(
-                dockService,
-                _islandService.ShortcutExecutor,
-                _themeEngine,
-                _logger);
-            App.Services.RegisterPhaseService(dockWindow);
-        }
-
-        dockWindow.ShowDock();
-    }
+    public Task SyncBottomDockAsync(bool showDock) => Task.CompletedTask;
 
     public void TogglePopup(ShellPopupKind kind, Window anchorWindow)
     {
@@ -333,7 +284,6 @@ public sealed class DesktopShellController : IDisposable
             TopRightBarWindow right => right.GetWindowBounds(),
             FloatingIsland.DynamicIslandWindow island when island.AppWindow is not null =>
                 new RectInt32(island.AppWindow.Position.X, island.AppWindow.Position.Y, island.AppWindow.Size.Width, island.AppWindow.Size.Height),
-            FloatingDock.AppDockWindow dock when dock.AppWindow is not null => dock.GetWindowBounds(),
             _ => new RectInt32(0, 0, 1920, 60)
         };
 

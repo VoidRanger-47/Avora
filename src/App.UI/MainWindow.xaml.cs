@@ -200,10 +200,7 @@ public sealed partial class MainWindow : Window
                          Enum.TryParse<Services.ShellPopupKind>(args[i + 1], ignoreCase: true, out var popupKind) &&
                          _services.DesktopShell is not null)
                 {
-                    var anchor = popupKind == Services.ShellPopupKind.Apps
-                        ? _services.ResolvePhaseService<FloatingDock.AppDockWindow>() as Window ?? this
-                        : this;
-                    _services.DesktopShell.TogglePopup(popupKind, anchor);
+                    _services.DesktopShell.TogglePopup(popupKind, this);
                 }
             }
 

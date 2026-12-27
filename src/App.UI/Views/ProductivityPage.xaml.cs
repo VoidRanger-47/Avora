@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
-using WinPersonalization.App.FloatingDock;
 using WinPersonalization.Core.Interfaces;
 using WinPersonalization.Core.Models;
 
@@ -820,38 +819,36 @@ public sealed partial class ProductivityPage : Page
         }
     }
 
-    private AppDockWindow? GetOrCreateDockWindow()
-    {
-        if (_appDockService is null)
-        {
-            return null;
-        }
-
-        var existing = App.Services.ResolvePhaseService<AppDockWindow>();
-        if (existing is null)
-        {
-            existing = new AppDockWindow(
-                _appDockService,
-                App.Services.DynamicIslandService.ShortcutExecutor,
-                App.Services.ThemeEngine,
-                App.Services.Logger);
-            App.Services.RegisterPhaseService(existing);
-        }
-
-        return existing;
-    }
-
     private void SyncDockWindowVisibility(bool visible)
     {
-        if (visible)
+        // Legacy WinUI AppDockWindow removed — route dock visibility to AvoraIsland.exe's custom taskbar.
+        try
         {
-            var win = GetOrCreateDockWindow();
-            win?.ShowDock();
+            var settingsPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AvoraIslandLite", "settings.ini");
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var extras = new List<string>();
+            if (File.Exists(settingsPath))
+            {
+                foreach (var line in File.ReadAllLines(settingsPath))
+                {
+                    var eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    var k = line[..eq].Trim();
+                    var v = line[(eq + 1)..].Trim();
+                    if (k == "file" || k == "task") extras.Add(line);
+                    else dict[k] = v;
+                }
+            }
+            dict["tb_on"] = visible ? "1" : "0";
+            Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in dict) sb.AppendLine($"{kv.Key}={kv.Value}");
+            foreach (var ex in extras) sb.AppendLine(ex);
+            File.WriteAllText(settingsPath, sb.ToString());
         }
-        else
-        {
-            App.Services.ResolvePhaseService<AppDockWindow>()?.HideDock();
-        }
+        catch { }
     }
 
     private async void DockEnabledToggle_Toggled(object sender, RoutedEventArgs e)

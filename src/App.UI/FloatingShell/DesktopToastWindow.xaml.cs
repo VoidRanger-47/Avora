@@ -60,8 +60,7 @@ public sealed partial class DesktopToastWindow : Window
         var dipW = Math.Clamp(56 + ((message?.Length ?? 0) * 7.4), 136, 360);
         var pxW = (int)Math.Round(dipW * scale);
         var pxH = (int)Math.Round(34 * scale);
-        var dockShowing = App.Services.ResolvePhaseService<FloatingDock.AppDockWindow>() is { IsShowing: true };
-        var bottomDip = dockShowing ? 84 : 24;
+        var bottomDip = 24;
         var areas = WindowChromeUtility.GetOrderedDisplayAreas();
         var work = areas.Count > 0 ? areas[0].WorkArea : DisplayArea.Primary.WorkArea;
         var x = work.X + (work.Width - pxW) / 2;
