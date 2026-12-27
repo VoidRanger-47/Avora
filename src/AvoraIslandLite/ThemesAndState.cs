@@ -382,7 +382,7 @@ namespace AvoraIslandLite
         public int TaskbarHeight = 46;
         public TaskbarThemeId TaskbarTheme = TaskbarThemeId.MacOS;
         public MinimizeAnimMode MinimizeMode = MinimizeAnimMode.Genie;
-        public int GenieDurationMs = 420;
+        public int GenieDurationMs = 500;
         public List<TaskEntry> Tasks = new List<TaskEntry>();
         public List<string> FileTray = new List<string>();
 

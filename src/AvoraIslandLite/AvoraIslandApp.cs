@@ -29,6 +29,7 @@ namespace AvoraIslandLite
                     if (string.Equals(args[i], "--restore-taskbar", StringComparison.OrdinalIgnoreCase))
                     {
                         TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1);
+                        GenieAnimator.RestoreSystemMinimizeAnimation();
                         return;
                     }
                     if (string.Equals(args[i], "--quit", StringComparison.OrdinalIgnoreCase) ||
@@ -42,8 +43,8 @@ namespace AvoraIslandLite
                 }
             }
 
-            AppDomain.CurrentDomain.ProcessExit += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); };
-            AppDomain.CurrentDomain.UnhandledException += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); };
+            AppDomain.CurrentDomain.ProcessExit += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); GenieAnimator.RestoreSystemMinimizeAnimation(); };
+            AppDomain.CurrentDomain.UnhandledException += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); GenieAnimator.RestoreSystemMinimizeAnimation(); };
             Native.EnablePerMonitorDpi();
             var app = new AvoraIslandApp(args);
             app.Run();

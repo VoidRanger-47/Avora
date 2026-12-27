@@ -97,6 +97,9 @@ namespace AvoraIslandLite
         public const uint BI_RGB = 0;
         public const int SW_SHOWNOACTIVATE = 4;
         public const int SW_HIDE = 0;
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_NOMOVE = 0x0002;
+        public const uint SWP_NOACTIVATE = 0x0010;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         public const uint TME_LEAVE = 0x00000002;
 
@@ -112,6 +115,10 @@ namespace AvoraIslandLite
         public const int SM_CXSCREEN = 0;
         public const int SM_CYSCREEN = 1;
         public const int SPI_GETWORKAREA = 0x0030;
+        public const int SPI_GETANIMATION = 0x0048;
+        public const int SPI_SETANIMATION = 0x0049;
+        public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+        public const uint MONITOR_DEFAULTTONEAREST = 2;
         public const uint CF_UNICODETEXT = 13;
         public const uint GMEM_MOVEABLE = 0x0002;
 
@@ -255,6 +262,13 @@ namespace AvoraIslandLite
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        public struct ANIMATIONINFO
+        {
+            public uint cbSize;
+            public int iMinAnimate;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         public struct MONITORINFO
         {
             public uint cbSize;
@@ -363,6 +377,10 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern bool DestroyMenu(IntPtr hMenu);
         [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
         [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(int uiAction, int uiParam, ref RECT pvParam, int fWinIni);
+        [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(int uiAction, int uiParam, ref ANIMATIONINFO pvParam, int fWinIni);
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+        [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint uPeriod);
+        [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint uPeriod);
         [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder sb, int max);
@@ -407,6 +425,7 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern IntPtr GetWindowDC(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
         [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr hWnd, int nIndex);
@@ -415,6 +434,7 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr hIcon);
         [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+        [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT value, int size);
         [DllImport("shell32.dll")] public static extern UIntPtr SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
         [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
