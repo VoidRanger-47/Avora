@@ -1,0 +1,704 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.IO;
+using System.Runtime.InteropServices;
+
+namespace AvoraIslandLite
+{
+    internal static class DrapeoRenderers
+    {
+        public static void DrawSurfaceCard(Graphics g, RectangleF r, float radius, Color fill, Color border, float borderW, float hardShadow, bool glassRim, bool isGlass)
+        {
+            if (hardShadow > 0f)
+            {
+                var sr = new RectangleF(r.X + hardShadow, r.Y + hardShadow, r.Width, r.Height);
+                using (var sp = IslandRenderers.RoundedPath(sr, radius))
+                using (var sb = new SolidBrush(Color.FromArgb(235, 4, 5, 8)))
+                    g.FillPath(sb, sp);
+            }
+
+            using (var p = IslandRenderers.RoundedPath(r, radius))
+            {
+                using (var br = new SolidBrush(fill))
+                    g.FillPath(br, p);
+
+                if (isGlass)
+                {
+                    using (var sheen = new LinearGradientBrush(r, Color.FromArgb(62, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                        g.FillPath(sheen, p);
+                }
+
+                if (glassRim)
+                {
+                    using (var rim = new LinearGradientBrush(r, Color.FromArgb(235, 255, 255, 255), Color.FromArgb(65, 255, 255, 255), LinearGradientMode.ForwardDiagonal))
+                    {
+                        var cb = new ColorBlend(4);
+                        cb.Colors = new[] {
+                            Color.FromArgb(240, 255, 255, 255),
+                            Color.FromArgb(52, 255, 255, 255),
+                            Color.FromArgb(44, 215, 234, 255),
+                            Color.FromArgb(215, 255, 246, 255)
+                        };
+                        cb.Positions = new[] { 0f, 0.36f, 0.68f, 1f };
+                        rim.InterpolationColors = cb;
+                        using (var pen = new Pen(rim, borderW))
+                            g.DrawPath(pen, p);
+                    }
+                }
+                else if (borderW > 0.1f)
+                {
+                    using (var pen = new Pen(border, borderW))
+                        g.DrawPath(pen, p);
+                }
+            }
+        }
+
+        // Look-authentic Drapeo progress bar / equalizer visualizer!
+        public static void DrawLookVisualizer(Graphics g, RectangleF r, float pct, float phase, DrapeoLook look, Color accent, Color muted)
+        {
+            pct = Math.Max(0f, Math.Min(1f, pct));
+            float midY = r.Y + r.Height * 0.5f;
+
+            if (look == DrapeoLook.Material)
+            {
+                // Drapeo Material: playful wavy sine scrubber (~~~o---)
+                int splitX = (int)(r.X + r.Width * pct);
+                var wavePts = new List<PointF>();
+                for (float x = r.X; x <= splitX; x += 3f)
+                    wavePts.Add(new PointF(x, midY + (float)Math.Sin((x - r.X) * 0.28f + phase * 1.6f) * 3.8f));
+                if (wavePts.Count >= 2)
+                    using (var wp = new Pen(accent, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        g.DrawLines(wp, wavePts.ToArray());
+                using (var lp = new Pen(Color.FromArgb(95, muted), 2.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawLine(lp, Math.Max(r.X, splitX), midY, r.Right, midY);
+                using (var kb = new SolidBrush(accent))
+                    g.FillEllipse(kb, splitX - 4f, midY - 4f, 8f, 8f);
+                return;
+            }
+
+            if (look == DrapeoLook.Matte)
+            {
+                // Drapeo Matte (s-island.webp): dual-tone mountain area waveform
+                int n = 28;
+                var topPts = new PointF[n];
+                var polyDone = new List<PointF>();
+                var polyRest = new List<PointF>();
+                float splitX = r.X + r.Width * pct;
+                polyDone.Add(new PointF(r.X, r.Bottom - 1f));
+                polyRest.Add(new PointF(splitX, r.Bottom - 1f));
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)(n - 1);
+                    float px = r.X + t * r.Width;
+                    float amp = 0.28f + 0.62f * (float)(0.5 + 0.5 * Math.Sin(i * 0.65 + phase * 0.4) * Math.Cos(i * 0.31));
+                    float py = r.Bottom - 2f - amp * (r.Height - 3f);
+                    topPts[i] = new PointF(px, py);
+                    if (px <= splitX) polyDone.Add(topPts[i]);
+                    else polyRest.Add(topPts[i]);
+                }
+                polyDone.Add(new PointF(splitX, r.Bottom - 1f));
+                polyRest.Add(new PointF(r.Right, r.Bottom - 1f));
+                if (polyDone.Count >= 3)
+                    using (var bd = new SolidBrush(Color.FromArgb(205, accent))) g.FillPolygon(bd, polyDone.ToArray());
+                if (polyRest.Count >= 3)
+                    using (var br = new SolidBrush(Color.FromArgb(95, muted))) g.FillPolygon(br, polyRest.ToArray());
+                using (var div = new Pen(Color.FromArgb(215, 255, 255, 255), 1.0f))
+                    g.DrawLine(div, splitX, r.Y + 2f, splitX, r.Bottom - 1f);
+                return;
+            }
+
+            if (look == DrapeoLook.Arcade || look == DrapeoLook.Neo)
+            {
+                // Chunky segmented rainbow/LED block scrubber
+                int segs = 22;
+                float gap = 2.5f;
+                float sw = (r.Width - gap * (segs - 1)) / segs;
+                int filled = (int)Math.Round(pct * segs);
+                Color[] arcColors = { Color.FromArgb(255, 255, 111, 168), Color.FromArgb(255, 167, 139, 250), Color.FromArgb(255, 76, 201, 240) };
+                for (int i = 0; i < segs; i++)
+                {
+                    float h = 5f + (float)Math.Abs(Math.Sin(i * 0.72f + phase * 0.6f)) * (r.Height - 6f);
+                    Color c = i <= filled
+                        ? (look == DrapeoLook.Arcade ? arcColors[(i * 3) / segs % 3] : accent)
+                        : Color.FromArgb(70, muted);
+                    using (var br = new SolidBrush(c))
+                        g.FillRectangle(br, r.X + i * (sw + gap), midY - h * 0.5f, sw, h);
+                }
+                return;
+            }
+
+            if (look == DrapeoLook.Monochrome)
+            {
+                // Signature 3-row dot-matrix equalizer
+                int cols = 22;
+                float cw = r.Width / cols;
+                int filled = (int)Math.Round(pct * cols);
+                for (int c = 0; c < cols; c++)
+                {
+                    int rows = 1 + (int)Math.Round(Math.Abs(Math.Sin(c * 0.8 + phase * 0.7)) * 2.0);
+                    for (int row = -rows; row <= rows; row++)
+                    {
+                        float py = midY + row * 3.8f;
+                        if (py < r.Y || py > r.Bottom - 2f) continue;
+                        Color dc = c <= filled ? Color.FromArgb(245, 245, 247) : Color.FromArgb(72, 160, 160, 170);
+                        using (var br = new SolidBrush(dc))
+                            g.FillEllipse(br, r.X + c * cw, py - 1.3f, 2.6f, 2.6f);
+                    }
+                }
+                return;
+            }
+
+            // Liquid Glass (l-glass.webp): vertical pill bars!
+            int pills = 26;
+            float pGap = 2.6f;
+            float pw = Math.Max(2f, (r.Width - pGap * (pills - 1)) / pills);
+            int pFill = (int)Math.Round(pct * pills);
+            for (int i = 0; i < pills; i++)
+            {
+                float h = 4f + (float)Math.Abs(Math.Sin(i * 0.65f + phase * 0.8f)) * (r.Height - 5f);
+                Color pc = i <= pFill ? Color.FromArgb(235, accent) : Color.FromArgb(80, muted);
+                using (var pp = IslandRenderers.RoundedPath(new RectangleF(r.X + i * (pw + pGap), midY - h * 0.5f, pw, h), pw * 0.5f))
+                using (var pb = new SolidBrush(pc))
+                    g.FillPath(pb, pp);
+            }
+        }
+
+        public static void DrawMeter(Graphics g, RectangleF track, float pct, Color fill, Color trackBg, bool segmented, float radius)
+        {
+            pct = Math.Max(0f, Math.Min(1f, pct));
+            if (segmented)
+            {
+                int cells = 10;
+                float gap = 2f;
+                float cw = (track.Width - gap * (cells - 1)) / cells;
+                int on = (int)Math.Round(pct * cells);
+                for (int i = 0; i < cells; i++)
+                {
+                    using (var cb = new SolidBrush(i < on ? fill : Color.FromArgb(55, 255, 255, 255)))
+                        g.FillRectangle(cb, track.X + i * (cw + gap), track.Y, cw, track.Height);
+                }
+                return;
+            }
+            using (var tp = IslandRenderers.RoundedPath(track, radius))
+            using (var tb = new SolidBrush(trackBg))
+                g.FillPath(tb, tp);
+            float fw = Math.Max(track.Height, track.Width * pct);
+            using (var fp = IslandRenderers.RoundedPath(new RectangleF(track.X, track.Y, fw, track.Height), radius))
+            using (var fb = new SolidBrush(fill))
+                g.FillPath(fb, fp);
+        }
+
+        // Signature Drapeo Bento Dashboard tab inside AvoraIsland!
+        public static void DrawDashTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
+        {
+            var pal = ctx.Pal;
+            Color cardFill = spec != null ? Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? 88 : 255, spec.CardBg) : pal.CardBg;
+            Color border = spec != null ? spec.Border : Color.FromArgb(45, pal.TextMuted);
+            float bw = spec != null ? spec.BorderWidth : 0f;
+            float sh = spec != null ? spec.ShadowOffset : 0f;
+            float rad = spec != null ? spec.CardRadius : 12f;
+            bool seg = spec != null && spec.UseSegmentedMeters;
+            bool glassRim = spec != null && spec.GlassRim;
+            bool isGlass = spec != null && spec.Look == DrapeoLook.LiquidGlass;
+            Color ac1 = spec != null ? spec.Accent : ctx.ActiveAccent;
+            Color ac2 = spec != null ? spec.Accent2 : ctx.ActiveAccent;
+            Color ac3 = spec != null ? spec.Accent3 : Color.FromArgb(255, 255, 196, 68);
+            Color ac4 = spec != null ? spec.Accent4 : Color.FromArgb(255, 122, 199, 160);
+            Font numFont = (spec != null && spec.UseMono) ? new Font("Consolas", 15f, FontStyle.Bold, GraphicsUnit.Point) : ctx.FontBig;
+            bool ownsNumFont = (spec != null && spec.UseMono);
+
+            try
+            {
+                float gap = 8f;
+                // Row 1 (Height 96): Clock Card | Weather Card | V/B Vertical Sliders | Quick Actions 2x2
+                float r1H = 96f;
+                float clockW = 148f;
+                float wxW = 122f;
+                float vbW = 70f;
+                float qaW = b.Width - clockW - wxW - vbW - gap * 3f;
+
+                // 1) Styled Clock Card (Drapeo colored hour pill : minute dark pill + DAY/DATE badge)
+                var clkRect = new RectangleF(b.X, b.Y, clockW, r1H);
+                DrawSurfaceCard(g, clkRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                var now = DateTime.Now;
+                string hrStr = ctx.Settings.Use12Hour ? now.ToString("hh") : now.ToString("HH");
+                var hrBox = new RectangleF(clkRect.X + 10f, clkRect.Y + 12f, 52f, 44f);
+                DrawSurfaceCard(g, hrBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, bw > 1f ? 1.5f : 0f, sh > 0f ? 2f : 0f, false, false);
+                Color hrFg = IsLight(ac1) ? Color.FromArgb(255, 18, 20, 24) : Color.White;
+                using (var hb = new SolidBrush(hrFg))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(hrStr, numFont, hb, hrBox, sf);
+
+                using (var colB = new SolidBrush(pal.TextMuted))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(":", numFont, colB, new RectangleF(hrBox.Right, hrBox.Y, 16f, hrBox.Height), sf);
+
+                var mnBox = new RectangleF(hrBox.Right + 16f, clkRect.Y + 12f, 52f, 44f);
+                DrawSurfaceCard(g, mnBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), Color.FromArgb(isGlass ? 70 : 255, pal.BottomBg), border, 1.0f, 0f, false, false);
+                using (var mb = new SolidBrush(pal.TextPrimary))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(now.ToString("mm"), numFont, mb, mnBox, sf);
+
+                // Day/Date pill
+                var dtPill = new RectangleF(clkRect.X + 10f, clkRect.Bottom - 30f, clkRect.Width - 20f, 20f);
+                DrawSurfaceCard(g, dtPill, Math.Min(10f, rad), ac2, border, bw > 1f ? 1.2f : 0f, 0f, false, false);
+                using (var db = new SolidBrush(IsLight(ac2) ? Color.FromArgb(255, 16, 18, 22) : Color.White))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(now.ToString("ddd • MMM dd").ToUpperInvariant(), ctx.FontMicro, db, dtPill, sf);
+
+                // 2) Weather Card (square colored icon tile + temp + city)
+                var wxRect = new RectangleF(clkRect.Right + gap, b.Y, wxW, r1H);
+                DrawSurfaceCard(g, wxRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                var wxTile = new RectangleF(wxRect.X + 10f, wxRect.Y + 12f, 42f, 42f);
+                DrawSurfaceCard(g, wxTile, Math.Min(10f, rad), ac2, border, bw > 1f ? 1.4f : 0f, sh > 0f ? 2f : 0f, false, false);
+                IslandRenderers.DrawWeatherGlyph(g, new RectangleF(wxTile.X + 6f, wxTile.Y + 6f, 30f, 30f), ctx.Weather.Condition, ctx.Phase);
+                using (var tb = new SolidBrush(pal.TextPrimary))
+                    g.DrawString(ctx.Weather.Loaded ? ctx.Weather.Temp.Replace("C", "") : "--°", ctx.FontTitle, tb, wxTile.Right + 8f, wxTile.Y + 4f);
+                using (var cb = new SolidBrush(pal.TextSecondary))
+                    g.DrawString(IslandRenderers.Truncate(ctx.Weather.Condition, 11), ctx.FontMicro, cb, wxTile.Right + 8f, wxTile.Y + 26f);
+                using (var loc = new SolidBrush(pal.TextMuted))
+                    g.DrawString(IslandRenderers.Truncate(ctx.Weather.City, 14) + "  •  " + ctx.Weather.Humidity, ctx.FontMicro, loc, wxRect.X + 10f, wxRect.Bottom - 24f);
+
+                // 3) Side-by-Side Vertical Volume & Brightness Sliders (clickable!)
+                var vbRect = new RectangleF(wxRect.Right + gap, b.Y, vbW, r1H);
+                DrawSurfaceCard(g, vbRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                bool muted;
+                float vol = CoreAudioHelper.GetOutputVolume(out muted);
+                int vPct = muted ? 0 : (int)Math.Round(vol * 100f);
+                DrawMiniVertBar(g, new RectangleF(vbRect.X + 8f, vbRect.Y + 10f, 24f, r1H - 20f), vPct, ac1, pal.TextPrimary, ctx.FontMicro, "dash:vol");
+                DrawMiniVertBar(g, new RectangleF(vbRect.Right - 32f, vbRect.Y + 10f, 24f, r1H - 20f), ctx.LastBrightPct, ac3, pal.TextPrimary, ctx.FontMicro, "dash:bright");
+                ctx.Hits.Add(new HitRegion(new RectangleF(vbRect.X + 6f, vbRect.Y + 8f, 28f, r1H - 16f), "dash:vol"));
+                ctx.Hits.Add(new HitRegion(new RectangleF(vbRect.Right - 34f, vbRect.Y + 8f, 28f, r1H - 16f), "dash:bright"));
+
+                // 4) Quick Actions 2x2 Grid (Real working actions!)
+                var qaRect = new RectangleF(vbRect.Right + gap, b.Y, qaW, r1H);
+                DrawSurfaceCard(g, qaRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                string[] qaLabels = { "Clean RAM", "Flush Tmp", "Focus 25m", "Kinetic" };
+                string[] qaIds = { "qa:ram", "qa:tmp", "qa:focus", "qa:kinetic" };
+                Color[] qaCols = { ac2, ac3, ac1, ac4 };
+                float qw = (qaRect.Width - 20f) * 0.5f;
+                float qh = (qaRect.Height - 22f) * 0.5f;
+                for (int i = 0; i < 4; i++)
+                {
+                    int row = i / 2, col = i % 2;
+                    var qr = new RectangleF(qaRect.X + 7f + col * (qw + 6f), qaRect.Y + 8f + row * (qh + 6f), qw, qh);
+                    DrawSurfaceCard(g, qr, Math.Min(8f, rad), qaCols[i], border, bw > 1f ? 1.4f : 0f, sh > 0f ? 2f : 0f, false, false);
+                    Color fg = IsLight(qaCols[i]) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
+                    using (var tb = new SolidBrush(fg))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        g.DrawString(qaLabels[i], ctx.FontMicro, tb, qr, sf);
+                    ctx.Hits.Add(new HitRegion(qr, qaIds[i]));
+                }
+
+                // Row 2 (Remaining height ~100): Mini Media Card + Look Visualizer | System Meters (CPU/RAM/DISK)
+                float r2Y = b.Y + r1H + gap;
+                float r2H = b.Bottom - r2Y;
+                float mediaW = b.Width - 178f - gap;
+
+                var mRect = new RectangleF(b.X, r2Y, mediaW, r2H);
+                DrawSurfaceCard(g, mRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                var art = new RectangleF(mRect.X + 10f, mRect.Y + 11f, r2H - 22f, r2H - 22f);
+                DrawSurfaceCard(g, art, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, bw > 1f ? 1.5f : 0f, 0f, false, false);
+                using (var mf = new SolidBrush(IsLight(ac1) ? Color.FromArgb(255, 18, 20, 24) : Color.White))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("♪", ctx.FontTitle, mf, art, sf);
+
+                float mx = art.Right + 10f, mw = mRect.Right - mx - 12f;
+                bool playing = !string.IsNullOrEmpty(ctx.NowPlayingTitle);
+                using (var tb = new SolidBrush(pal.TextPrimary))
+                    g.DrawString(IslandRenderers.Truncate(playing ? ctx.NowPlayingTitle : "Ready to play", 28), ctx.FontBody, tb, mx, mRect.Y + 10f);
+                using (var sb = new SolidBrush(pal.TextSecondary))
+                    g.DrawString(playing ? ctx.NowPlayingSrc : "Spotify / VLC / YouTube", ctx.FontMicro, sb, mx, mRect.Y + 27f);
+
+                float pct = playing ? Math.Min(1f, (float)((DateTime.UtcNow - ctx.Lyrics.TrackStartUtc).TotalSeconds / 210.0)) : 0.42f;
+                DrapeoLook effLook = (spec != null && spec.Look != DrapeoLook.None) ? spec.Look : DrapeoLook.Matte;
+                DrawLookVisualizer(g, new RectangleF(mx, mRect.Y + 46f, mw, 22f), pct, ctx.Phase, effLook, ac1, pal.TextMuted);
+
+                // Mini Play/Prev/Next + Kinetic launch button
+                var kBtn = new RectangleF(mRect.Right - 64f, mRect.Bottom - 26f, 52f, 18f);
+                DrawSurfaceCard(g, kBtn, 8f, Color.FromArgb(40, ac2), ac2, 1f, 0f, false, false);
+                using (var kb = new SolidBrush(ac2))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("Kinetic", ctx.FontMicro, kb, kBtn, sf);
+                ctx.Hits.Add(new HitRegion(kBtn, "qa:kinetic"));
+
+                // System Meters Card (Drapeo CPU / RAM / DISK badges!)
+                var sysRect = new RectangleF(mRect.Right + gap, r2Y, b.Width - mediaW - gap, r2H);
+                DrawSurfaceCard(g, sysRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                string[] mlbl = { "CPU", "RAM", "DISK" };
+                float[] mval = { ctx.Telemetry.CpuPercent / 100f, ctx.Telemetry.RamPercent / 100f, 0.72f };
+                string[] mtxt = { ctx.Telemetry.CpuPercent + "%", ctx.Telemetry.RamPercent + "%", ((int)ctx.Telemetry.DiskFreeGb) + "G" };
+                Color[] mcol = { ac1, ac2, ac4 };
+                float rowH = (r2H - 18f) / 3f;
+                for (int i = 0; i < 3; i++)
+                {
+                    float ry = sysRect.Y + 10f + i * rowH;
+                    var badge = new RectangleF(sysRect.X + 10f, ry + 2f, 36f, 18f);
+                    DrawSurfaceCard(g, badge, Math.Min(6f, rad), mcol[i], border, bw > 1f ? 1f : 0f, 0f, false, false);
+                    using (var fb = new SolidBrush(IsLight(mcol[i]) ? Color.FromArgb(255, 16, 18, 22) : Color.White))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        g.DrawString(mlbl[i], ctx.FontMicro, fb, badge, sf);
+
+                    DrawMeter(g, new RectangleF(badge.Right + 8f, ry + 7f, sysRect.Width - 96f, 8f), mval[i], mcol[i], Color.FromArgb(40, pal.TextMuted), seg, 4f);
+                    using (var vb = new SolidBrush(pal.TextSecondary))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                        g.DrawString(mtxt[i], ctx.FontMicro, vb, new RectangleF(sysRect.Right - 42f, ry, 32f, 22f), sf);
+                }
+            }
+            finally { if (ownsNumFont) numFont.Dispose(); }
+        }
+
+        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color textC, Font f, string id)
+        {
+            using (var tp = IslandRenderers.RoundedPath(r, 8f))
+            using (var tb = new SolidBrush(Color.FromArgb(42, 255, 255, 255)))
+                g.FillPath(tb, tp);
+            float h = Math.Max(20f, r.Height * (Math.Max(0, Math.Min(100, pct)) / 100f));
+            var fr = new RectangleF(r.X, r.Bottom - h, r.Width, h);
+            using (var fp = IslandRenderers.RoundedPath(fr, 8f))
+            using (var fb = new SolidBrush(fill))
+                g.FillPath(fb, fp);
+            // Because min fill height covers the bottom 20px label pill, always contrast directly against `fill`!
+            Color fg = IsLight(fill) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
+            using (var vb = new SolidBrush(fg))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(pct.ToString(), f, vb, new RectangleF(r.X, r.Bottom - 20f, r.Width, 18f), sf);
+        }
+
+        public static void DrawTasksTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
+        {
+            var pal = ctx.Pal;
+            Color ac1 = spec != null ? spec.Accent : ctx.ActiveAccent;
+            Color ac2 = spec != null ? spec.Accent2 : Color.FromArgb(255, 48, 209, 88);
+            Color ac3 = spec != null ? spec.Accent3 : Color.FromArgb(255, 255, 196, 68);
+            float rad = spec != null ? spec.CardRadius : 11f;
+            Color cardFill = spec != null ? Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? 88 : 255, spec.CardBg) : pal.CardBg;
+            Color border = spec != null ? spec.Border : Color.FromArgb(40, pal.TextMuted);
+            float bw = spec != null ? spec.BorderWidth : 0f;
+            float sh = spec != null ? spec.ShadowOffset : 0f;
+
+            // Top bar: "+ Paste task" button + "Clear Done"
+            var addBtn = new RectangleF(b.X, b.Y, 146f, 26f);
+            DrawSurfaceCard(g, addBtn, Math.Min(9f, rad), ac1, border, bw > 1f ? 1.5f : 0f, sh > 0f ? 2f : 0f, false, false);
+            using (var ab = new SolidBrush(IsLight(ac1) ? Color.FromArgb(255, 16, 18, 22) : Color.White))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString("+ Add from Clipboard", ctx.FontMicro, ab, addBtn, sf);
+            ctx.Hits.Add(new HitRegion(addBtn, "task:add"));
+
+            var clrBtn = new RectangleF(b.Right - 84f, b.Y, 84f, 26f);
+            DrawSurfaceCard(g, clrBtn, Math.Min(9f, rad), cardFill, border, bw > 1f ? 1.2f : 0f, 0f, false, false);
+            using (var cb = new SolidBrush(pal.TextSecondary))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString("Clear Done", ctx.FontMicro, cb, clrBtn, sf);
+            ctx.Hits.Add(new HitRegion(clrBtn, "task:clear"));
+
+            // Task rows (up to 3 visible)
+            float y = b.Y + 34f;
+            Color[] boxColors = { ac1, ac2, ac3 };
+            if (ctx.Settings.Tasks.Count == 0)
+            {
+                var empty = new RectangleF(b.X, y, b.Width, 96f);
+                DrawSurfaceCard(g, empty, rad, cardFill, border, bw, sh, false, false);
+                using (var tb = new SolidBrush(pal.TextSecondary))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("No tasks yet.\nCopy text & click '+ Add from Clipboard' to add a task.", ctx.FontBody, tb, empty, sf);
+            }
+            else
+            {
+                for (int i = 0; i < Math.Min(3, ctx.Settings.Tasks.Count); i++)
+                {
+                    var tk = ctx.Settings.Tasks[i];
+                    var row = new RectangleF(b.X, y, b.Width, 29f);
+                    DrawSurfaceCard(g, row, Math.Min(9f, rad), cardFill, border, bw > 1f ? 1.2f : 0f, 0f, false, false);
+                    var chk = new RectangleF(row.X + 9f, row.Y + 7f, 15f, 15f);
+                    using (var pen = new Pen(boxColors[i % 3], 2.0f))
+                        g.DrawRectangle(pen, chk.X, chk.Y, chk.Width, chk.Height);
+                    if (tk.Done)
+                    {
+                        using (var fb = new SolidBrush(boxColors[i % 3])) g.FillRectangle(fb, chk);
+                    }
+                    using (var nb = new SolidBrush(tk.Done ? pal.TextMuted : pal.TextPrimary))
+                    using (var sf = new StringFormat { LineAlignment = StringAlignment.Center })
+                        g.DrawString(IslandRenderers.Truncate(tk.Text, 50), ctx.FontBody, nb, new RectangleF(chk.Right + 10f, row.Y, row.Width - 40f, row.Height), sf);
+                    ctx.Hits.Add(new HitRegion(row, "task:tog:" + i));
+                    y += 33f;
+                }
+            }
+
+            // Bottom embedded Focus Timer bar (exact Drapeo s-tasks.webp bottom card!)
+            var fCard = new RectangleF(b.X, b.Bottom - 56f, b.Width, 56f);
+            DrawSurfaceCard(g, fCard, rad, cardFill, border, bw, sh, false, false);
+            string fText = ctx.FocusRunning
+                ? string.Format("{0:00}:{1:00}", (int)ctx.FocusRemaining.TotalMinutes, ctx.FocusRemaining.Seconds)
+                : "25:00";
+            using (var fb = new SolidBrush(pal.TextPrimary))
+                g.DrawString(fText, ctx.FontBig, fb, fCard.X + 14f, fCard.Y + 6f);
+            using (var sub = new SolidBrush(pal.TextMuted))
+                g.DrawString(ctx.FocusRunning ? "Focus running" : "Ready • Click Start", ctx.FontMicro, sub, fCard.X + 16f, fCard.Y + 36f);
+
+            // 4 session progress pips
+            for (int i = 0; i < 4; i++)
+            {
+                var pip = new RectangleF(fCard.X + 118f + i * 42f, fCard.Y + 26f, 36f, 5f);
+                using (var pp = IslandRenderers.RoundedPath(pip, 2.5f))
+                using (var pb = new SolidBrush(i < (ctx.Settings.FocusSessionsDone % 5) ? ac1 : Color.FromArgb(48, pal.TextMuted)))
+                    g.FillPath(pb, pp);
+            }
+
+            var playBtn = new RectangleF(fCard.Right - 88f, fCard.Y + 13f, 74f, 30f);
+            DrawSurfaceCard(g, playBtn, 15f, ac1, border, bw > 1f ? 1.5f : 0f, 0f, false, false);
+            using (var pt = new SolidBrush(IsLight(ac1) ? Color.FromArgb(255, 16, 18, 22) : Color.White))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(ctx.FocusRunning ? "Stop" : "Start 25m", ctx.FontMicro, pt, playBtn, sf);
+            ctx.Hits.Add(new HitRegion(playBtn, ctx.FocusRunning ? "focus:stop" : "focus:start"));
+        }
+
+        public static void DrawMixerTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
+        {
+            var pal = ctx.Pal;
+            Color ac1 = spec != null ? spec.Accent : ctx.ActiveAccent;
+            Color ac2 = spec != null ? spec.Accent2 : Color.FromArgb(255, 76, 201, 240);
+            float rad = spec != null ? spec.CardRadius : 12f;
+            Color cardFill = spec != null ? Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? 88 : 255, spec.CardBg) : pal.CardBg;
+            Color border = spec != null ? spec.Border : Color.FromArgb(40, pal.TextMuted);
+            float bw = spec != null ? spec.BorderWidth : 0f;
+            float sh = spec != null ? spec.ShadowOffset : 0f;
+            bool seg = spec != null && spec.UseSegmentedMeters;
+
+            // Master Output Card
+            bool muted;
+            float vol = CoreAudioHelper.GetOutputVolume(out muted);
+            int vPct = muted ? 0 : (int)Math.Round(vol * 100f);
+
+            var mCard = new RectangleF(b.X, b.Y, b.Width, 84f);
+            DrawSurfaceCard(g, mCard, rad, cardFill, border, bw, sh, false, false);
+            using (var lb = new SolidBrush(pal.TextMuted)) g.DrawString("MASTER OUTPUT", ctx.FontMicro, lb, mCard.X + 14f, mCard.Y + 12f);
+            using (var vb = new SolidBrush(pal.TextPrimary)) g.DrawString(muted ? "Muted" : (vPct + "%"), ctx.FontBig, vb, mCard.X + 14f, mCard.Y + 26f);
+            DrawMeter(g, new RectangleF(mCard.X + 126f, mCard.Y + 42f, mCard.Width - 260f, 10f), vPct / 100f, ac1, Color.FromArgb(45, pal.TextMuted), seg, 5f);
+
+            string[] ids = { "vol:down", "vol:up", "media:mute" };
+            string[] lbls = { "−", "+", "Mute" };
+            float bx = mCard.Right - 122f;
+            for (int i = 0; i < 3; i++)
+            {
+                float w = i == 2 ? 44f : 32f;
+                var btn = new RectangleF(bx, mCard.Y + 30f, w, 30f);
+                DrawSurfaceCard(g, btn, 9f, i == 2 && muted ? ac1 : Color.FromArgb(55, 255, 255, 255), border, 1f, 0f, false, false);
+                using (var fb = new SolidBrush(pal.TextPrimary))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(lbls[i], ctx.FontBody, fb, btn, sf);
+                ctx.Hits.Add(new HitRegion(btn, ids[i]));
+                bx += w + 5f;
+            }
+
+            // Brightness Card
+            var bCard = new RectangleF(b.X, mCard.Bottom + 10f, b.Width, 78f);
+            DrawSurfaceCard(g, bCard, rad, cardFill, border, bw, sh, false, false);
+            using (var lb = new SolidBrush(pal.TextMuted)) g.DrawString("DISPLAY BRIGHTNESS", ctx.FontMicro, lb, bCard.X + 14f, bCard.Y + 12f);
+            using (var vb = new SolidBrush(pal.TextPrimary)) g.DrawString(ctx.LastBrightPct + "%", ctx.FontBig, vb, bCard.X + 14f, bCard.Y + 26f);
+            DrawMeter(g, new RectangleF(bCard.X + 126f, bCard.Y + 42f, bCard.Width - 220f, 10f), ctx.LastBrightPct / 100f, ac2, Color.FromArgb(45, pal.TextMuted), seg, 5f);
+
+            var bd = new RectangleF(bCard.Right - 82f, bCard.Y + 30f, 34f, 30f);
+            var bu = new RectangleF(bCard.Right - 43f, bCard.Y + 30f, 34f, 30f);
+            DrawSurfaceCard(g, bd, 9f, Color.FromArgb(55, 255, 255, 255), border, 1f, 0f, false, false);
+            DrawSurfaceCard(g, bu, 9f, Color.FromArgb(55, 255, 255, 255), border, 1f, 0f, false, false);
+            using (var fb = new SolidBrush(pal.TextPrimary))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                g.DrawString("−", ctx.FontBody, fb, bd, sf);
+                g.DrawString("+", ctx.FontBody, fb, bu, sf);
+            }
+            ctx.Hits.Add(new HitRegion(bd, "bright:down"));
+            ctx.Hits.Add(new HitRegion(bu, "bright:up"));
+        }
+
+        private static bool IsLight(Color c)
+        {
+            return (c.R * 0.299 + c.G * 0.587 + c.B * 0.114) > 150;
+        }
+    }
+
+    // Full-screen Drapeo Kinetic Lyrics overlay (s-kinetic.webp) — ultra-lightweight borderless Win32 layered window!
+    internal sealed class KineticLyricsOverlay
+    {
+        private const string ClsName = "AvoraKineticOverlayWnd";
+        private IntPtr _hwnd;
+        private Native.WndProc _keepAlive;
+        private static readonly IntPtr TIMER_TICK = new IntPtr(7);
+        private float _phase;
+        private string _track;
+        private string _src;
+        private LyricsEngine _lyrics;
+        private int _offsetMs;
+        private Color _accent;
+        private Action _onClosed;
+
+        public bool IsOpen { get { return _hwnd != IntPtr.Zero; } }
+
+        public void Toggle(string track, string src, LyricsEngine lyrics, int offsetMs, Color accent, Action onClosed)
+        {
+            if (_hwnd != IntPtr.Zero) { Close(); return; }
+            _track = string.IsNullOrEmpty(track) ? "PAPER LANTERNS ON THE WATER" : track;
+            _src = string.IsNullOrEmpty(src) ? "Avora Kinetic Lyrics" : src;
+            _lyrics = lyrics;
+            _offsetMs = offsetMs;
+            _accent = accent;
+            _onClosed = onClosed;
+
+            _keepAlive = WndProc;
+            IntPtr hInst = Native.GetModuleHandleW(null);
+            var wc = new Native.WNDCLASSEXW
+            {
+                cbSize = (uint)Marshal.SizeOf(typeof(Native.WNDCLASSEXW)),
+                lpfnWndProc = _keepAlive,
+                hInstance = hInst,
+                hCursor = Native.LoadCursorW(IntPtr.Zero, new IntPtr(Native.IDC_ARROW)),
+                lpszClassName = ClsName
+            };
+            Native.RegisterClassExW(ref wc);
+
+            var wa = Native.GetTargetWorkArea(false);
+            int w = Native.GetSystemMetrics(Native.SM_CXSCREEN);
+            int h = Native.GetSystemMetrics(Native.SM_CYSCREEN);
+            _hwnd = Native.CreateWindowExW(
+                Native.WS_EX_LAYERED | Native.WS_EX_TOPMOST | Native.WS_EX_TOOLWINDOW,
+                ClsName, "Avora Kinetic Lyrics", Native.WS_POPUP,
+                0, 0, w, h, IntPtr.Zero, IntPtr.Zero, hInst, IntPtr.Zero);
+            if (_hwnd == IntPtr.Zero) return;
+            Render(w, h);
+            Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
+            Native.SetTimer(_hwnd, TIMER_TICK, 50, IntPtr.Zero);
+        }
+
+        public void Close()
+        {
+            if (_hwnd != IntPtr.Zero)
+            {
+                Native.DestroyWindow(_hwnd);
+                _hwnd = IntPtr.Zero;
+                Native.TrimMemory();
+                if (_onClosed != null) _onClosed();
+            }
+        }
+
+        private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+        {
+            if (msg == Native.WM_TIMER && wParam == TIMER_TICK)
+            {
+                _phase += 0.14f;
+                Render(Native.GetSystemMetrics(Native.SM_CXSCREEN), Native.GetSystemMetrics(Native.SM_CYSCREEN));
+                return IntPtr.Zero;
+            }
+            if (msg == Native.WM_LBUTTONUP || msg == Native.WM_RBUTTONUP || msg == 0x0100 /* WM_KEYDOWN */)
+            {
+                Close();
+                return IntPtr.Zero;
+            }
+            if (msg == Native.WM_DESTROY)
+            {
+                Native.KillTimer(hWnd, TIMER_TICK);
+                _hwnd = IntPtr.Zero;
+                return IntPtr.Zero;
+            }
+            return Native.DefWindowProcW(hWnd, msg, wParam, lParam);
+        }
+
+        private void Render(int w, int h)
+        {
+            if (_hwnd == IntPtr.Zero || w <= 0 || h <= 0) return;
+            string activeLine = _track.ToUpperInvariant();
+            if (_lyrics != null && _lyrics.Lines.Count > 0)
+            {
+                int li = _lyrics.GetCurrentIndex(_offsetMs);
+                if (li >= 0 && li < _lyrics.Lines.Count) activeLine = _lyrics.Lines[li].Text.ToUpperInvariant();
+            }
+
+            IntPtr sdc = Native.GetDC(IntPtr.Zero);
+            IntPtr mem = Native.CreateCompatibleDC(sdc);
+            IntPtr bits;
+            var bi = new Native.BITMAPINFO();
+            bi.bmiHeader.biSize = (uint)Marshal.SizeOf(typeof(Native.BITMAPINFOHEADER));
+            bi.bmiHeader.biWidth = w;
+            bi.bmiHeader.biHeight = -h;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            bi.bmiHeader.biCompression = Native.BI_RGB;
+            IntPtr dib = Native.CreateDIBSection(mem, ref bi, Native.DIB_RGB_COLORS, out bits, IntPtr.Zero, 0);
+            IntPtr old = Native.SelectObject(mem, dib);
+
+            try
+            {
+                using (var bmp = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits))
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = TextRenderingHint.AntiAlias;
+
+                    // Album-tinted ambient dark gradient backdrop
+                    using (var bg = new LinearGradientBrush(new Rectangle(0, 0, w, h),
+                        Color.FromArgb(248, 16, 18, 28),
+                        Color.FromArgb(248, 26, 20, 32), LinearGradientMode.ForwardDiagonal))
+                        g.FillRectangle(bg, 0, 0, w, h);
+
+                    // Soft moving ambient glow orb behind kinetic text
+                    float ox = w * (0.42f + 0.10f * (float)Math.Sin(_phase * 0.3f));
+                    float oy = h * 0.44f;
+                    using (var gp = new GraphicsPath())
+                    {
+                        gp.AddEllipse(ox - w * 0.32f, oy - h * 0.35f, w * 0.64f, h * 0.70f);
+                        using (var pgb = new PathGradientBrush(gp))
+                        {
+                            pgb.CenterColor = Color.FromArgb(95, _accent);
+                            pgb.SurroundColors = new[] { Color.FromArgb(0, _accent) };
+                            g.FillPath(pgb, gp);
+                        }
+                    }
+
+                    // Giant outlined kinetic typography (exact Drapeo s-kinetic.webp signature!)
+                    using (var fam = new FontFamily("Segoe UI"))
+                    using (var path = new GraphicsPath())
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    {
+                        float em = Math.Max(48f, Math.Min(126f, h * 0.145f));
+                        path.AddString(activeLine, fam, (int)FontStyle.Bold, em, new RectangleF(w * 0.08f, h * 0.14f, w * 0.84f, h * 0.62f), sf);
+                        using (var fill = new SolidBrush(Color.FromArgb(65, 255, 255, 255)))
+                            g.FillPath(fill, path);
+                        using (var stroke = new Pen(Color.FromArgb(238, 255, 255, 255), 3.0f) { LineJoin = LineJoin.Round })
+                            g.DrawPath(stroke, path);
+                    }
+
+                    // Floating bottom player bar + vertical pill equalizer
+                    var bar = new RectangleF(w * 0.5f - 210f, h - 108f, 420f, 62f);
+                    DrapeoRenderers.DrawSurfaceCard(g, bar, 18f, Color.FromArgb(165, 18, 20, 28), Color.FromArgb(95, 255, 255, 255), 1.1f, 0f, true, true);
+                    using (var tb = new SolidBrush(Color.White))
+                    using (var f = new Font("Segoe UI", 10.5f, FontStyle.Bold, GraphicsUnit.Point))
+                        g.DrawString(IslandRenderers.Truncate(_track, 32), f, tb, bar.X + 18f, bar.Y + 11f);
+                    DrapeoRenderers.DrawLookVisualizer(g, new RectangleF(bar.X + 18f, bar.Y + 34f, bar.Width - 36f, 20f), 0.38f, _phase, DrapeoLook.LiquidGlass, Color.White, Color.Gray);
+
+                    // Top-right Close hint
+                    using (var cf = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point))
+                    using (var cb = new SolidBrush(Color.FromArgb(190, 255, 255, 255)))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Far })
+                        g.DrawString("Click anywhere or press any key to close ×", cf, cb, new RectangleF(w - 360f, 22f, 336f, 26f), sf);
+                }
+
+                var dst = new Native.POINT { X = 0, Y = 0 };
+                var sz = new Native.SIZE { cx = w, cy = h };
+                var src = new Native.POINT { X = 0, Y = 0 };
+                var bl = new Native.BLENDFUNCTION { BlendOp = Native.AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = Native.AC_SRC_ALPHA };
+                Native.UpdateLayeredWindow(_hwnd, sdc, ref dst, ref sz, mem, ref src, 0, ref bl, Native.ULW_ALPHA);
+            }
+            finally
+            {
+                Native.SelectObject(mem, old);
+                Native.DeleteObject(dib);
+                Native.DeleteDC(mem);
+                Native.ReleaseDC(IntPtr.Zero, sdc);
+            }
+        }
+    }
+}

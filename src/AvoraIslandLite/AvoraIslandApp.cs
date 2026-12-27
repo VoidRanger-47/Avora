@@ -72,8 +72,10 @@ namespace AvoraIslandLite
         private const uint CMD_FOCUS_25 = 120;
         private const uint CMD_FOCUS_5 = 121;
         private const uint CMD_FOCUS_STOP = 122;
+        private const uint CMD_KINETIC = 123;
 
         private const uint CMD_THEME_BASE = 200;
+        private const uint CMD_LOOK_BASE = 250;
         private const uint CMD_CHAR_BASE = 300;
         private const uint CMD_POS_BASE = 400;
         private const uint CMD_OPACITY_BASE = 500;
@@ -95,6 +97,7 @@ namespace AvoraIslandLite
         private List<BluetoothDeviceInfo> _btDevices = new List<BluetoothDeviceInfo>();
         private readonly List<HitRegion> _hits = new List<HitRegion>();
         private readonly RenderContext _ctx = new RenderContext();
+        private readonly KineticLyricsOverlay _kinetic = new KineticLyricsOverlay();
 
         private Native.WndProc _wndProcKeepAlive;
         private IntPtr _hwnd;
@@ -132,14 +135,15 @@ namespace AvoraIslandLite
         private int _lastBrightPct = 70;
         private bool _focusRunning;
         private DateTime _focusEndUtc;
+        private bool _startKinetic;
 
         // Geometry constants (DIPs, scaled by ScalePercent)
         private const float ShadowPad = 14f;
         private const float CompactWBase = 240f;
         private const float CompactWLyrics = 330f;
         private const float CompactH = 36f;
-        private const float ExpandedW = 528f;
-        private const float ExpandedH = 252f;
+        private const float ExpandedW = 564f;
+        private const float ExpandedH = 268f;
 
         public AvoraIslandApp(string[] args)
         {
@@ -151,12 +155,18 @@ namespace AvoraIslandLite
                 {
                     if (args[i] == "--expand") _expanded = true;
                     else if (args[i] == "--focus") { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(25); }
+                    else if (args[i] == "--kinetic") { _tab = IslandTab.Media; _startKinetic = true; }
                     else if (args[i] == "--tab" && i + 1 < args.Length)
                     {
                         int ti;
                         IslandTab parsed;
-                        if (int.TryParse(args[i + 1], out ti) && ti >= 0 && ti <= 10) _tab = (IslandTab)ti;
+                        if (int.TryParse(args[i + 1], out ti) && ti >= 0 && ti <= 13) _tab = (IslandTab)ti;
                         else if (Enum.TryParse(args[i + 1], true, out parsed)) _tab = parsed;
+                    }
+                    else if (args[i] == "--look" && i + 1 < args.Length)
+                    {
+                        DrapeoLook dl;
+                        if (Enum.TryParse(args[i + 1], true, out dl)) _settings.Look = dl;
                     }
                     else if (args[i] == "--theme" && i + 1 < args.Length)
                     {
@@ -248,6 +258,11 @@ namespace AvoraIslandLite
             RenderFrame();
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Native.SetTimer(_hwnd, TIMER_SLOW, 1000, IntPtr.Zero);
+            if (_startKinetic)
+            {
+                var pal = ThemePalette.Get(_settings.Theme);
+                _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, pal.Accent, null);
+            }
             Native.TrimMemory();
 
             Native.MSG msg;
@@ -422,7 +437,7 @@ namespace AvoraIslandLite
                         if (_expanded)
                         {
                             int dir = delta > 0 ? -1 : 1;
-                            int next = ((int)_tab + dir + 11) % 11;
+                            int next = ((int)_tab + dir + 14) % 14;
                             _tab = (IslandTab)next;
                             if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices();
                             if (_tab == IslandTab.Transfers) _downloads.Refresh();
@@ -530,6 +545,61 @@ namespace AvoraIslandLite
                     if (sup) Native.SetBrightnessPercent(next);
                     _lastBrightToastAlpha = 1.0f;
                     StartAnim();
+                    return;
+                }
+                if (h.Id == "vol:down") { CoreAudioHelper.AdjustOutputVolume(-0.08f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
+                if (h.Id == "vol:up") { CoreAudioHelper.AdjustOutputVolume(0.08f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
+                if (h.Id == "dash:vol") { CoreAudioHelper.AdjustOutputVolume(0.10f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); _lastVolToastAlpha = 0.9f; StartAnim(); return; }
+                if (h.Id == "dash:bright")
+                {
+                    bool sup; int cur = Native.GetBrightnessPercent(out sup);
+                    int next = (sup ? cur : _lastBrightPct) + 15;
+                    if (next > 100) next = 20;
+                    _lastBrightPct = next;
+                    if (sup) Native.SetBrightnessPercent(next);
+                    RenderFrame(); return;
+                }
+                if (h.Id == "qa:ram") { Native.TrimMemory(); _telemetry.Sample(); RenderFrame(); return; }
+                if (h.Id == "qa:tmp")
+                {
+                    try
+                    {
+                        foreach (var f in Directory.GetFiles(Path.GetTempPath()))
+                        {
+                            try { if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalHours > 24) File.Delete(f); } catch { }
+                        }
+                    }
+                    catch { }
+                    RenderFrame(); return;
+                }
+                if (h.Id == "qa:focus" || h.Id == "focus:start") { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(25); RenderFrame(); return; }
+                if (h.Id == "focus:stop") { _focusRunning = false; RenderFrame(); return; }
+                if (h.Id == "qa:kinetic")
+                {
+                    var spec = DrapeoStyleSpec.Get(_settings.Look);
+                    Color ac = spec != null ? spec.Accent : ThemePalette.Get(_settings.Theme).Accent;
+                    _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, ac, null);
+                    return;
+                }
+                if (h.Id == "task:add")
+                {
+                    string txt = Native.ReadClipboardText(_hwnd);
+                    if (!string.IsNullOrWhiteSpace(txt) && _settings.Tasks.Count < 16)
+                    {
+                        _settings.Tasks.Insert(0, new TaskEntry { Text = txt.Replace("\r", " ").Replace("\n", " ").Trim(), Done = false });
+                        _settings.Save();
+                    }
+                    RenderFrame(); return;
+                }
+                if (h.Id == "task:clear")
+                {
+                    _settings.Tasks.RemoveAll(delegate (TaskEntry te) { return te.Done; });
+                    _settings.Save(); RenderFrame(); return;
+                }
+                if (h.Id.StartsWith("task:tog:"))
+                {
+                    int ti = int.Parse(h.Id.Substring(9));
+                    if (ti >= 0 && ti < _settings.Tasks.Count) { _settings.Tasks[ti].Done = !_settings.Tasks[ti].Done; _settings.Save(); RenderFrame(); }
                     return;
                 }
                 if (h.Id == "collapse") { SetExpanded(false); return; }
@@ -666,7 +736,12 @@ namespace AvoraIslandLite
             }
             _lastMinute = now.Minute;
 
-            if (_focusRunning && DateTime.UtcNow >= _focusEndUtc) _focusRunning = false;
+            if (_focusRunning && DateTime.UtcNow >= _focusEndUtc)
+            {
+                _focusRunning = false;
+                _settings.FocusSessionsDone++;
+                _settings.Save();
+            }
 
             if (_expanded || _slowTick % 3 == 0) _telemetry.Sample();
             if (_slowTick % 2 == 0) RefreshMediaAndPrivacy();
@@ -711,8 +786,26 @@ namespace AvoraIslandLite
             int pxH = Math.Max(32, (int)Math.Ceiling(totalH * sc));
 
             EnsureDib(pxW, pxH);
+            var spec = DrapeoStyleSpec.Get(_settings.Look);
             var pal = ThemePalette.Get(_settings.Theme);
-            Color activeAccent = (_settings.LiveTrackTint && !string.IsNullOrEmpty(_nowPlayingTitle))
+            if (spec != null)
+            {
+                pal = new ThemePalette
+                {
+                    Name = spec.Name,
+                    IsLight = false,
+                    TopBg = spec.OuterBg,
+                    BottomBg = spec.OuterBg,
+                    CardBg = spec.CardBg,
+                    Accent = spec.Accent,
+                    AccentSoft = Color.FromArgb(40, spec.Accent),
+                    TextPrimary = spec.TextPrimary,
+                    TextSecondary = spec.TextSecondary,
+                    TextMuted = spec.TextMuted,
+                    Shadow = Color.FromArgb(145, 0, 0, 0)
+                };
+            }
+            Color activeAccent = (_settings.LiveTrackTint && spec == null && !string.IsNullOrEmpty(_nowPlayingTitle))
                 ? ThemePalette.DeriveTrackAccent(_nowPlayingTitle, pal.Accent)
                 : pal.Accent;
             _hits.Clear();
@@ -727,92 +820,88 @@ namespace AvoraIslandLite
                 g.ScaleTransform(sc, sc);
 
                 var pillRect = new RectangleF(ShadowPad, ShadowPad - 2f, _curW, _curH);
-                float radius = Math.Max(6f, Math.Min(_curR, _curH * 0.5f));
+                float radius = spec != null
+                    ? (_expanded ? spec.OuterRadius : Math.Min(spec.OuterRadius, _curH * 0.5f))
+                    : Math.Max(6f, Math.Min(_curR, _curH * 0.5f));
 
-                // Soft multi-step drop shadow (zero boxy outline!)
-                for (int i = 4; i >= 1; i--)
+                if (spec != null)
                 {
-                    float spread = i * 2.1f;
-                    int alpha = (pal.IsLight ? 13 : 28) * (5 - i) / 4;
-                    var sr = new RectangleF(pillRect.X - spread * 0.5f, pillRect.Y + i * 1.4f, pillRect.Width + spread, pillRect.Height + spread * 0.7f);
-                    using (var sp = IslandRenderers.RoundedPath(sr, radius + spread * 0.4f))
-                    using (var sb = new SolidBrush(Color.FromArgb(alpha, 0, 0, 0)))
-                        g.FillPath(sb, sp);
-                }
-
-                // Backdrop material: Solid / Translucent / Acrylic grain (all 100% screenshot-visible, zero boxy border!)
-                int matAlpha = _settings.Material == BackdropMaterial.Acrylic
-                    ? (int)Math.Round(255 * Math.Min(0.84, _settings.OpacityPercent / 100.0))
-                    : (_settings.Material == BackdropMaterial.Translucent
-                        ? (int)Math.Round(255 * Math.Min(0.89, _settings.OpacityPercent / 100.0))
-                        : (int)Math.Round(255 * (_settings.OpacityPercent / 100.0)));
-                int lift = _hovering ? (pal.IsLight ? 6 : 9) : 0;
-
-                using (var path = IslandRenderers.RoundedPath(pillRect, radius))
-                {
-                    Color topC = Color.FromArgb(matAlpha,
-                        Math.Min(255, pal.TopBg.R + lift),
-                        Math.Min(255, pal.TopBg.G + lift),
-                        Math.Min(255, pal.TopBg.B + lift));
-                    Color botC = Color.FromArgb(matAlpha,
-                        Math.Min(255, pal.BottomBg.R + lift / 2),
-                        Math.Min(255, pal.BottomBg.G + lift / 2),
-                        Math.Min(255, pal.BottomBg.B + lift / 2));
-                    using (var bg = new LinearGradientBrush(pillRect, topC, botC, LinearGradientMode.Vertical))
-                        g.FillPath(bg, path);
-
-                    g.SetClip(path);
-                    // Live accent wash from top (clean flat material — no bright rim!)
-                    using (var wash = new LinearGradientBrush(pillRect, Color.FromArgb(pal.IsLight ? 18 : 30, activeAccent), Color.FromArgb(0, activeAccent), LinearGradientMode.Vertical))
-                        g.FillRectangle(wash, pillRect);
-
-                    if (_settings.Material == BackdropMaterial.Acrylic && _noiseBrush != null)
+                    int liftD = _hovering ? 7 : 0;
+                    Color fillD = Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? Math.Min(spec.Alpha, (int)(255 * (_settings.OpacityPercent / 100.0))) : spec.Alpha,
+                        Math.Min(255, spec.OuterBg.R + liftD),
+                        Math.Min(255, spec.OuterBg.G + liftD),
+                        Math.Min(255, spec.OuterBg.B + liftD));
+                    if (spec.ShadowOffset <= 0f)
                     {
-                        using (var sheen = new LinearGradientBrush(pillRect, Color.FromArgb(pal.IsLight ? 38 : 16, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
-                            g.FillRectangle(sheen, pillRect.X, pillRect.Y, pillRect.Width, pillRect.Height * 0.48f);
-                        g.FillRectangle(_noiseBrush, pillRect);
+                        for (int i = 3; i >= 1; i--)
+                        {
+                            float spread = i * 2.1f;
+                            int alpha = 22 * (4 - i) / 3;
+                            var sr = new RectangleF(pillRect.X - spread * 0.5f, pillRect.Y + i * 1.3f, pillRect.Width + spread, pillRect.Height + spread * 0.7f);
+                            using (var sp = IslandRenderers.RoundedPath(sr, radius + spread * 0.4f))
+                            using (var sb = new SolidBrush(Color.FromArgb(alpha, 0, 0, 0)))
+                                g.FillPath(sb, sp);
+                        }
+                    }
+                    DrapeoRenderers.DrawSurfaceCard(g, pillRect, radius, fillD, spec.Border, spec.BorderWidth, _expanded ? spec.ShadowOffset : Math.Min(2f, spec.ShadowOffset), spec.GlassRim, spec.Look == DrapeoLook.LiquidGlass);
+                    using (var path = IslandRenderers.RoundedPath(pillRect, radius))
+                    {
+                        g.SetClip(path);
+                        PopulateCtx(pal, activeAccent, spec);
+                        if (_expandT < 0.45f) IslandRenderers.DrawCompact(g, pillRect, _ctx);
+                        else IslandRenderers.DrawExpanded(g, pillRect, _ctx);
+                        g.ResetClip();
+                    }
+                }
+                else
+                {
+                    // Windhawk clean flat material: soft multi-step drop shadow (zero boxy outline!)
+                    for (int i = 4; i >= 1; i--)
+                    {
+                        float spread = i * 2.1f;
+                        int alpha = (pal.IsLight ? 13 : 28) * (5 - i) / 4;
+                        var sr = new RectangleF(pillRect.X - spread * 0.5f, pillRect.Y + i * 1.4f, pillRect.Width + spread, pillRect.Height + spread * 0.7f);
+                        using (var sp = IslandRenderers.RoundedPath(sr, radius + spread * 0.4f))
+                        using (var sb = new SolidBrush(Color.FromArgb(alpha, 0, 0, 0)))
+                            g.FillPath(sb, sp);
                     }
 
-                    // Populate shared context
-                    _ctx.Settings = _settings;
-                    _ctx.Pal = pal;
-                    _ctx.ActiveAccent = activeAccent;
-                    _ctx.Telemetry = _telemetry;
-                    _ctx.Weather = _weather;
-                    _ctx.Aqi = _aqi;
-                    _ctx.Lyrics = _lyrics;
-                    _ctx.Downloads = _downloads;
-                    _ctx.Clips = _clips;
-                    _ctx.BtDevices = _btDevices;
-                    _ctx.Hits = _hits;
-                    _ctx.FontTime = _fontTime;
-                    _ctx.FontTitle = _fontTitle;
-                    _ctx.FontBody = _fontBody;
-                    _ctx.FontSmall = _fontSmall;
-                    _ctx.FontMicro = _fontMicro;
-                    _ctx.FontBig = _fontBig;
-                    _ctx.FontMono = _fontMono;
-                    _ctx.NowPlayingTitle = _nowPlayingTitle;
-                    _ctx.NowPlayingSrc = _nowPlayingSrc;
-                    _ctx.CamActive = _camActive;
-                    _ctx.MicActive = _micActive;
-                    _ctx.MicMuted = _micMuted;
-                    _ctx.AudioPeak = _audioPeak;
-                    _ctx.Bars = _bars;
-                    _ctx.Phase = _phase;
-                    _ctx.LastVolToastAlpha = _lastVolToastAlpha;
-                    _ctx.LastVolScalar = _lastVolScalar;
-                    _ctx.LastVolMuted = _lastVolMuted;
-                    _ctx.LastBrightToastAlpha = _lastBrightToastAlpha;
-                    _ctx.LastBrightPct = _lastBrightPct;
-                    _ctx.FocusRunning = _focusRunning;
-                    _ctx.FocusRemaining = _focusRunning ? (_focusEndUtc > DateTime.UtcNow ? _focusEndUtc - DateTime.UtcNow : TimeSpan.Zero) : TimeSpan.Zero;
-                    _ctx.ClockPulse = _clockPulse;
-                    _ctx.Tab = _tab;
+                    int matAlpha = _settings.Material == BackdropMaterial.Acrylic
+                        ? (int)Math.Round(255 * Math.Min(0.84, _settings.OpacityPercent / 100.0))
+                        : (_settings.Material == BackdropMaterial.Translucent
+                            ? (int)Math.Round(255 * Math.Min(0.89, _settings.OpacityPercent / 100.0))
+                            : (int)Math.Round(255 * (_settings.OpacityPercent / 100.0)));
+                    int lift = _hovering ? (pal.IsLight ? 6 : 9) : 0;
 
-                    if (_expandT < 0.45f) IslandRenderers.DrawCompact(g, pillRect, _ctx);
-                    else IslandRenderers.DrawExpanded(g, pillRect, _ctx);
-                    g.ResetClip();
+                    using (var path = IslandRenderers.RoundedPath(pillRect, radius))
+                    {
+                        Color topC = Color.FromArgb(matAlpha,
+                            Math.Min(255, pal.TopBg.R + lift),
+                            Math.Min(255, pal.TopBg.G + lift),
+                            Math.Min(255, pal.TopBg.B + lift));
+                        Color botC = Color.FromArgb(matAlpha,
+                            Math.Min(255, pal.BottomBg.R + lift / 2),
+                            Math.Min(255, pal.BottomBg.G + lift / 2),
+                            Math.Min(255, pal.BottomBg.B + lift / 2));
+                        using (var bg = new LinearGradientBrush(pillRect, topC, botC, LinearGradientMode.Vertical))
+                            g.FillPath(bg, path);
+
+                        g.SetClip(path);
+                        using (var wash = new LinearGradientBrush(pillRect, Color.FromArgb(pal.IsLight ? 18 : 30, activeAccent), Color.FromArgb(0, activeAccent), LinearGradientMode.Vertical))
+                            g.FillRectangle(wash, pillRect);
+
+                        if (_settings.Material == BackdropMaterial.Acrylic && _noiseBrush != null)
+                        {
+                            using (var sheen = new LinearGradientBrush(pillRect, Color.FromArgb(pal.IsLight ? 38 : 16, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                                g.FillRectangle(sheen, pillRect.X, pillRect.Y, pillRect.Width, pillRect.Height * 0.48f);
+                            g.FillRectangle(_noiseBrush, pillRect);
+                        }
+
+                        PopulateCtx(pal, activeAccent, null);
+                        if (_expandT < 0.45f) IslandRenderers.DrawCompact(g, pillRect, _ctx);
+                        else IslandRenderers.DrawExpanded(g, pillRect, _ctx);
+                        g.ResetClip();
+                    }
                 }
             }
 
@@ -835,14 +924,58 @@ namespace AvoraIslandLite
             Native.ReleaseDC(IntPtr.Zero, screenDc);
         }
 
+        private void PopulateCtx(ThemePalette pal, Color activeAccent, DrapeoStyleSpec spec)
+        {
+            _ctx.Settings = _settings;
+            _ctx.Pal = pal;
+            _ctx.ActiveAccent = activeAccent;
+            _ctx.Telemetry = _telemetry;
+            _ctx.Weather = _weather;
+            _ctx.Aqi = _aqi;
+            _ctx.Lyrics = _lyrics;
+            _ctx.Downloads = _downloads;
+            _ctx.Clips = _clips;
+            _ctx.BtDevices = _btDevices;
+            _ctx.Hits = _hits;
+            _ctx.FontTime = _fontTime;
+            _ctx.FontTitle = _fontTitle;
+            _ctx.FontBody = _fontBody;
+            _ctx.FontSmall = _fontSmall;
+            _ctx.FontMicro = _fontMicro;
+            _ctx.FontBig = _fontBig;
+            _ctx.FontMono = _fontMono;
+            _ctx.NowPlayingTitle = _nowPlayingTitle;
+            _ctx.NowPlayingSrc = _nowPlayingSrc;
+            _ctx.CamActive = _camActive;
+            _ctx.MicActive = _micActive;
+            _ctx.MicMuted = _micMuted;
+            _ctx.AudioPeak = _audioPeak;
+            _ctx.Bars = _bars;
+            _ctx.Phase = _phase;
+            _ctx.LastVolToastAlpha = _lastVolToastAlpha;
+            _ctx.LastVolScalar = _lastVolScalar;
+            _ctx.LastVolMuted = _lastVolMuted;
+            _ctx.LastBrightToastAlpha = _lastBrightToastAlpha;
+            _ctx.LastBrightPct = _lastBrightPct;
+            _ctx.FocusRunning = _focusRunning;
+            _ctx.FocusRemaining = _focusRunning ? (_focusEndUtc > DateTime.UtcNow ? _focusEndUtc - DateTime.UtcNow : TimeSpan.Zero) : TimeSpan.Zero;
+            _ctx.ClockPulse = _clockPulse;
+            _ctx.Tab = _tab;
+            _ctx.DrapeoSpec = spec;
+        }
+
         private void ShowContextMenu()
         {
             IntPtr menu = Native.CreatePopupMenu();
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.PinExpanded ? Native.MF_CHECKED : 0), new UIntPtr(CMD_PIN), "Pin expanded");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_KINETIC), "Kinetic lyrics (full screen)");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
 
+            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Windhawk (Off)", "Material (Sage)", "Arcade (Pixel)", "Windows 11 (Mica)", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass" }, (int)_settings.Look);
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)lookMenu.ToInt64()), "Drapeo look");
+
             IntPtr themeMenu = BuildEnumMenu(CMD_THEME_BASE, new[] { "Obsidian", "Graphite", "Slate", "Nord", "Evergreen", "Espresso", "Plum", "Porcelain" }, (int)_settings.Theme);
-            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)themeMenu.ToInt64()), "Theme");
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)themeMenu.ToInt64()), "Windhawk theme");
 
             IntPtr matMenu = BuildEnumMenu(CMD_MATERIAL_BASE, new[] { "Solid (Flat)", "Translucent", "Acrylic (Frosted)" }, (int)_settings.Material);
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)matMenu.ToInt64()), "Backdrop material");
@@ -931,7 +1064,9 @@ namespace AvoraIslandLite
             else if (cmd == CMD_FOCUS_5) { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(5); }
             else if (cmd == CMD_FOCUS_STOP) { _focusRunning = false; }
             else if (cmd == CMD_CLEAR_LYRICS) { int fc; long bc; LyricsEngine.ClearCache(out fc, out bc); }
-            else if (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8) _settings.Theme = (IslandThemeId)(cmd - CMD_THEME_BASE);
+            else if (cmd == CMD_KINETIC) { var sp = DrapeoStyleSpec.Get(_settings.Look); _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, sp != null ? sp.Accent : ThemePalette.Get(_settings.Theme).Accent, null); return; }
+            else if (cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 8) { _settings.Look = (DrapeoLook)(cmd - CMD_LOOK_BASE); _tab = _settings.Look == DrapeoLook.None ? _tab : IslandTab.Dash; }
+            else if (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8) { _settings.Look = DrapeoLook.None; _settings.Theme = (IslandThemeId)(cmd - CMD_THEME_BASE); }
             else if (cmd >= CMD_MATERIAL_BASE && cmd < CMD_MATERIAL_BASE + 3) _settings.Material = (BackdropMaterial)(cmd - CMD_MATERIAL_BASE);
             else if (cmd >= CMD_CHAR_BASE && cmd < CMD_CHAR_BASE + 5) _settings.Character = (ClockCharacter)(cmd - CMD_CHAR_BASE);
             else if (cmd >= CMD_SPEC_BASE && cmd < CMD_SPEC_BASE + 4) _settings.Spectrum = (SpectrumStyle)(cmd - CMD_SPEC_BASE);
@@ -978,6 +1113,7 @@ namespace AvoraIslandLite
 
         private void CleanupResources()
         {
+            _kinetic.Close();
             if (_oldBmp != IntPtr.Zero && _memDc != IntPtr.Zero) Native.SelectObject(_memDc, _oldBmp);
             if (_dibBmp != IntPtr.Zero) Native.DeleteObject(_dibBmp);
             if (_memDc != IntPtr.Zero) Native.DeleteDC(_memDc);

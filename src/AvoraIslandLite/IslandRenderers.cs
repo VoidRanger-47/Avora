@@ -34,6 +34,7 @@ namespace AvoraIslandLite
         public TimeSpan FocusRemaining;
         public float ClockPulse;
         public IslandTab Tab;
+        public DrapeoStyleSpec DrapeoSpec;
     }
 
     internal static class IslandRenderers
@@ -42,6 +43,7 @@ namespace AvoraIslandLite
         {
             switch (tab)
             {
+                case IslandTab.Dash: return "Dash";
                 case IslandTab.Media: return "Media";
                 case IslandTab.Lyrics: return "Lyrics";
                 case IslandTab.Vitals: return "Vitals";
@@ -49,11 +51,13 @@ namespace AvoraIslandLite
                 case IslandTab.Sky: return "Sky";
                 case IslandTab.Aqi: return "AQI";
                 case IslandTab.Calendar: return "Calendar";
+                case IslandTab.Tasks: return "Tasks";
+                case IslandTab.Mixer: return "Mixer";
                 case IslandTab.Files: return "Files";
                 case IslandTab.Clipboard: return "Clip";
                 case IslandTab.Bluetooth: return "BT";
                 case IslandTab.Transfers: return "Transfers";
-                default: return "Media";
+                default: return "Dash";
             }
         }
 
@@ -314,6 +318,24 @@ namespace AvoraIslandLite
             {
                 switch (tab)
                 {
+                    case IslandTab.Dash: // 2x2 Bento grid
+                        g.DrawRectangle(pen, cx - 4.5f, cy - 4.5f, 3.6f, 3.6f);
+                        g.DrawRectangle(pen, cx + 0.9f, cy - 4.5f, 3.6f, 3.6f);
+                        g.DrawRectangle(pen, cx - 4.5f, cy + 0.9f, 3.6f, 3.6f);
+                        g.DrawRectangle(pen, cx + 0.9f, cy + 0.9f, 3.6f, 3.6f);
+                        break;
+                    case IslandTab.Tasks: // Checkbox + check
+                        g.DrawRectangle(pen, cx - 4.2f, cy - 4.2f, 8.4f, 8.4f);
+                        g.DrawLines(pen, new[] { new PointF(cx - 2.3f, cy), new PointF(cx - 0.5f, cy + 2f), new PointF(cx + 2.6f, cy - 2f) });
+                        break;
+                    case IslandTab.Mixer: // Sliders
+                        g.DrawLine(pen, cx - 3.6f, cy - 4.5f, cx - 3.6f, cy + 4.5f);
+                        g.DrawLine(pen, cx, cy - 4.5f, cx, cy + 4.5f);
+                        g.DrawLine(pen, cx + 3.6f, cy - 4.5f, cx + 3.6f, cy + 4.5f);
+                        g.FillEllipse(br, cx - 5.2f, cy - 2.4f, 3.2f, 3.2f);
+                        g.FillEllipse(br, cx - 1.6f, cy + 0.6f, 3.2f, 3.2f);
+                        g.FillEllipse(br, cx + 2.0f, cy - 3.2f, 3.2f, 3.2f);
+                        break;
                     case IslandTab.Media: // Music note
                         g.FillEllipse(br, cx - 4.2f, cy + 1.2f, 3.6f, 3f);
                         g.FillEllipse(br, cx + 1.0f, cy + 0.2f, 3.6f, 3f);
@@ -624,33 +646,33 @@ namespace AvoraIslandLite
             float padX = 16f;
             float headerY = r.Y + 12f;
 
-            // Sleek Windhawk 11-tab pill rail: active tab shows icon + label, inactive tabs show crisp vector icons
+            // Sleek 14-tab rail: active tab shows icon + label, inactive tabs show crisp vector icons
             float tx = r.X + padX;
-            int tabCount = 11;
+            int tabCount = 14;
             for (int i = 0; i < tabCount; i++)
             {
                 var t = (IslandTab)i;
                 bool active = ctx.Tab == t;
                 string name = TabName(t);
                 float measured = g.MeasureString(name, ctx.FontMicro).Width;
-                float tw = active ? Math.Max(58f, measured + 34f) : 25f;
+                float tw = active ? Math.Max(56f, measured + 32f) : 23f;
                 var tr = new RectangleF(tx, headerY, tw, 23f);
                 if (active)
                 {
-                    using (var tp = RoundedPath(tr, 11.5f))
-                    using (var tb = new SolidBrush(Color.FromArgb(pal.IsLight ? 32 : 42, ctx.ActiveAccent)))
+                    using (var tp = RoundedPath(tr, ctx.DrapeoSpec != null ? Math.Min(11.5f, ctx.DrapeoSpec.CardRadius) : 11.5f))
+                    using (var tb = new SolidBrush(Color.FromArgb(pal.IsLight ? 32 : 46, ctx.ActiveAccent)))
                         g.FillPath(tb, tp);
-                    DrawTabIcon(g, t, new RectangleF(tr.X + 7f, tr.Y + 3.5f, 16f, 16f), ctx.ActiveAccent);
+                    DrawTabIcon(g, t, new RectangleF(tr.X + 6f, tr.Y + 3.5f, 16f, 16f), ctx.ActiveAccent);
                     using (var fb = new SolidBrush(ctx.ActiveAccent))
                     using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                        g.DrawString(name, ctx.FontMicro, fb, new RectangleF(tr.X + 25f, tr.Y, tr.Width - 28f, tr.Height), sf);
+                        g.DrawString(name, ctx.FontMicro, fb, new RectangleF(tr.X + 24f, tr.Y, tr.Width - 26f, tr.Height), sf);
                 }
                 else
                 {
-                    DrawTabIcon(g, t, new RectangleF(tr.X + 4.5f, tr.Y + 3.5f, 16f, 16f), pal.TextSecondary);
+                    DrawTabIcon(g, t, new RectangleF(tr.X + 3.5f, tr.Y + 3.5f, 16f, 16f), pal.TextSecondary);
                 }
                 ctx.Hits.Add(new HitRegion(tr, "tab:" + i));
-                tx += tw + 3.5f;
+                tx += tw + 2.5f;
             }
 
             // Collapse (–) + Close/Quit (×) pixel-centered vector buttons
@@ -682,6 +704,7 @@ namespace AvoraIslandLite
             var body = new RectangleF(r.X + padX, headerY + 32f, r.Width - padX * 2f, r.Height - 56f);
             switch (ctx.Tab)
             {
+                case IslandTab.Dash: DrapeoRenderers.DrawDashTab(g, body, ctx, ctx.DrapeoSpec); break;
                 case IslandTab.Media: DrawMediaTab(g, body, ctx); break;
                 case IslandTab.Lyrics: DrawLyricsTab(g, body, ctx); break;
                 case IslandTab.Vitals: DrawVitalsTab(g, body, ctx); break;
@@ -689,6 +712,8 @@ namespace AvoraIslandLite
                 case IslandTab.Sky: DrawSkyTab(g, body, ctx); break;
                 case IslandTab.Aqi: DrawAqiTab(g, body, ctx); break;
                 case IslandTab.Calendar: DrawCalendarTab(g, body, ctx); break;
+                case IslandTab.Tasks: DrapeoRenderers.DrawTasksTab(g, body, ctx, ctx.DrapeoSpec); break;
+                case IslandTab.Mixer: DrapeoRenderers.DrawMixerTab(g, body, ctx, ctx.DrapeoSpec); break;
                 case IslandTab.Files: DrawFilesTab(g, body, ctx); break;
                 case IslandTab.Clipboard: DrawClipboardTab(g, body, ctx); break;
                 case IslandTab.Bluetooth: DrawBluetoothTab(g, body, ctx); break;

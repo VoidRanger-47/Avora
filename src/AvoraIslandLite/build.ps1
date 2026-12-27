@@ -11,6 +11,7 @@ $sources = @(
     (Join-Path $dir "NativeInterop.cs"),
     (Join-Path $dir "ThemesAndState.cs"),
     (Join-Path $dir "IslandRenderers.cs"),
+    (Join-Path $dir "DrapeoRenderers.cs"),
     (Join-Path $dir "AvoraIslandApp.cs")
 )
 

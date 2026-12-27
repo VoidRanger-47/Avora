@@ -78,19 +78,142 @@ namespace AvoraIslandLite
         India
     }
 
+    internal enum DrapeoLook
+    {
+        None = 0,
+        Material = 1,
+        Arcade = 2,
+        Windows11 = 3,
+        Neo = 4,
+        Monochrome = 5,
+        Matte = 6,
+        LiquidGlass = 7
+    }
+
     internal enum IslandTab
     {
-        Media = 0,
-        Lyrics = 1,
-        Vitals = 2,
-        Weather = 3,
-        Sky = 4,
-        Aqi = 5,
-        Calendar = 6,
-        Files = 7,
-        Clipboard = 8,
-        Bluetooth = 9,
-        Transfers = 10
+        Dash = 0,
+        Media = 1,
+        Lyrics = 2,
+        Vitals = 3,
+        Weather = 4,
+        Sky = 5,
+        Aqi = 6,
+        Calendar = 7,
+        Tasks = 8,
+        Mixer = 9,
+        Files = 10,
+        Clipboard = 11,
+        Bluetooth = 12,
+        Transfers = 13
+    }
+
+    internal sealed class TaskEntry
+    {
+        public string Text;
+        public bool Done;
+    }
+
+    // Exact visual specification derived directly from https://drapeo.kaizky.workers.dev/ screenshots
+    internal sealed class DrapeoStyleSpec
+    {
+        public DrapeoLook Look;
+        public string Name;
+        public float OuterRadius;
+        public float CardRadius;
+        public float BorderWidth;
+        public float ShadowOffset; // >0 draws hard brutalist/pixel offset shadow (Arcade & Neo)
+        public bool UseMono;
+        public bool UseSegmentedMeters;
+        public bool GlassRim;
+        public Color OuterBg;
+        public Color CardBg;
+        public Color Border;
+        public Color Accent;
+        public Color Accent2;
+        public Color Accent3;
+        public Color Accent4;
+        public Color TextPrimary;
+        public Color TextSecondary;
+        public Color TextMuted;
+        public int Alpha;
+
+        public static DrapeoStyleSpec Get(DrapeoLook look)
+        {
+            switch (look)
+            {
+                case DrapeoLook.Material:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Material",
+                        OuterRadius = 24f, CardRadius = 16f, BorderWidth = 1.0f, ShadowOffset = 0f,
+                        UseMono = false, UseSegmentedMeters = false, GlassRim = false,
+                        OuterBg = C(0x1B2018), CardBg = C(0x252C20), Border = C(0x36442E),
+                        Accent = C(0xC8E6B0), Accent2 = C(0x7BB292), Accent3 = C(0xE8B8C0), Accent4 = C(0x98C6D8),
+                        TextPrimary = C(0xEDF2E8), TextSecondary = C(0xB4C2AB), TextMuted = C(0x7F8F76), Alpha = 248
+                    };
+                case DrapeoLook.Arcade:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Arcade",
+                        OuterRadius = 6f, CardRadius = 5f, BorderWidth = 2.0f, ShadowOffset = 3f,
+                        UseMono = true, UseSegmentedMeters = true, GlassRim = false,
+                        OuterBg = C(0x131822), CardBg = C(0x1B2230), Border = C(0x050608),
+                        Accent = C(0xFF6FA8), Accent2 = C(0x4CC9F0), Accent3 = C(0xFDE047), Accent4 = C(0xA78BFA),
+                        TextPrimary = C(0xF8FAFC), TextSecondary = C(0xCBD5E1), TextMuted = C(0x8A9BB5), Alpha = 252
+                    };
+                case DrapeoLook.Windows11:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Windows 11",
+                        OuterRadius = 12f, CardRadius = 9f, BorderWidth = 1.0f, ShadowOffset = 0f,
+                        UseMono = false, UseSegmentedMeters = false, GlassRim = false,
+                        OuterBg = C(0x202124), CardBg = C(0x2C2D31), Border = C(0x3E4046),
+                        Accent = C(0x9DB2CE), Accent2 = C(0xE5B567), Accent3 = C(0xD86C6C), Accent4 = C(0x7EB8A0),
+                        TextPrimary = C(0xF4F5F7), TextSecondary = C(0xC0C4CC), TextMuted = C(0x8C929E), Alpha = 244
+                    };
+                case DrapeoLook.Neo:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Neo",
+                        OuterRadius = 10f, CardRadius = 8f, BorderWidth = 2.0f, ShadowOffset = 3f,
+                        UseMono = true, UseSegmentedMeters = true, GlassRim = false,
+                        OuterBg = C(0x161622), CardBg = C(0x1F2032), Border = C(0x050508),
+                        Accent = C(0x76A9FF), Accent2 = C(0xB4A7FF), Accent3 = C(0xF7C948), Accent4 = C(0xFF7878),
+                        TextPrimary = C(0xF4F4FF), TextSecondary = C(0xC6C4E8), TextMuted = C(0x8E8CB6), Alpha = 252
+                    };
+                case DrapeoLook.Monochrome:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Monochrome",
+                        OuterRadius = 18f, CardRadius = 12f, BorderWidth = 1.0f, ShadowOffset = 0f,
+                        UseMono = true, UseSegmentedMeters = false, GlassRim = false,
+                        OuterBg = C(0x060608), CardBg = C(0x121215), Border = C(0x2A2A2E),
+                        Accent = C(0xD71921), Accent2 = C(0xF5F5F7), Accent3 = C(0xD71921), Accent4 = C(0xA4A4AE),
+                        TextPrimary = C(0xF5F5F7), TextSecondary = C(0xB8B8C0), TextMuted = C(0x787882), Alpha = 252
+                    };
+                case DrapeoLook.Matte:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Matte",
+                        OuterRadius = 16f, CardRadius = 12f, BorderWidth = 1.0f, ShadowOffset = 0f,
+                        UseMono = false, UseSegmentedMeters = false, GlassRim = false,
+                        OuterBg = C(0x1B1C20), CardBg = C(0x25272C), Border = C(0x34363E),
+                        Accent = C(0x7FA6FF), Accent2 = C(0xE6BE73), Accent3 = C(0x7AC7A0), Accent4 = C(0xD87D7D),
+                        TextPrimary = C(0xECEEF2), TextSecondary = C(0xB5BAC6), TextMuted = C(0x808694), Alpha = 250
+                    };
+                case DrapeoLook.LiquidGlass:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Liquid Glass",
+                        OuterRadius = 22f, CardRadius = 15f, BorderWidth = 1.3f, ShadowOffset = 0f,
+                        UseMono = false, UseSegmentedMeters = false, GlassRim = true,
+                        OuterBg = C(0x222634), CardBg = C(0x383E52), Border = C(0xFFFFFF),
+                        Accent = C(0xFFFFFF), Accent2 = C(0xA8D8FF), Accent3 = C(0xFF9EB4), Accent4 = C(0xB4F0CC),
+                        TextPrimary = C(0xFFFFFF), TextSecondary = C(0xE6E9F2), TextMuted = C(0xBAC2D8), Alpha = 152
+                    };
+                default:
+                    return null;
+            }
+        }
+
+        private static Color C(int rgb)
+        {
+            return Color.FromArgb(255, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+        }
     }
 
     // Windhawk clean flat material: soft downward depth shading, drop shadow, subtle live accent wash, ZERO rim line
@@ -189,6 +312,7 @@ namespace AvoraIslandLite
     internal sealed class IslandSettings
     {
         public IslandThemeId Theme = IslandThemeId.Obsidian;
+        public DrapeoLook Look = DrapeoLook.None;
         public ClockCharacter Character = ClockCharacter.SkyCat;
         public IslandPosition Position = IslandPosition.TopCenter;
         public BackdropMaterial Material = BackdropMaterial.Solid;
@@ -214,6 +338,8 @@ namespace AvoraIslandLite
         public int LyricsOffsetMs = 0;
         public double LastLat = double.NaN;
         public double LastLon = double.NaN;
+        public int FocusSessionsDone = 0;
+        public List<TaskEntry> Tasks = new List<TaskEntry>();
         public List<string> FileTray = new List<string>();
 
         public static string DataDir
@@ -244,6 +370,7 @@ namespace AvoraIslandLite
                     switch (k)
                     {
                         case "theme": Enum.TryParse(v, true, out s.Theme); break;
+                        case "look": Enum.TryParse(v, true, out s.Look); break;
                         case "character": Enum.TryParse(v, true, out s.Character); break;
                         case "position": Enum.TryParse(v, true, out s.Position); break;
                         case "material": Enum.TryParse(v, true, out s.Material); break;
@@ -284,6 +411,14 @@ namespace AvoraIslandLite
                             double ln;
                             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out ln)) s.LastLon = ln;
                             break;
+                        case "focus_done":
+                            int fd;
+                            if (int.TryParse(v, out fd)) s.FocusSessionsDone = Math.Max(0, fd);
+                            break;
+                        case "task":
+                            if (v.Length > 2 && s.Tasks.Count < 16)
+                                s.Tasks.Add(new TaskEntry { Done = v.StartsWith("1|"), Text = v.Substring(2) });
+                            break;
                         case "file":
                             if (File.Exists(v) && s.FileTray.Count < 10) s.FileTray.Add(v);
                             break;
@@ -300,6 +435,7 @@ namespace AvoraIslandLite
             {
                 var sb = new StringBuilder();
                 sb.AppendLine("theme=" + Theme);
+                sb.AppendLine("look=" + Look);
                 sb.AppendLine("character=" + Character);
                 sb.AppendLine("position=" + Position);
                 sb.AppendLine("material=" + Material);
@@ -328,6 +464,8 @@ namespace AvoraIslandLite
                     sb.AppendLine("lat=" + LastLat.ToString("0.0", CultureInfo.InvariantCulture));
                     sb.AppendLine("lon=" + LastLon.ToString("0.0", CultureInfo.InvariantCulture));
                 }
+                sb.AppendLine("focus_done=" + FocusSessionsDone);
+                foreach (var tk in Tasks) sb.AppendLine("task=" + (tk.Done ? "1|" : "0|") + tk.Text);
                 foreach (var f in FileTray) sb.AppendLine("file=" + f);
                 File.WriteAllText(SettingsPath, sb.ToString(), Encoding.UTF8);
             }
