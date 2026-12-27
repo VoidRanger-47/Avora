@@ -7,6 +7,14 @@ using Microsoft.Win32;
 
 namespace AvoraIslandLite
 {
+    internal sealed class BluetoothDeviceInfo
+    {
+        public string Name;
+        public int BatteryPercent; // -1 if unknown
+        public bool Connected;
+        public string Kind; // Headphones, Mouse, Keyboard, Audio, Device
+    }
+
     internal static class Native
     {
         // Window styles & messages
@@ -24,6 +32,7 @@ namespace AvoraIslandLite
         public const int WM_APP_TOGGLE_EXPAND = 0x800A;
         public const int WM_APP_EXPAND = 0x800B;
         public const int WM_APP_COLLAPSE = 0x800C;
+        public const int WM_APP_REFRESH = 0x800D;
         public const int WM_SETCURSOR = 0x0020;
         public const int WM_MOUSEACTIVATE = 0x0021;
         public const int WM_DISPLAYCHANGE = 0x007E;
@@ -37,13 +46,16 @@ namespace AvoraIslandLite
         public const int WM_MOUSELEAVE = 0x02A3;
         public const int WM_DROPFILES = 0x0233;
         public const int WM_HOTKEY = 0x0312;
+        public const int WM_CLIPBOARDUPDATE = 0x031D;
         public const int WM_DPICHANGED = 0x02E0;
         public const int MA_NOACTIVATE = 3;
 
         public const uint MOD_ALT = 0x0001;
         public const uint MOD_CONTROL = 0x0002;
+        public const uint MOD_SHIFT = 0x0004;
         public const uint MOD_NOREPEAT = 0x4000;
         public const int VK_D = 0x44;
+        public const int VK_M = 0x4D;
         public const byte VK_MEDIA_NEXT_TRACK = 0xB0;
         public const byte VK_MEDIA_PREV_TRACK = 0xB1;
         public const byte VK_MEDIA_PLAY_PAUSE = 0xB3;
@@ -58,10 +70,6 @@ namespace AvoraIslandLite
         public const int SW_SHOWNOACTIVATE = 4;
         public const int SW_HIDE = 0;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-        public const uint SWP_NOACTIVATE = 0x0010;
-        public const uint SWP_SHOWWINDOW = 0x0040;
-        public const uint SWP_NOSIZE = 0x0001;
-        public const uint SWP_NOMOVE = 0x0002;
         public const uint TME_LEAVE = 0x00000002;
 
         public const uint MF_STRING = 0x00000000;
@@ -76,6 +84,8 @@ namespace AvoraIslandLite
         public const int SM_CXSCREEN = 0;
         public const int SM_CYSCREEN = 1;
         public const int SPI_GETWORKAREA = 0x0030;
+        public const uint CF_UNICODETEXT = 13;
+        public const uint GMEM_MOVEABLE = 0x0002;
 
         public const int IDC_ARROW = 32512;
         public const int IDC_HAND = 32649;
@@ -202,6 +212,54 @@ namespace AvoraIslandLite
             public uint dwFlags;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct BLUETOOTH_FIND_RADIO_PARAMS
+        {
+            public uint dwSize;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct BLUETOOTH_DEVICE_SEARCH_PARAMS
+        {
+            public uint dwSize;
+            [MarshalAs(UnmanagedType.Bool)] public bool fReturnAuthenticated;
+            [MarshalAs(UnmanagedType.Bool)] public bool fReturnRemembered;
+            [MarshalAs(UnmanagedType.Bool)] public bool fReturnUnknown;
+            [MarshalAs(UnmanagedType.Bool)] public bool fReturnConnected;
+            [MarshalAs(UnmanagedType.Bool)] public bool fIssueInquiry;
+            public byte cTimeoutMultiplier;
+            public IntPtr hRadio;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SYSTEMTIME
+        {
+            public ushort wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct BLUETOOTH_DEVICE_INFO
+        {
+            public uint dwSize;
+            public ulong Address;
+            public uint ulClassofDevice;
+            [MarshalAs(UnmanagedType.Bool)] public bool fConnected;
+            [MarshalAs(UnmanagedType.Bool)] public bool fRemembered;
+            [MarshalAs(UnmanagedType.Bool)] public bool fAuthenticated;
+            public SYSTEMTIME stLastSeen;
+            public SYSTEMTIME stLastUsed;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 248)]
+            public string szName;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct PHYSICAL_MONITOR
+        {
+            public IntPtr hPhysicalMonitor;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string szPhysicalMonitorDescription;
+        }
+
         // Kernel32 / Psapi
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandleW(string lpModuleName);
         [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
@@ -213,6 +271,11 @@ namespace AvoraIslandLite
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool GetDiskFreeSpaceExW(string dir, out ulong freeBytes, out ulong totalBytes, out ulong totalFree);
         [DllImport("kernel32.dll")] public static extern bool QueryPerformanceCounter(out long count);
         [DllImport("kernel32.dll")] public static extern bool QueryPerformanceFrequency(out long freq);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr hObject);
+        [DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr hMem);
+        [DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr hMem);
+        [DllImport("kernel32.dll")] public static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+        [DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr hMem);
 
         // User32
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -222,7 +285,6 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern IntPtr DefWindowProcW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
-        [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hAfter, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] public static extern int GetMessageW(out MSG msg, IntPtr hWnd, uint min, uint max);
         [DllImport("user32.dll")] public static extern bool TranslateMessage(ref MSG msg);
         [DllImport("user32.dll")] public static extern IntPtr DispatchMessageW(ref MSG msg);
@@ -256,6 +318,27 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
         [DllImport("user32.dll")] public static extern bool GetMonitorInfoW(IntPtr hMon, ref MONITORINFO mi);
         [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr hMon, int dpiType, out uint dpiX, out uint dpiY);
+        [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr hWndNewOwner);
+        [DllImport("user32.dll")] public static extern bool CloseClipboard();
+        [DllImport("user32.dll")] public static extern bool EmptyClipboard();
+        [DllImport("user32.dll")] public static extern IntPtr GetClipboardData(uint uFormat);
+        [DllImport("user32.dll")] public static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+        // Bluetooth APIs (built into Windows!)
+        [DllImport("bthprops.cpl")] private static extern IntPtr BluetoothFindFirstRadio(ref BLUETOOTH_FIND_RADIO_PARAMS pParams, out IntPtr phRadio);
+        [DllImport("bthprops.cpl")] private static extern bool BluetoothFindRadioClose(IntPtr hFind);
+        [DllImport("bthprops.cpl", CharSet = CharSet.Unicode)] private static extern IntPtr BluetoothFindFirstDevice(ref BLUETOOTH_DEVICE_SEARCH_PARAMS pParams, ref BLUETOOTH_DEVICE_INFO pInfo);
+        [DllImport("bthprops.cpl", CharSet = CharSet.Unicode)] private static extern bool BluetoothFindNextDevice(IntPtr hFind, ref BLUETOOTH_DEVICE_INFO pInfo);
+        [DllImport("bthprops.cpl")] private static extern bool BluetoothFindDeviceClose(IntPtr hFind);
+
+        // Dxva2 monitor brightness (works on external DDC/CI + fallback cleanly)
+        [DllImport("dxva2.dll")] private static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr hMonitor, out uint count);
+        [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] private static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr hMonitor, uint size, [Out] PHYSICAL_MONITOR[] arr);
+        [DllImport("dxva2.dll")] private static extern bool DestroyPhysicalMonitors(uint size, [In] PHYSICAL_MONITOR[] arr);
+        [DllImport("dxva2.dll")] private static extern bool GetMonitorBrightness(IntPtr hMon, out uint min, out uint cur, out uint max);
+        [DllImport("dxva2.dll")] private static extern bool SetMonitorBrightness(IntPtr hMon, uint brightness);
 
         // GDI32
         [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
@@ -300,8 +383,19 @@ namespace AvoraIslandLite
             return 1.0f;
         }
 
-        public static RECT GetPrimaryWorkArea()
+        public static RECT GetTargetWorkArea(bool followMouse)
         {
+            try
+            {
+                POINT pt = new POINT { X = 0, Y = 0 };
+                if (followMouse) GetCursorPos(out pt);
+                IntPtr hMon = MonitorFromPoint(pt, 1);
+                MONITORINFO mi = new MONITORINFO();
+                mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
+                if (GetMonitorInfoW(hMon, ref mi))
+                    return mi.rcWork;
+            }
+            catch { }
             RECT r = new RECT();
             if (SystemParametersInfoW(SPI_GETWORKAREA, 0, ref r, 0))
                 return r;
@@ -315,6 +409,53 @@ namespace AvoraIslandLite
         {
             keybd_event(vk, 0, 0, UIntPtr.Zero);
             keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
+        public static string ReadClipboardText(IntPtr hwnd)
+        {
+            string res = null;
+            if (!OpenClipboard(hwnd)) return null;
+            try
+            {
+                IntPtr hData = GetClipboardData(CF_UNICODETEXT);
+                if (hData != IntPtr.Zero)
+                {
+                    IntPtr p = GlobalLock(hData);
+                    if (p != IntPtr.Zero)
+                    {
+                        try { res = Marshal.PtrToStringUni(p); }
+                        finally { GlobalUnlock(hData); }
+                    }
+                }
+            }
+            catch { }
+            finally { CloseClipboard(); }
+            return res;
+        }
+
+        public static bool WriteClipboardText(IntPtr hwnd, string text)
+        {
+            if (text == null) return false;
+            if (!OpenClipboard(hwnd)) return false;
+            try
+            {
+                EmptyClipboard();
+                byte[] bytes = Encoding.Unicode.GetBytes(text + "\0");
+                IntPtr hMem = GlobalAlloc(GMEM_MOVEABLE, new UIntPtr((uint)bytes.Length));
+                if (hMem == IntPtr.Zero) return false;
+                IntPtr p = GlobalLock(hMem);
+                if (p == IntPtr.Zero) { GlobalFree(hMem); return false; }
+                Marshal.Copy(bytes, 0, p, bytes.Length);
+                GlobalUnlock(hMem);
+                if (SetClipboardData(CF_UNICODETEXT, hMem) == IntPtr.Zero)
+                {
+                    GlobalFree(hMem);
+                    return false;
+                }
+                return true;
+            }
+            catch { return false; }
+            finally { CloseClipboard(); }
         }
 
         public static bool IsPrivacyDeviceActive(string capabilityName)
@@ -371,6 +512,143 @@ namespace AvoraIslandLite
             return false;
         }
 
+        public static List<BluetoothDeviceInfo> QueryBluetoothDevices()
+        {
+            var list = new List<BluetoothDeviceInfo>();
+            try
+            {
+                var rParams = new BLUETOOTH_FIND_RADIO_PARAMS();
+                rParams.dwSize = (uint)Marshal.SizeOf(typeof(BLUETOOTH_FIND_RADIO_PARAMS));
+                IntPtr hRadio;
+                IntPtr hFindRadio = BluetoothFindFirstRadio(ref rParams, out hRadio);
+                if (hFindRadio != IntPtr.Zero)
+                {
+                    try
+                    {
+                        var dParams = new BLUETOOTH_DEVICE_SEARCH_PARAMS();
+                        dParams.dwSize = (uint)Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_SEARCH_PARAMS));
+                        dParams.fReturnAuthenticated = true;
+                        dParams.fReturnRemembered = true;
+                        dParams.fReturnConnected = true;
+                        dParams.fIssueInquiry = false;
+                        dParams.hRadio = hRadio;
+
+                        var dInfo = new BLUETOOTH_DEVICE_INFO();
+                        dInfo.dwSize = (uint)Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_INFO));
+                        IntPtr hDev = BluetoothFindFirstDevice(ref dParams, ref dInfo);
+                        if (hDev != IntPtr.Zero)
+                        {
+                            try
+                            {
+                                do
+                                {
+                                    if (string.IsNullOrWhiteSpace(dInfo.szName)) continue;
+                                    string kind = ClassifyBtKind(dInfo.ulClassofDevice, dInfo.szName);
+                                    list.Add(new BluetoothDeviceInfo
+                                    {
+                                        Name = dInfo.szName.Trim(),
+                                        Connected = dInfo.fConnected,
+                                        Kind = kind,
+                                        BatteryPercent = -1
+                                    });
+                                    dInfo.dwSize = (uint)Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_INFO));
+                                } while (list.Count < 8 && BluetoothFindNextDevice(hDev, ref dInfo));
+                            }
+                            finally { BluetoothFindDeviceClose(hDev); }
+                        }
+                    }
+                    finally
+                    {
+                        CloseHandle(hRadio);
+                        BluetoothFindRadioClose(hFindRadio);
+                    }
+                }
+            }
+            catch { }
+
+            // Sort connected devices first
+            list.Sort(delegate (BluetoothDeviceInfo a, BluetoothDeviceInfo b)
+            {
+                if (a.Connected != b.Connected) return a.Connected ? -1 : 1;
+                return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+            return list;
+        }
+
+        private static string ClassifyBtKind(uint cod, string name)
+        {
+            string nl = (name ?? "").ToLowerInvariant();
+            if (nl.Contains("buds") || nl.Contains("pods") || nl.Contains("head") || nl.Contains("wh-") || nl.Contains("audio")) return "Headphones";
+            if (nl.Contains("mouse") || nl.Contains("mx ")) return "Mouse";
+            if (nl.Contains("key") || nl.Contains("kbd")) return "Keyboard";
+            if (nl.Contains("phone") || nl.Contains("iphone") || nl.Contains("pixel") || nl.Contains("galaxy")) return "Phone";
+            uint major = (cod >> 8) & 0x1F;
+            if (major == 4) return "Audio";
+            if (major == 5) return "Peripheral";
+            if (major == 2) return "Phone";
+            return "Device";
+        }
+
+        public static int GetBrightnessPercent(out bool supported)
+        {
+            supported = false;
+            try
+            {
+                POINT pt = new POINT { X = 0, Y = 0 };
+                IntPtr hMon = MonitorFromPoint(pt, 1);
+                uint count;
+                if (GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out count) && count > 0)
+                {
+                    var arr = new PHYSICAL_MONITOR[count];
+                    if (GetPhysicalMonitorsFromHMONITOR(hMon, count, arr))
+                    {
+                        try
+                        {
+                            uint min, cur, max;
+                            if (GetMonitorBrightness(arr[0].hPhysicalMonitor, out min, out cur, out max) && max > min)
+                            {
+                                supported = true;
+                                return (int)Math.Round(((double)(cur - min) / (max - min)) * 100.0);
+                            }
+                        }
+                        finally { DestroyPhysicalMonitors(count, arr); }
+                    }
+                }
+            }
+            catch { }
+            return -1;
+        }
+
+        public static bool SetBrightnessPercent(int pct)
+        {
+            pct = Math.Max(0, Math.Min(100, pct));
+            try
+            {
+                POINT pt = new POINT { X = 0, Y = 0 };
+                IntPtr hMon = MonitorFromPoint(pt, 1);
+                uint count;
+                if (GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out count) && count > 0)
+                {
+                    var arr = new PHYSICAL_MONITOR[count];
+                    if (GetPhysicalMonitorsFromHMONITOR(hMon, count, arr))
+                    {
+                        try
+                        {
+                            uint min, cur, max;
+                            if (GetMonitorBrightness(arr[0].hPhysicalMonitor, out min, out cur, out max) && max > min)
+                            {
+                                uint target = min + (uint)Math.Round((pct / 100.0) * (max - min));
+                                return SetMonitorBrightness(arr[0].hPhysicalMonitor, target);
+                            }
+                        }
+                        finally { DestroyPhysicalMonitors(count, arr); }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
         public static string DetectNowPlayingTitle(out string source)
         {
             source = "";
@@ -414,7 +692,7 @@ namespace AvoraIslandLite
                         int idx = title.IndexOf(" - YouTube", StringComparison.OrdinalIgnoreCase);
                         foundTitle = idx > 0 ? title.Substring(0, idx) : title;
                         foundSrc = title.Contains("YouTube Music") ? "YT Music" : "YouTube";
-                        return true; // keep looking in case Spotify is open
+                        return true;
                     }
                     return true;
                 }, IntPtr.Zero);
@@ -425,7 +703,6 @@ namespace AvoraIslandLite
         }
     }
 
-    // Minimal CoreAudio COM interop for system volume, live audio meter spectrum, and mic mute
     internal static class CoreAudioHelper
     {
         private static readonly Guid CLSID_MMDeviceEnumerator = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E");

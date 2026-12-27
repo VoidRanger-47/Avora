@@ -1,12 +1,14 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Net;
-using System.Net.NetworkInformation;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Web.Script.Serialization;
 
 namespace AvoraIslandLite
 {
@@ -39,17 +41,59 @@ namespace AvoraIslandLite
         BottomCenter
     }
 
+    internal enum BackdropMaterial
+    {
+        Solid,
+        Translucent,
+        Acrylic
+    }
+
+    internal enum SpectrumStyle
+    {
+        Bars,
+        Mirror,
+        Wave,
+        Dots
+    }
+
+    internal enum ProgressBarStyle
+    {
+        Pill,
+        Glow,
+        Minimal
+    }
+
+    internal enum AnimStyle
+    {
+        Smooth,
+        Default,
+        Bouncy,
+        Snappy
+    }
+
+    internal enum AqiScale
+    {
+        US,
+        EU,
+        India
+    }
+
     internal enum IslandTab
     {
         Media = 0,
-        Vitals = 1,
-        Calendar = 2,
+        Lyrics = 1,
+        Vitals = 2,
         Weather = 3,
         Sky = 4,
-        Files = 5
+        Aqi = 5,
+        Calendar = 6,
+        Files = 7,
+        Clipboard = 8,
+        Bluetooth = 9,
+        Transfers = 10
     }
 
-    // Windhawk clean flat material: soft downward depth shading, shadow, subtle accent wash, ZERO bright rim line
+    // Windhawk clean flat material: soft downward depth shading, drop shadow, subtle live accent wash, ZERO rim line
     internal sealed class ThemePalette
     {
         public string Name;
@@ -69,7 +113,7 @@ namespace AvoraIslandLite
             switch (id)
             {
                 case IslandThemeId.Graphite:
-                    return Make("Graphite", false, 0x222326, 0x16171A, 0x2B2D32, 0x8AB4F8, 0xF3F4F6, 0xB8BCC6, 0x7E8492);
+                    return Make("Graphite", false, 0x222326, 0x16171A, 0x2C2F36, 0x8AB4F8, 0xF3F4F6, 0xB8BCC6, 0x7E8492);
                 case IslandThemeId.Slate:
                     return Make("Slate", false, 0x1D2532, 0x121822, 0x273243, 0x60A5FA, 0xEEF4FF, 0xB2C2DA, 0x7487A5);
                 case IslandThemeId.Nord:
@@ -81,9 +125,9 @@ namespace AvoraIslandLite
                 case IslandThemeId.Plum:
                     return Make("Plum", false, 0x251C2B, 0x18111D, 0x32263B, 0xC896F2, 0xF5EFF9, 0xC4B4D1, 0x8B799B);
                 case IslandThemeId.Porcelain:
-                    return Make("Porcelain", true, 0xF6F6F9, 0xEAEAF0, 0xDFDFE8, 0x0A66D9, 0x141519, 0x454954, 0x707582);
+                    return Make("Porcelain", true, 0xF7F7FA, 0xECECF2, 0xE0E0EA, 0x0A66D9, 0x141519, 0x454954, 0x707582);
                 default:
-                    return Make("Obsidian", false, 0x141417, 0x0A0A0D, 0x1E1E24, 0xFF6B5E, 0xF5F5F7, 0xADADB8, 0x71717E);
+                    return Make("Obsidian", false, 0x141418, 0x09090C, 0x1E1E25, 0xFF6B5E, 0xF5F5F7, 0xADADB8, 0x71717E);
             }
         }
 
@@ -98,12 +142,42 @@ namespace AvoraIslandLite
                 BottomBg = FromHex(bot),
                 CardBg = FromHex(card),
                 Accent = a,
-                AccentSoft = Color.FromArgb(light ? 28 : 34, a.R, a.G, a.B),
+                AccentSoft = Color.FromArgb(light ? 30 : 38, a.R, a.G, a.B),
                 TextPrimary = FromHex(t1),
                 TextSecondary = FromHex(t2),
                 TextMuted = FromHex(t3),
-                Shadow = Color.FromArgb(light ? 65 : 135, 0, 0, 0)
+                Shadow = Color.FromArgb(light ? 65 : 140, 0, 0, 0)
             };
+        }
+
+        public static Color DeriveTrackAccent(string title, Color fallback)
+        {
+            if (string.IsNullOrEmpty(title)) return fallback;
+            // Deterministic tasteful hue wash per track so pill reacts live like album art tinting
+            int h = 0;
+            for (int i = 0; i < title.Length; i++) h = (h * 31 + title[i]) & 0x7FFFFFFF;
+            float hue = (h % 360) / 360f;
+            return HslToRgb(hue, 0.72f, 0.64f);
+        }
+
+        private static Color HslToRgb(float h, float s, float l)
+        {
+            float q = l < 0.5f ? l * (1f + s) : l + s - l * s;
+            float p = 2f * l - q;
+            return Color.FromArgb(255,
+                (int)(Hue2Rgb(p, q, h + 1f / 3f) * 255f),
+                (int)(Hue2Rgb(p, q, h) * 255f),
+                (int)(Hue2Rgb(p, q, h - 1f / 3f) * 255f));
+        }
+
+        private static float Hue2Rgb(float p, float q, float t)
+        {
+            if (t < 0f) t += 1f;
+            if (t > 1f) t -= 1f;
+            if (t < 1f / 6f) return p + (q - p) * 6f * t;
+            if (t < 0.5f) return q;
+            if (t < 2f / 3f) return p + (q - p) * (2f / 3f - t) * 6f;
+            return p;
         }
 
         private static Color FromHex(int rgb)
@@ -117,22 +191,42 @@ namespace AvoraIslandLite
         public IslandThemeId Theme = IslandThemeId.Obsidian;
         public ClockCharacter Character = ClockCharacter.SkyCat;
         public IslandPosition Position = IslandPosition.TopCenter;
+        public BackdropMaterial Material = BackdropMaterial.Solid;
+        public SpectrumStyle Spectrum = SpectrumStyle.Bars;
+        public ProgressBarStyle ProgressStyle = ProgressBarStyle.Glow;
+        public AnimStyle Animation = AnimStyle.Default;
+        public AqiScale AqiUnit = AqiScale.US;
         public bool PinExpanded = false;
         public bool ShowWeather = true;
         public bool ShowPrivacyDots = true;
         public bool ShowSpectrum = true;
+        public bool ShowCollapsedLyrics = false;
+        public bool ShowTransferRings = true;
+        public bool ShowSeconds = false;
+        public bool Use12Hour = false;
+        public bool WeekStartsMonday = false;
+        public bool FollowMouseMonitor = false;
+        public bool ReactToClock = true;
+        public bool EnableAirQuality = true;
+        public bool LiveTrackTint = true;
         public int OpacityPercent = 96;
+        public int ScalePercent = 100;
+        public int LyricsOffsetMs = 0;
+        public double LastLat = double.NaN;
+        public double LastLon = double.NaN;
         public List<string> FileTray = new List<string>();
 
-        private static string SettingsPath
+        public static string DataDir
         {
             get
             {
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AvoraIslandLite");
                 Directory.CreateDirectory(dir);
-                return Path.Combine(dir, "settings.ini");
+                return dir;
             }
         }
+
+        private static string SettingsPath { get { return Path.Combine(DataDir, "settings.ini"); } }
 
         public static IslandSettings Load()
         {
@@ -152,13 +246,43 @@ namespace AvoraIslandLite
                         case "theme": Enum.TryParse(v, true, out s.Theme); break;
                         case "character": Enum.TryParse(v, true, out s.Character); break;
                         case "position": Enum.TryParse(v, true, out s.Position); break;
+                        case "material": Enum.TryParse(v, true, out s.Material); break;
+                        case "spectrum_style": Enum.TryParse(v, true, out s.Spectrum); break;
+                        case "progress_style": Enum.TryParse(v, true, out s.ProgressStyle); break;
+                        case "anim": Enum.TryParse(v, true, out s.Animation); break;
+                        case "aqi_scale": Enum.TryParse(v, true, out s.AqiUnit); break;
                         case "pin": s.PinExpanded = v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase); break;
                         case "weather": s.ShowWeather = v != "0"; break;
                         case "privacy": s.ShowPrivacyDots = v != "0"; break;
                         case "spectrum": s.ShowSpectrum = v != "0"; break;
+                        case "pill_lyrics": s.ShowCollapsedLyrics = v == "1"; break;
+                        case "rings": s.ShowTransferRings = v != "0"; break;
+                        case "seconds": s.ShowSeconds = v == "1"; break;
+                        case "12h": s.Use12Hour = v == "1"; break;
+                        case "week_mon": s.WeekStartsMonday = v == "1"; break;
+                        case "follow_mouse": s.FollowMouseMonitor = v == "1"; break;
+                        case "react_clock": s.ReactToClock = v != "0"; break;
+                        case "aqi_on": s.EnableAirQuality = v != "0"; break;
+                        case "track_tint": s.LiveTrackTint = v != "0"; break;
                         case "opacity":
                             int op;
-                            if (int.TryParse(v, out op)) s.OpacityPercent = Math.Max(65, Math.Min(100, op));
+                            if (int.TryParse(v, out op)) s.OpacityPercent = Math.Max(60, Math.Min(100, op));
+                            break;
+                        case "scale":
+                            int sc;
+                            if (int.TryParse(v, out sc)) s.ScalePercent = Math.Max(80, Math.Min(135, sc));
+                            break;
+                        case "lyric_offset":
+                            int lo;
+                            if (int.TryParse(v, out lo)) s.LyricsOffsetMs = Math.Max(-5000, Math.Min(5000, lo));
+                            break;
+                        case "lat":
+                            double lt;
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out lt)) s.LastLat = lt;
+                            break;
+                        case "lon":
+                            double ln;
+                            if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out ln)) s.LastLon = ln;
                             break;
                         case "file":
                             if (File.Exists(v) && s.FileTray.Count < 10) s.FileTray.Add(v);
@@ -178,11 +302,32 @@ namespace AvoraIslandLite
                 sb.AppendLine("theme=" + Theme);
                 sb.AppendLine("character=" + Character);
                 sb.AppendLine("position=" + Position);
+                sb.AppendLine("material=" + Material);
+                sb.AppendLine("spectrum_style=" + Spectrum);
+                sb.AppendLine("progress_style=" + ProgressStyle);
+                sb.AppendLine("anim=" + Animation);
+                sb.AppendLine("aqi_scale=" + AqiUnit);
                 sb.AppendLine("pin=" + (PinExpanded ? "1" : "0"));
                 sb.AppendLine("weather=" + (ShowWeather ? "1" : "0"));
                 sb.AppendLine("privacy=" + (ShowPrivacyDots ? "1" : "0"));
                 sb.AppendLine("spectrum=" + (ShowSpectrum ? "1" : "0"));
+                sb.AppendLine("pill_lyrics=" + (ShowCollapsedLyrics ? "1" : "0"));
+                sb.AppendLine("rings=" + (ShowTransferRings ? "1" : "0"));
+                sb.AppendLine("seconds=" + (ShowSeconds ? "1" : "0"));
+                sb.AppendLine("12h=" + (Use12Hour ? "1" : "0"));
+                sb.AppendLine("week_mon=" + (WeekStartsMonday ? "1" : "0"));
+                sb.AppendLine("follow_mouse=" + (FollowMouseMonitor ? "1" : "0"));
+                sb.AppendLine("react_clock=" + (ReactToClock ? "1" : "0"));
+                sb.AppendLine("aqi_on=" + (EnableAirQuality ? "1" : "0"));
+                sb.AppendLine("track_tint=" + (LiveTrackTint ? "1" : "0"));
                 sb.AppendLine("opacity=" + OpacityPercent);
+                sb.AppendLine("scale=" + ScalePercent);
+                sb.AppendLine("lyric_offset=" + LyricsOffsetMs);
+                if (!double.IsNaN(LastLat) && !double.IsNaN(LastLon))
+                {
+                    sb.AppendLine("lat=" + LastLat.ToString("0.0", CultureInfo.InvariantCulture));
+                    sb.AppendLine("lon=" + LastLon.ToString("0.0", CultureInfo.InvariantCulture));
+                }
                 foreach (var f in FileTray) sb.AppendLine("file=" + f);
                 File.WriteAllText(SettingsPath, sb.ToString(), Encoding.UTF8);
             }
@@ -209,9 +354,14 @@ namespace AvoraIslandLite
         public double NetUpKbps;
         public double SelfWorkingSetMb;
 
+        // 24-point sparkline history buffers
+        public float[] CpuHist = new float[24];
+        public float[] RamHist = new float[24];
+        public float[] NetHist = new float[24];
+        public int HistCount;
+
         public void Sample()
         {
-            // CPU
             Native.FILETIME idle, kernel, user;
             if (Native.GetSystemTimes(out idle, out kernel, out user))
             {
@@ -225,7 +375,6 @@ namespace AvoraIslandLite
                 _prevIdle = i; _prevKernel = k; _prevUser = u; _hasCpu = true;
             }
 
-            // RAM
             var mem = new Native.MEMORYSTATUSEX { dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MEMORYSTATUSEX)) };
             if (Native.GlobalMemoryStatusEx(ref mem))
             {
@@ -234,7 +383,6 @@ namespace AvoraIslandLite
                 RamUsedGb = (mem.ullTotalPhys - mem.ullAvailPhys) / 1073741824.0;
             }
 
-            // Battery
             Native.SYSTEM_POWER_STATUS sps;
             if (Native.GetSystemPowerStatus(out sps))
             {
@@ -243,7 +391,6 @@ namespace AvoraIslandLite
                 if (HasBattery) BatteryPercent = sps.BatteryLifePercent;
             }
 
-            // Disk C:
             try
             {
                 ulong fb, tb, tf;
@@ -252,14 +399,13 @@ namespace AvoraIslandLite
             }
             catch { }
 
-            // Network
             try
             {
                 long rx = 0, tx = 0;
-                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
                     var st = ni.GetIPv4Statistics();
                     rx += st.BytesReceived;
                     tx += st.BytesSent;
@@ -281,7 +427,25 @@ namespace AvoraIslandLite
                     SelfWorkingSetMb = p.WorkingSet64 / 1048576.0;
             }
             catch { }
+
+            PushHist(CpuHist, CpuPercent / 100f);
+            PushHist(RamHist, RamPercent / 100f);
+            PushHist(NetHist, (float)Math.Min(1.0, Math.Log10(1.0 + NetDownKbps) / 4.0));
+            if (HistCount < 24) HistCount++;
         }
+
+        private static void PushHist(float[] arr, float val)
+        {
+            for (int i = 0; i < arr.Length - 1; i++) arr[i] = arr[i + 1];
+            arr[arr.Length - 1] = Math.Max(0f, Math.Min(1f, val));
+        }
+    }
+
+    internal sealed class ForecastSlot
+    {
+        public string TimeLabel;
+        public string Temp;
+        public string Cond;
     }
 
     internal sealed class WeatherSnapshot
@@ -289,37 +453,135 @@ namespace AvoraIslandLite
         public bool Loaded;
         public bool Fetching;
         public string Temp = "--";
-        public string Condition = "Offline";
+        public string Condition = "Loading...";
         public string City = "Local";
         public string Wind = "--";
         public string Humidity = "--";
+        public string Visibility = "--";
+        public string FeelsLike = "--";
+        public string Sunrise = "06:30 AM";
+        public string Sunset = "06:15 PM";
+        public double SunriseHour = 6.5;
+        public double SunsetHour = 18.25;
+        public double Latitude = double.NaN;
+        public double Longitude = double.NaN;
+        public List<ForecastSlot> Hourly = new List<ForecastSlot>();
         public DateTime LastFetchUtc = DateTime.MinValue;
 
         public void RefreshAsync(Action onUpdated)
         {
             if (Fetching || (Loaded && (DateTime.UtcNow - LastFetchUtc).TotalMinutes < 30)) return;
             Fetching = true;
-            ThreadPool.QueueUserWorkItem(_ =>
+            ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
                     ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                    var req = (HttpWebRequest)WebRequest.Create("https://wttr.in/?format=%t|%C|%l|%w|%h");
-                    req.Timeout = 4500;
-                    req.ReadWriteTimeout = 4500;
-                    req.UserAgent = "AvoraIslandLite/1.0";
+                    var req = (HttpWebRequest)WebRequest.Create("https://wttr.in/?format=j1");
+                    req.Timeout = 5500;
+                    req.ReadWriteTimeout = 5500;
+                    req.UserAgent = "AvoraIslandLite/1.5";
                     using (var resp = (HttpWebResponse)req.GetResponse())
                     using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                     {
-                        string text = sr.ReadToEnd().Trim();
-                        var parts = text.Split('|');
-                        if (parts.Length >= 5)
+                        string json = sr.ReadToEnd();
+                        var js = new JavaScriptSerializer();
+                        var root = js.DeserializeObject(json) as Dictionary<string, object>;
+                        if (root != null)
                         {
-                            Temp = parts[0].Replace("+", "").Trim();
-                            Condition = parts[1].Trim();
-                            City = parts[2].Split(',')[0].Trim();
-                            Wind = parts[3].Trim();
-                            Humidity = parts[4].Trim();
+                            var curArr = root.ContainsKey("current_condition") ? root["current_condition"] as object[] : null;
+                            if (curArr != null && curArr.Length > 0)
+                            {
+                                var c = curArr[0] as Dictionary<string, object>;
+                                if (c != null)
+                                {
+                                    Temp = Str(c, "temp_C") + "°C";
+                                    FeelsLike = Str(c, "FeelsLikeC") + "°C";
+                                    Wind = Str(c, "windspeedKmph") + " km/h";
+                                    Humidity = Str(c, "humidity") + "%";
+                                    Visibility = Str(c, "visibility") + " km";
+                                    Condition = FirstVal(c, "weatherDesc");
+                                }
+                            }
+                            var areaArr = root.ContainsKey("nearest_area") ? root["nearest_area"] as object[] : null;
+                            if (areaArr != null && areaArr.Length > 0)
+                            {
+                                var a = areaArr[0] as Dictionary<string, object>;
+                                if (a != null)
+                                {
+                                    City = FirstVal(a, "areaName");
+                                    double tLat, tLon;
+                                    if (double.TryParse(Str(a, "latitude"), NumberStyles.Float, CultureInfo.InvariantCulture, out tLat))
+                                        Latitude = Math.Round(tLat, 1);
+                                    if (double.TryParse(Str(a, "longitude"), NumberStyles.Float, CultureInfo.InvariantCulture, out tLon))
+                                        Longitude = Math.Round(tLon, 1);
+                                }
+                            }
+                            var wArr = root.ContainsKey("weather") ? root["weather"] as object[] : null;
+                            if (wArr != null && wArr.Length > 0)
+                            {
+                                var day0 = wArr[0] as Dictionary<string, object>;
+                                if (day0 != null)
+                                {
+                                    var astroArr = day0.ContainsKey("astronomy") ? day0["astronomy"] as object[] : null;
+                                    if (astroArr != null && astroArr.Length > 0)
+                                    {
+                                        var astro = astroArr[0] as Dictionary<string, object>;
+                                        if (astro != null)
+                                        {
+                                            string srStr = Str(astro, "sunrise");
+                                            string ssStr = Str(astro, "sunset");
+                                            if (!string.IsNullOrEmpty(srStr)) { Sunrise = srStr; SunriseHour = ParseHour(srStr, 6.5); }
+                                            if (!string.IsNullOrEmpty(ssStr)) { Sunset = ssStr; SunsetHour = ParseHour(ssStr, 18.25); }
+                                        }
+                                    }
+                                    var hArr = day0.ContainsKey("hourly") ? day0["hourly"] as object[] : null;
+                                    if (hArr != null)
+                                    {
+                                        var slots = new List<ForecastSlot>();
+                                        int nowH = DateTime.Now.Hour;
+                                        for (int i = 0; i < hArr.Length; i++)
+                                        {
+                                            var h = hArr[i] as Dictionary<string, object>;
+                                            if (h == null) continue;
+                                            int tm = 0;
+                                            int.TryParse(Str(h, "time"), out tm);
+                                            int hr = tm / 100;
+                                            if (hr < nowH - 2 && slots.Count == 0 && i < hArr.Length - 3) continue;
+                                            slots.Add(new ForecastSlot
+                                            {
+                                                TimeLabel = hr.ToString("00") + ":00",
+                                                Temp = Str(h, "tempC") + "°",
+                                                Cond = FirstVal(h, "weatherDesc")
+                                            });
+                                            if (slots.Count >= 6) break;
+                                        }
+                                        // Wrap from day 1 if fewer than 6 remaining today
+                                        if (slots.Count < 6 && wArr.Length > 1)
+                                        {
+                                            var day1 = wArr[1] as Dictionary<string, object>;
+                                            var h1 = day1 != null && day1.ContainsKey("hourly") ? day1["hourly"] as object[] : null;
+                                            if (h1 != null)
+                                            {
+                                                for (int i = 0; i < h1.Length && slots.Count < 6; i++)
+                                                {
+                                                    var h = h1[i] as Dictionary<string, object>;
+                                                    if (h == null) continue;
+                                                    int tm = 0;
+                                                    int.TryParse(Str(h, "time"), out tm);
+                                                    slots.Add(new ForecastSlot
+                                                    {
+                                                        TimeLabel = (tm / 100).ToString("00") + ":00",
+                                                        Temp = Str(h, "tempC") + "°",
+                                                        Cond = FirstVal(h, "weatherDesc")
+                                                    });
+                                                }
+                                            }
+                                        }
+                                        Hourly = slots;
+                                    }
+                                }
+                            }
                             Loaded = true;
                             LastFetchUtc = DateTime.UtcNow;
                             onUpdated();
@@ -330,17 +592,423 @@ namespace AvoraIslandLite
                 {
                     if (!Loaded) Condition = "Offline";
                 }
-                finally
-                {
-                    Fetching = false;
-                }
+                finally { Fetching = false; }
             });
+        }
+
+        private static string Str(Dictionary<string, object> d, string key)
+        {
+            object v;
+            return d.TryGetValue(key, out v) && v != null ? v.ToString().Trim() : "";
+        }
+
+        private static string FirstVal(Dictionary<string, object> d, string key)
+        {
+            object v;
+            if (!d.TryGetValue(key, out v)) return "";
+            var arr = v as object[];
+            if (arr != null && arr.Length > 0)
+            {
+                var item = arr[0] as Dictionary<string, object>;
+                if (item != null) return Str(item, "value");
+            }
+            return "";
+        }
+
+        private static double ParseHour(string s, double fallback)
+        {
+            DateTime dt;
+            if (DateTime.TryParseExact(s.Trim(), new[] { "hh:mm tt", "h:mm tt" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                return dt.Hour + dt.Minute / 60.0;
+            return fallback;
+        }
+    }
+
+    internal sealed class AirQualitySnapshot
+    {
+        public bool Loaded;
+        public bool Fetching;
+        public string StatusNote = "Loading 24h PM2.5 & AQI from Open-Meteo...";
+        public int UsAqi;
+        public int EuAqi;
+        public float Pm25;
+        public float Pm10;
+        public float Ozone;
+        public float No2;
+        public float[] HourlyPm25 = new float[24];
+        public DateTime LastFetchUtc = DateTime.MinValue;
+
+        public void RefreshAsync(double latHint, double lonHint, Action onUpdated)
+        {
+            if (Fetching || (Loaded && (DateTime.UtcNow - LastFetchUtc).TotalMinutes < 30)) return;
+            Fetching = true;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                    double lat = double.IsNaN(latHint) ? 28.6 : Math.Round(latHint, 1);
+                    double lon = double.IsNaN(lonHint) ? 77.2 : Math.Round(lonHint, 1);
+                    if (double.IsNaN(latHint) || double.IsNaN(lonHint))
+                    {
+                        try
+                        {
+                            var lreq = (HttpWebRequest)WebRequest.Create("https://wttr.in/?format=j1");
+                            lreq.Timeout = 3500;
+                            lreq.UserAgent = "AvoraIslandLite/1.5";
+                            using (var lr = (HttpWebResponse)lreq.GetResponse())
+                            using (var lsr = new StreamReader(lr.GetResponseStream(), Encoding.UTF8))
+                            {
+                                var root = new JavaScriptSerializer().DeserializeObject(lsr.ReadToEnd()) as Dictionary<string, object>;
+                                var areas = root != null && root.ContainsKey("nearest_area") ? root["nearest_area"] as object[] : null;
+                                if (areas != null && areas.Length > 0)
+                                {
+                                    var a = areas[0] as Dictionary<string, object>;
+                                    double tLat, tLon;
+                                    if (a != null && a.ContainsKey("latitude") && double.TryParse(a["latitude"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out tLat))
+                                        lat = Math.Round(tLat, 1);
+                                    if (a != null && a.ContainsKey("longitude") && double.TryParse(a["longitude"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out tLon))
+                                        lon = Math.Round(tLon, 1);
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    string url = string.Format(CultureInfo.InvariantCulture,
+                        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude={0:0.0}&longitude={1:0.0}&current=us_aqi,european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&hourly=pm2_5&past_days=1&forecast_days=1",
+                        lat, lon);
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Timeout = 7000;
+                    req.ReadWriteTimeout = 7000;
+                    req.UserAgent = "AvoraIslandLite/1.5";
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        var root = new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()) as Dictionary<string, object>;
+                        if (root != null)
+                        {
+                            var cur = root.ContainsKey("current") ? root["current"] as Dictionary<string, object> : null;
+                            if (cur != null)
+                            {
+                                UsAqi = (int)Math.Round(Num(cur, "us_aqi"));
+                                EuAqi = (int)Math.Round(Num(cur, "european_aqi"));
+                                Pm25 = (float)Num(cur, "pm2_5");
+                                Pm10 = (float)Num(cur, "pm10");
+                                Ozone = (float)Num(cur, "ozone");
+                                No2 = (float)Num(cur, "nitrogen_dioxide");
+                            }
+                            var hr = root.ContainsKey("hourly") ? root["hourly"] as Dictionary<string, object> : null;
+                            var arr = hr != null && hr.ContainsKey("pm2_5") ? hr["pm2_5"] as IList : null;
+                            if (arr != null && arr.Count > 0)
+                            {
+                                int start = Math.Max(0, arr.Count - 24);
+                                for (int i = 0; i < 24 && start + i < arr.Count; i++)
+                                {
+                                    double v = 0;
+                                    if (arr[start + i] != null) double.TryParse(arr[start + i].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+                                    HourlyPm25[i] = (float)v;
+                                }
+                            }
+                            Loaded = true;
+                            StatusNote = "";
+                            LastFetchUtc = DateTime.UtcNow;
+                            onUpdated();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    StatusNote = "AQI unavailable: " + ex.Message;
+                    onUpdated();
+                }
+                finally { Fetching = false; }
+            });
+        }
+
+        public int GetScaledAqi(AqiScale scale, out string label, out Color badgeColor)
+        {
+            int val = UsAqi;
+            if (scale == AqiScale.EU)
+            {
+                val = EuAqi;
+                if (val <= 20) { label = "Good"; badgeColor = Color.FromArgb(255, 52, 199, 89); }
+                else if (val <= 40) { label = "Fair"; badgeColor = Color.FromArgb(255, 163, 217, 79); }
+                else if (val <= 60) { label = "Moderate"; badgeColor = Color.FromArgb(255, 255, 204, 0); }
+                else if (val <= 80) { label = "Poor"; badgeColor = Color.FromArgb(255, 255, 149, 0); }
+                else { label = "Very Poor"; badgeColor = Color.FromArgb(255, 255, 69, 58); }
+                return val;
+            }
+            if (scale == AqiScale.India)
+            {
+                val = (int)Math.Round(Pm25 * (Pm25 <= 30 ? 1.66 : Pm25 <= 60 ? 1.66 : 2.1));
+                if (val <= 50) { label = "Good"; badgeColor = Color.FromArgb(255, 52, 199, 89); }
+                else if (val <= 100) { label = "Satisfactory"; badgeColor = Color.FromArgb(255, 163, 217, 79); }
+                else if (val <= 200) { label = "Moderate"; badgeColor = Color.FromArgb(255, 255, 204, 0); }
+                else if (val <= 300) { label = "Poor"; badgeColor = Color.FromArgb(255, 255, 149, 0); }
+                else { label = "Severe"; badgeColor = Color.FromArgb(255, 255, 69, 58); }
+                return val;
+            }
+            // US AQI
+            if (val <= 50) { label = "Good"; badgeColor = Color.FromArgb(255, 52, 199, 89); }
+            else if (val <= 100) { label = "Moderate"; badgeColor = Color.FromArgb(255, 255, 204, 0); }
+            else if (val <= 150) { label = "Sensitive"; badgeColor = Color.FromArgb(255, 255, 149, 0); }
+            else if (val <= 200) { label = "Unhealthy"; badgeColor = Color.FromArgb(255, 255, 69, 58); }
+            else { label = "Hazardous"; badgeColor = Color.FromArgb(255, 191, 90, 242); }
+            return val;
+        }
+
+        private static double Num(Dictionary<string, object> d, string k)
+        {
+            object v;
+            double r;
+            if (d.TryGetValue(k, out v) && v != null && double.TryParse(v.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out r))
+                return r;
+            return 0;
+        }
+    }
+
+    internal sealed class LyricLine
+    {
+        public double TimeSec;
+        public string Text;
+    }
+
+    internal sealed class LyricsEngine
+    {
+        public string TrackKey = "";
+        public List<LyricLine> Lines = new List<LyricLine>();
+        public string Status = "Play a song to load synced lyrics";
+        public DateTime TrackStartUtc = DateTime.UtcNow;
+        private bool _fetching;
+
+        private static string CacheDir
+        {
+            get
+            {
+                string d = Path.Combine(IslandSettings.DataDir, "lyrics");
+                Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+
+        public static void ClearCache(out int files, out long bytes)
+        {
+            files = 0; bytes = 0;
+            try
+            {
+                foreach (var f in Directory.GetFiles(CacheDir))
+                {
+                    try { var fi = new FileInfo(f); bytes += fi.Length; fi.Delete(); files++; } catch { }
+                }
+            }
+            catch { }
+        }
+
+        public void SetTrack(string title, Action onLoaded)
+        {
+            string key = (title ?? "").Trim();
+            if (key == TrackKey) return;
+            TrackKey = key;
+            TrackStartUtc = DateTime.UtcNow;
+            Lines.Clear();
+            if (string.IsNullOrEmpty(key))
+            {
+                Status = "Play a song to load synced lyrics";
+                return;
+            }
+
+            // Parse "Artist - Track" or "Track - Artist"
+            string artist = "", track = key;
+            int dash = key.IndexOf(" - ");
+            if (dash > 0)
+            {
+                artist = key.Substring(0, dash).Trim();
+                track = key.Substring(dash + 3).Trim();
+            }
+
+            // Check cache first
+            string cacheFile = Path.Combine(CacheDir, HashKey(key) + ".lrc");
+            if (File.Exists(cacheFile))
+            {
+                try
+                {
+                    ParseLrc(File.ReadAllText(cacheFile, Encoding.UTF8));
+                    if (Lines.Count > 0) { Status = ""; onLoaded(); return; }
+                }
+                catch { }
+            }
+
+            if (_fetching) return;
+            _fetching = true;
+            Status = "Fetching synced lyrics...";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                    string q = string.IsNullOrEmpty(artist)
+                        ? ("https://lrclib.net/api/search?q=" + Uri.EscapeDataString(track))
+                        : ("https://lrclib.net/api/search?artist_name=" + Uri.EscapeDataString(artist) + "&track_name=" + Uri.EscapeDataString(track));
+                    var req = (HttpWebRequest)WebRequest.Create(q);
+                    req.Timeout = 5000;
+                    req.UserAgent = "AvoraIslandLite/1.5 (https://github.com/VoidRanger-47/Avora)";
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        var arr = new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()) as object[];
+                        if (arr != null)
+                        {
+                            for (int i = 0; i < arr.Length; i++)
+                            {
+                                var item = arr[i] as Dictionary<string, object>;
+                                if (item == null) continue;
+                                object sl;
+                                if (item.TryGetValue("syncedLyrics", out sl) && sl != null && !string.IsNullOrWhiteSpace(sl.ToString()))
+                                {
+                                    string lrc = sl.ToString();
+                                    if (key == TrackKey)
+                                    {
+                                        try { File.WriteAllText(cacheFile, lrc, Encoding.UTF8); } catch { }
+                                        ParseLrc(lrc);
+                                        Status = "";
+                                        onLoaded();
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    if (key == TrackKey) Status = "No synced lyrics found";
+                }
+                catch
+                {
+                    if (key == TrackKey) Status = "Lyrics offline";
+                }
+                finally { _fetching = false; }
+            });
+        }
+
+        private void ParseLrc(string raw)
+        {
+            var list = new List<LyricLine>();
+            var rows = raw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                string row = rows[i].Trim();
+                if (!row.StartsWith("[")) continue;
+                int close = row.IndexOf(']');
+                if (close < 5) continue;
+                string ts = row.Substring(1, close - 1);
+                int colon = ts.IndexOf(':');
+                if (colon <= 0) continue;
+                double min, sec;
+                if (!double.TryParse(ts.Substring(0, colon), NumberStyles.Float, CultureInfo.InvariantCulture, out min)) continue;
+                if (!double.TryParse(ts.Substring(colon + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out sec)) continue;
+                string text = row.Substring(close + 1).Trim();
+                if (text.Length == 0) continue;
+                list.Add(new LyricLine { TimeSec = min * 60.0 + sec, Text = text });
+            }
+            list.Sort(delegate (LyricLine a, LyricLine b) { return a.TimeSec.CompareTo(b.TimeSec); });
+            Lines = list;
+        }
+
+        public int GetCurrentIndex(int offsetMs)
+        {
+            if (Lines.Count == 0) return -1;
+            double elapsed = (DateTime.UtcNow - TrackStartUtc).TotalSeconds + (offsetMs / 1000.0);
+            int idx = 0;
+            for (int i = 0; i < Lines.Count; i++)
+            {
+                if (Lines[i].TimeSec <= elapsed) idx = i;
+                else break;
+            }
+            return idx;
+        }
+
+        private static string HashKey(string s)
+        {
+            using (var sha = SHA1.Create())
+            {
+                byte[] b = sha.ComputeHash(Encoding.UTF8.GetBytes(s.ToLowerInvariant()));
+                var sb = new StringBuilder(16);
+                for (int i = 0; i < 8; i++) sb.Append(b[i].ToString("x2"));
+                return sb.ToString();
+            }
+        }
+    }
+
+    internal sealed class ClipEntry
+    {
+        public string Text;
+        public DateTime Time;
+    }
+
+    internal sealed class TransferEntry
+    {
+        public string Name;
+        public string FullPath;
+        public long Bytes;
+        public bool Active;
+        public DateTime UpdatedUtc;
+    }
+
+    internal sealed class DownloadTracker
+    {
+        public List<TransferEntry> Items = new List<TransferEntry>();
+        public bool HasActive;
+        private string _dlDir;
+
+        public DownloadTracker()
+        {
+            try
+            {
+                _dlDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            }
+            catch { }
+        }
+
+        public void Refresh()
+        {
+            if (string.IsNullOrEmpty(_dlDir) || !Directory.Exists(_dlDir)) return;
+            try
+            {
+                var files = new DirectoryInfo(_dlDir).GetFiles();
+                Array.Sort(files, delegate (FileInfo a, FileInfo b) { return b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc); });
+                var list = new List<TransferEntry>();
+                bool active = false;
+                for (int i = 0; i < files.Length && list.Count < 5; i++)
+                {
+                    var fi = files[i];
+                    string ext = fi.Extension.ToLowerInvariant();
+                    bool isPart = ext == ".crdownload" || ext == ".part" || ext == ".tmp" || ext == ".opdownload";
+                    if (isPart) active = true;
+                    list.Add(new TransferEntry
+                    {
+                        Name = fi.Name,
+                        FullPath = fi.FullName,
+                        Bytes = fi.Length,
+                        Active = isPart,
+                        UpdatedUtc = fi.LastWriteTimeUtc
+                    });
+                }
+                Items = list;
+                HasActive = active;
+            }
+            catch { }
+        }
+
+        public static string FormatBytes(long b)
+        {
+            if (b >= 1073741824) return string.Format("{0:0.0} GB", b / 1073741824.0);
+            if (b >= 1048576) return string.Format("{0:0.0} MB", b / 1048576.0);
+            if (b >= 1024) return string.Format("{0:0} KB", b / 1024.0);
+            return b + " B";
         }
     }
 
     internal static class SkyCalc
     {
-        // Fast pure-math lunar phase (0 = new, 0.5 = full)
         public static double GetMoonPhase(DateTime utc)
         {
             double synodic = 29.530588853;

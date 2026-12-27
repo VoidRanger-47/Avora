@@ -10,10 +10,18 @@ $outExe = Join-Path $outDir "AvoraIsland.exe"
 $sources = @(
     (Join-Path $dir "NativeInterop.cs"),
     (Join-Path $dir "ThemesAndState.cs"),
+    (Join-Path $dir "IslandRenderers.cs"),
     (Join-Path $dir "AvoraIslandApp.cs")
 )
 
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /out:$outExe /r:System.dll /r:System.Drawing.dll /r:System.Core.dll $sources
+$refs = @(
+    "/r:System.dll",
+    "/r:System.Drawing.dll",
+    "/r:System.Core.dll",
+    "/r:System.Web.Extensions.dll"
+)
+
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /out:$outExe $refs $sources
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit $LASTEXITCODE" }
 
 # Also place a copy beside Avora.exe if Release output exists
