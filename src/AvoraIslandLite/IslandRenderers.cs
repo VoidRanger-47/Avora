@@ -1335,13 +1335,13 @@ namespace AvoraIslandLite
             float bx = b.X;
             string[] btnLabels = {
                 s.EnableStyledTaskbar ? "Taskbar: ON" : "Taskbar: OFF",
-                s.AutoHideNativeTaskbar ? "Win Bar: Hidden" : "Win Bar: Shown",
+                s.HideRealTaskbar ? "Win Bar: Hidden" : "Win Bar: Shown",
                 s.DockHoverZoom ? "Zoom: ON" : "Zoom: OFF",
                 "Min: " + s.MinimizeMode,
                 "Test Genie"
             };
             string[] btnIds = { "tb:toggle", "tb:autohide", "tb:zoom", "tb:genie", "tb:preview" };
-            bool[] btnOn = { s.EnableStyledTaskbar, s.AutoHideNativeTaskbar, s.DockHoverZoom, s.MinimizeMode != MinimizeAnimMode.Off, false };
+            bool[] btnOn = { s.EnableStyledTaskbar, s.HideRealTaskbar, s.DockHoverZoom, s.MinimizeMode != MinimizeAnimMode.Off, false };
             float[] btnW = { 104f, 114f, 84f, 98f, 82f };
             float gap = 6f;
             for (int i = 0; i < 5; i++)

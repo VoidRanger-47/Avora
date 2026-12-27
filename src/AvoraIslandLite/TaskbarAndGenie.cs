@@ -477,6 +477,7 @@ namespace AvoraIslandLite
         private bool _trackingLeave;
         private int _savedNativeState = -1;
         private bool _autoHideApplied;
+        private bool _realTaskbarHidden;
         private readonly Font _fontClock = new Font("Segoe UI", 9.0f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _fontMicro = new Font("Segoe UI", 7.6f, FontStyle.Bold, GraphicsUnit.Point);
         private Action _onChanged;
@@ -512,7 +513,11 @@ namespace AvoraIslandLite
 
         public void ApplyVisibility()
         {
-            ApplyNativeAutoHide(_settings.EnableStyledTaskbar && _settings.AutoHideNativeTaskbar);
+            bool hideReal = _settings.EnableStyledTaskbar && _settings.HideRealTaskbar;
+            ApplyNativeTaskbarRemoved(hideReal);
+            if (!hideReal)
+                ApplyNativeAutoHide(_settings.EnableStyledTaskbar && _settings.AutoHideNativeTaskbar);
+
             if (_settings.EnableStyledTaskbar)
             {
                 EnsureWindow();
@@ -535,12 +540,68 @@ namespace AvoraIslandLite
 
         public void Dispose()
         {
-            // GUARANTEED safe restoration of user's native Windows taskbar on exit!
-            ApplyNativeAutoHide(false);
+            // GUARANTEED safe restoration of user's real Windows taskbar on exit!
+            RestoreAllNativeTaskbars(_savedNativeState);
+            _realTaskbarHidden = false;
+            _autoHideApplied = false;
             if (_hwnd != IntPtr.Zero) { Native.DestroyWindow(_hwnd); _hwnd = IntPtr.Zero; }
             ClearIcons();
             _fontClock.Dispose();
             _fontMicro.Dispose();
+        }
+
+        public static void RestoreAllNativeTaskbars(int savedState)
+        {
+            try
+            {
+                var abd = new Native.APPBARDATA();
+                abd.cbSize = (uint)Marshal.SizeOf(typeof(Native.APPBARDATA));
+                abd.lParam = new IntPtr(savedState >= 0 ? savedState : Native.ABS_ALWAYSONTOP);
+                Native.SHAppBarMessage(Native.ABM_SETSTATE, ref abd);
+
+                IntPtr primary = Native.FindWindowW("Shell_TrayWnd", null);
+                if (primary != IntPtr.Zero) Native.ShowWindow(primary, 5 /* SW_SHOW */);
+
+                IntPtr sec = IntPtr.Zero;
+                while ((sec = Native.FindWindowExW(IntPtr.Zero, sec, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+                    Native.ShowWindow(sec, 5 /* SW_SHOW */);
+            }
+            catch { }
+        }
+
+        private void ApplyNativeTaskbarRemoved(bool remove)
+        {
+            try
+            {
+                if (remove)
+                {
+                    if (!_autoHideApplied)
+                    {
+                        var abd = new Native.APPBARDATA();
+                        abd.cbSize = (uint)Marshal.SizeOf(typeof(Native.APPBARDATA));
+                        _savedNativeState = (int)Native.SHAppBarMessage(Native.ABM_GETSTATE, ref abd).ToUInt64();
+                        abd.lParam = new IntPtr(Native.ABS_AUTOHIDE | Native.ABS_ALWAYSONTOP);
+                        Native.SHAppBarMessage(Native.ABM_SETSTATE, ref abd);
+                        _autoHideApplied = true;
+                    }
+                    IntPtr primary = Native.FindWindowW("Shell_TrayWnd", null);
+                    if (primary != IntPtr.Zero && Native.IsWindowVisible(primary))
+                        Native.ShowWindow(primary, Native.SW_HIDE);
+
+                    IntPtr sec = IntPtr.Zero;
+                    while ((sec = Native.FindWindowExW(IntPtr.Zero, sec, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+                        if (Native.IsWindowVisible(sec)) Native.ShowWindow(sec, Native.SW_HIDE);
+
+                    _realTaskbarHidden = true;
+                }
+                else if (_realTaskbarHidden)
+                {
+                    RestoreAllNativeTaskbars(_savedNativeState);
+                    _realTaskbarHidden = false;
+                    _autoHideApplied = false;
+                }
+            }
+            catch { }
         }
 
         private void ApplyNativeAutoHide(bool enable)
@@ -664,7 +725,13 @@ namespace AvoraIslandLite
             {
                 case Native.WM_MOUSEACTIVATE: return new IntPtr(Native.MA_NOACTIVATE);
                 case Native.WM_TIMER:
-                    if (wParam == TIMER_REFRESH) { RefreshApps(); Render(); }
+                    if (wParam == TIMER_REFRESH)
+                    {
+                        if (_settings.EnableStyledTaskbar && _settings.HideRealTaskbar)
+                            ApplyNativeTaskbarRemoved(true);
+                        RefreshApps();
+                        Render();
+                    }
                     return IntPtr.Zero;
                 case Native.WM_MOUSEMOVE:
                     if (!_trackingLeave)
@@ -732,7 +799,7 @@ namespace AvoraIslandLite
 
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1110), "Preview macOS Genie effect");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.DockHoverZoom ? Native.MF_CHECKED : 0), new UIntPtr(1111), "macOS Dock hover zoom");
-            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.AutoHideNativeTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(1112), "Auto-hide Windows taskbar");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.HideRealTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(1112), "Remove real Windows taskbar");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1113), "Close Styled Taskbar");
 
@@ -748,7 +815,7 @@ namespace AvoraIslandLite
             else if (cmd == 1102) _settings.MinimizeMode = MinimizeAnimMode.Off;
             else if (cmd == 1110) { _genie.PreviewDemo(); return; }
             else if (cmd == 1111) _settings.DockHoverZoom = !_settings.DockHoverZoom;
-            else if (cmd == 1112) { _settings.AutoHideNativeTaskbar = !_settings.AutoHideNativeTaskbar; ApplyNativeAutoHide(_settings.AutoHideNativeTaskbar); }
+            else if (cmd == 1112) { _settings.HideRealTaskbar = !_settings.HideRealTaskbar; ApplyVisibility(); }
             else if (cmd == 1113) { _settings.EnableStyledTaskbar = false; ApplyVisibility(); _settings.Save(); if (_onChanged != null) _onChanged(); return; }
             else return;
 

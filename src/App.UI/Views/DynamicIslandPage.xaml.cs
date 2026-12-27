@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -156,6 +157,8 @@ public sealed partial class DynamicIslandPage : Page
             SuppressFullscreenToggle.IsOn = cfg.SuppressInFullscreen;
             PrivacyRedactToggle.IsOn = cfg.PrivacyRedactInNotifications;
             ExcludedAppsBox.Text = string.Join(", ", cfg.ExcludedProcessNames);
+
+            LoadLiteTaskbarSettings();
 
             var currentTheme = App.Services.ThemeEngine.ActiveTheme;
             LookPolaritySwitch.IsOn = FloatingShell.ShellThemePalette.Resolve(currentTheme).IsLight;
@@ -668,5 +671,167 @@ public sealed partial class DynamicIslandPage : Page
         StatusFooterText.Text = nextClassic
             ? "Switched to Classic WinUI 3 Liquid Glass pill."
             : "Switched back to Main Windhawk-style Lite Island (~20 MB RAM).";
+    }
+
+    private const uint WM_APP_RELOAD_SETTINGS = 0x800E;
+    private const uint WM_APP_GENIE_DEMO = 0x800F;
+    private const int SW_SHOW = 5;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowW(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowExW(IntPtr hwndParent, IntPtr hwndChildAfter, string? lpszClass, string? lpszWindow);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    private static string LiteSettingsPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AvoraIslandLite", "settings.ini");
+
+    private void LoadLiteTaskbarSettings()
+    {
+        var tbOn = false;
+        var hideReal = true;
+        var zoom = true;
+        var tbTheme = "MacOS";
+        var minMode = "Genie";
+        var drapeoLook = "None";
+
+        try
+        {
+            if (File.Exists(LiteSettingsPath))
+            {
+                foreach (var line in File.ReadAllLines(LiteSettingsPath))
+                {
+                    var eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    var k = line[..eq].Trim();
+                    var v = line[(eq + 1)..].Trim();
+                    switch (k)
+                    {
+                        case "tb_on": tbOn = v == "1"; break;
+                        case "tb_hide_real": hideReal = v != "0"; break;
+                        case "tb_zoom": zoom = v != "0"; break;
+                        case "tb_theme": tbTheme = v; break;
+                        case "genie_mode": minMode = v; break;
+                        case "look": drapeoLook = v; break;
+                    }
+                }
+            }
+        }
+        catch { }
+
+        CustomTaskbarToggle.IsOn = tbOn;
+        HideRealTaskbarToggle.IsOn = hideReal;
+        DockZoomToggle.IsOn = zoom;
+        SelectComboByContent(TaskbarThemeCombo, tbTheme);
+        SelectComboByContent(MinimizeAnimCombo, minMode);
+        SelectComboByContent(DrapeoLookCombo, drapeoLook);
+    }
+
+    private void SaveAndPushLiteTaskbarSettings(bool launchIfMissing)
+    {
+        try
+        {
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var files = new List<string>();
+            var tasks = new List<string>();
+            if (File.Exists(LiteSettingsPath))
+            {
+                foreach (var line in File.ReadAllLines(LiteSettingsPath))
+                {
+                    var eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    var k = line[..eq].Trim();
+                    var v = line[(eq + 1)..].Trim();
+                    if (k == "file") files.Add(v);
+                    else if (k == "task") tasks.Add(v);
+                    else dict[k] = v;
+                }
+            }
+
+            dict["tb_on"] = CustomTaskbarToggle.IsOn ? "1" : "0";
+            dict["tb_hide_real"] = HideRealTaskbarToggle.IsOn ? "1" : "0";
+            dict["tb_zoom"] = DockZoomToggle.IsOn ? "1" : "0";
+            if (TaskbarThemeCombo.SelectedItem is ComboBoxItem { Content: string th }) dict["tb_theme"] = th;
+            if (MinimizeAnimCombo.SelectedItem is ComboBoxItem { Content: string mm }) dict["genie_mode"] = mm;
+            if (DrapeoLookCombo.SelectedItem is ComboBoxItem { Content: string lk }) dict["look"] = lk;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(LiteSettingsPath)!);
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in dict) sb.AppendLine($"{kv.Key}={kv.Value}");
+            foreach (var f in files) sb.AppendLine($"file={f}");
+            foreach (var tk in tasks) sb.AppendLine($"task={tk}");
+            File.WriteAllText(LiteSettingsPath, sb.ToString());
+
+            var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+            if (hwnd != IntPtr.Zero)
+            {
+                PostMessageW(hwnd, WM_APP_RELOAD_SETTINGS, IntPtr.Zero, IntPtr.Zero);
+            }
+            else if (launchIfMissing)
+            {
+                _ = _viewModel.SetLiveVisibleAsync(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusFooterText.Text = $"Could not save taskbar settings: {ex.Message}";
+        }
+    }
+
+    private void LiteTaskbarSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        SaveAndPushLiteTaskbarSettings(CustomTaskbarToggle.IsOn);
+        StatusFooterText.Text = CustomTaskbarToggle.IsOn
+            ? (HideRealTaskbarToggle.IsOn ? "Custom taskbar active — real Windows taskbar removed." : "Custom taskbar active.")
+            : "Custom taskbar off — real Windows taskbar restored.";
+    }
+
+    private void LiteTaskbarCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        SaveAndPushLiteTaskbarSettings(CustomTaskbarToggle.IsOn);
+    }
+
+    private async void PreviewGenie_Click(object sender, RoutedEventArgs e)
+    {
+        var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+        if (hwnd == IntPtr.Zero)
+        {
+            await _viewModel.SetLiveVisibleAsync(true);
+            await Task.Delay(500);
+            hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+        }
+        if (hwnd != IntPtr.Zero)
+        {
+            PostMessageW(hwnd, WM_APP_GENIE_DEMO, IntPtr.Zero, IntPtr.Zero);
+            StatusFooterText.Text = "Playing macOS Genie minimize preview.";
+        }
+    }
+
+    private void RestoreRealTaskbar_Click(object sender, RoutedEventArgs e)
+    {
+        _isBinding = true;
+        try
+        {
+            CustomTaskbarToggle.IsOn = false;
+        }
+        finally { _isBinding = false; }
+
+        SaveAndPushLiteTaskbarSettings(false);
+        var primary = FindWindowW("Shell_TrayWnd", null);
+        if (primary != IntPtr.Zero) ShowWindow(primary, SW_SHOW);
+        var sec = IntPtr.Zero;
+        while ((sec = FindWindowExW(IntPtr.Zero, sec, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+        {
+            ShowWindow(sec, SW_SHOW);
+        }
+        StatusFooterText.Text = "Real Windows taskbar restored.";
     }
 }

@@ -70,6 +70,101 @@
                 </Border>
             </StackPanel>
 
+            <!-- Taskbar Styler (15 Windhawk Themes), Drapeo Looks & macOS Genie Minimize -->
+            <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="TASKBAR &amp; MOTION" Style="{StaticResource StudioEyebrowStyle}" />
+                            <TextBlock Text="Styled Taskbar, Drapeo Looks &amp; macOS Genie" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <TextBlock
+                                Text="Hides the real Windows taskbar while your custom taskbar is active, and restores it automatically on disable or exit."
+                                Style="{StaticResource StudioCaptionStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button CornerRadius="8" Padding="12,6" Content="Preview Genie" Click="PreviewGenie_Click" />
+                            <Button CornerRadius="8" Padding="12,6" Content="Restore Real Taskbar" Click="RestoreRealTaskbar_Click" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="20">
+                        <ToggleSwitch
+                            x:Name="CustomTaskbarToggle"
+                            Header="Custom Taskbar"
+                            OnContent="On"
+                            OffContent="Off"
+                            Toggled="LiteTaskbarSetting_Changed" />
+                        <ToggleSwitch
+                            x:Name="HideRealTaskbarToggle"
+                            Grid.Column="1"
+                            Header="Remove Real Taskbar"
+                            OnContent="Yes"
+                            OffContent="No"
+                            IsOn="True"
+                            Toggled="LiteTaskbarSetting_Changed" />
+                        <ToggleSwitch
+                            x:Name="DockZoomToggle"
+                            Grid.Column="2"
+                            Header="Dock Hover Zoom"
+                            OnContent="On"
+                            OffContent="Off"
+                            IsOn="True"
+                            Toggled="LiteTaskbarSetting_Changed" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                        <ComboBox
+                            x:Name="TaskbarThemeCombo"
+                            Header="Taskbar Theme (15 Windhawk)"
+                            HorizontalAlignment="Stretch"
+                            SelectionChanged="LiteTaskbarCombo_SelectionChanged">
+                            <ComboBoxItem Content="DockLike" />
+                            <ComboBoxItem Content="TranslucentTaskbar" />
+                            <ComboBoxItem Content="LiquidGlass2" />
+                            <ComboBoxItem Content="RosePine" />
+                            <ComboBoxItem Content="Matter" />
+                            <ComboBoxItem Content="MacOS" />
+                            <ComboBoxItem Content="Bubbles" />
+                            <ComboBoxItem Content="Pills" />
+                            <ComboBoxItem Content="Squircle" />
+                            <ComboBoxItem Content="WinXP" />
+                            <ComboBoxItem Content="WinVista" />
+                            <ComboBoxItem Content="CleanSlate" />
+                            <ComboBoxItem Content="Plasma" />
+                            <ComboBoxItem Content="FrostedAcrylic" />
+                            <ComboBoxItem Content="WindowGlass" />
+                        </ComboBox>
+
+                        <ComboBox
+                            x:Name="MinimizeAnimCombo"
+                            Grid.Column="1"
+                            Header="App Minimize Animation"
+                            HorizontalAlignment="Stretch"
+                            SelectionChanged="LiteTaskbarCombo_SelectionChanged">
+                            <ComboBoxItem Content="Genie" />
+                            <ComboBoxItem Content="Scale" />
+                            <ComboBoxItem Content="Off" />
+                        </ComboBox>
+
+                        <ComboBox
+                            x:Name="DrapeoLookCombo"
+                            Grid.Column="2"
+                            Header="Island Drapeo Look"
+                            HorizontalAlignment="Stretch"
+                            SelectionChanged="LiteTaskbarCombo_SelectionChanged">
+                            <ComboBoxItem Content="None" />
+                            <ComboBoxItem Content="Material" />
+                            <ComboBoxItem Content="Arcade" />
+                            <ComboBoxItem Content="Windows11" />
+                            <ComboBoxItem Content="Neo" />
+                            <ComboBoxItem Content="Monochrome" />
+                            <ComboBoxItem Content="Matte" />
+                            <ComboBoxItem Content="LiquidGlass" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- Look & Visual Style Gallery (Clean 2-row Grid so all 9 styles never clip!) -->
             <Border Style="{StaticResource StudioSurfaceCardStyle}">
                 <StackPanel Spacing="14">

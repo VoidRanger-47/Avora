@@ -26,6 +26,11 @@ namespace AvoraIslandLite
             {
                 for (int i = 0; i < args.Length; i++)
                 {
+                    if (string.Equals(args[i], "--restore-taskbar", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1);
+                        return;
+                    }
                     if (string.Equals(args[i], "--quit", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(args[i], "--close", StringComparison.OrdinalIgnoreCase))
                     {
@@ -37,6 +42,8 @@ namespace AvoraIslandLite
                 }
             }
 
+            AppDomain.CurrentDomain.ProcessExit += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); };
+            AppDomain.CurrentDomain.UnhandledException += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); };
             Native.EnablePerMonitorDpi();
             var app = new AvoraIslandApp(args);
             app.Run();
@@ -505,6 +512,23 @@ namespace AvoraIslandLite
                 case Native.WM_APP_EXPAND: SetExpanded(true); return IntPtr.Zero;
                 case Native.WM_APP_COLLAPSE: SetExpanded(false); return IntPtr.Zero;
                 case Native.WM_APP_REFRESH: Native.TrimMemory(); RenderFrame(); return IntPtr.Zero;
+                case Native.WM_APP_GENIE_DEMO: _genie.PreviewDemo(); return IntPtr.Zero;
+                case Native.WM_APP_RELOAD_SETTINGS:
+                    {
+                        var fresh = IslandSettings.Load();
+                        _settings.Look = fresh.Look;
+                        _settings.EnableStyledTaskbar = fresh.EnableStyledTaskbar;
+                        _settings.HideRealTaskbar = fresh.HideRealTaskbar;
+                        _settings.DockHoverZoom = fresh.DockHoverZoom;
+                        _settings.TaskbarTopEdge = fresh.TaskbarTopEdge;
+                        _settings.TaskbarTheme = fresh.TaskbarTheme;
+                        _settings.MinimizeMode = fresh.MinimizeMode;
+                        _settings.GenieDurationMs = fresh.GenieDurationMs;
+                        _genie.UpdateSettings(_settings.MinimizeMode, _settings.GenieDurationMs);
+                        if (_taskbar != null) _taskbar.ApplyVisibility();
+                        RenderFrame();
+                        return IntPtr.Zero;
+                    }
 
                 case Native.WM_CLOSE:
                     Native.DestroyWindow(hWnd);
@@ -622,7 +646,7 @@ namespace AvoraIslandLite
                     return;
                 }
                 if (h.Id == "tb:toggle") { _settings.EnableStyledTaskbar = !_settings.EnableStyledTaskbar; _taskbar.ApplyVisibility(); _settings.Save(); RenderFrame(); return; }
-                if (h.Id == "tb:autohide") { _settings.AutoHideNativeTaskbar = !_settings.AutoHideNativeTaskbar; _taskbar.ApplyVisibility(); _settings.Save(); RenderFrame(); return; }
+                if (h.Id == "tb:autohide") { _settings.HideRealTaskbar = !_settings.HideRealTaskbar; _taskbar.ApplyVisibility(); _settings.Save(); RenderFrame(); return; }
                 if (h.Id == "tb:zoom") { _settings.DockHoverZoom = !_settings.DockHoverZoom; _taskbar.RenderNow(); _settings.Save(); RenderFrame(); return; }
                 if (h.Id == "tb:genie") { _settings.MinimizeMode = (MinimizeAnimMode)(((int)_settings.MinimizeMode + 1) % 3); _genie.UpdateSettings(_settings.MinimizeMode, _settings.GenieDurationMs); _settings.Save(); RenderFrame(); return; }
                 if (h.Id == "tb:preview") { _genie.PreviewDemo(); return; }

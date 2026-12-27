@@ -59,6 +59,8 @@ namespace AvoraIslandLite
         public const int WM_APP_EXPAND = 0x800B;
         public const int WM_APP_COLLAPSE = 0x800C;
         public const int WM_APP_REFRESH = 0x800D;
+        public const int WM_APP_RELOAD_SETTINGS = 0x800E;
+        public const int WM_APP_GENIE_DEMO = 0x800F;
         public const int WM_SETCURSOR = 0x0020;
         public const int WM_MOUSEACTIVATE = 0x0021;
         public const int WM_DISPLAYCHANGE = 0x007E;
@@ -349,6 +351,7 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern IntPtr LoadCursorW(IntPtr hInstance, IntPtr name);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string lpClassName, string lpWindowName);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
         [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool DestroyWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern IntPtr SetCursor(IntPtr hCursor);

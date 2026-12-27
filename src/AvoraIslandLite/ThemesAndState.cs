@@ -375,6 +375,7 @@ namespace AvoraIslandLite
         public double LastLon = double.NaN;
         public int FocusSessionsDone = 0;
         public bool EnableStyledTaskbar = false;
+        public bool HideRealTaskbar = true;
         public bool AutoHideNativeTaskbar = false;
         public bool DockHoverZoom = true;
         public bool TaskbarTopEdge = false;
@@ -459,6 +460,7 @@ namespace AvoraIslandLite
                             if (int.TryParse(v, out fd)) s.FocusSessionsDone = Math.Max(0, fd);
                             break;
                         case "tb_on": s.EnableStyledTaskbar = v == "1"; break;
+                        case "tb_hide_real": s.HideRealTaskbar = v != "0"; break;
                         case "tb_autohide": s.AutoHideNativeTaskbar = v == "1"; break;
                         case "tb_zoom": s.DockHoverZoom = v != "0"; break;
                         case "tb_top": s.TaskbarTopEdge = v == "1"; break;
@@ -523,6 +525,7 @@ namespace AvoraIslandLite
                 }
                 sb.AppendLine("focus_done=" + FocusSessionsDone);
                 sb.AppendLine("tb_on=" + (EnableStyledTaskbar ? "1" : "0"));
+                sb.AppendLine("tb_hide_real=" + (HideRealTaskbar ? "1" : "0"));
                 sb.AppendLine("tb_autohide=" + (AutoHideNativeTaskbar ? "1" : "0"));
                 sb.AppendLine("tb_zoom=" + (DockHoverZoom ? "1" : "0"));
                 sb.AppendLine("tb_top=" + (TaskbarTopEdge ? "1" : "0"));
