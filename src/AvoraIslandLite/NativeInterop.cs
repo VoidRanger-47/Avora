@@ -21,6 +21,9 @@ namespace AvoraIslandLite
         public const int WM_DESTROY = 0x0002;
         public const int WM_SIZE = 0x0005;
         public const int WM_CLOSE = 0x0010;
+        public const int WM_APP_TOGGLE_EXPAND = 0x800A;
+        public const int WM_APP_EXPAND = 0x800B;
+        public const int WM_APP_COLLAPSE = 0x800C;
         public const int WM_SETCURSOR = 0x0020;
         public const int WM_MOUSEACTIVATE = 0x0021;
         public const int WM_DISPLAYCHANGE = 0x007E;
@@ -234,6 +237,9 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern IntPtr LoadCursorW(IntPtr hInstance, IntPtr name);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string lpClassName, string lpWindowName);
+        [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool DestroyWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern IntPtr SetCursor(IntPtr hCursor);
         [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);

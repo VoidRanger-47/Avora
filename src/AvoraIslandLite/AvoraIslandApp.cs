@@ -22,6 +22,21 @@ namespace AvoraIslandLite
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args != null)
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (string.Equals(args[i], "--quit", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(args[i], "--close", StringComparison.OrdinalIgnoreCase))
+                    {
+                        IntPtr existing = Native.FindWindowW("AvoraIslandLiteWnd", null);
+                        if (existing != IntPtr.Zero)
+                            Native.PostMessageW(existing, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                        return;
+                    }
+                }
+            }
+
             Native.EnablePerMonitorDpi();
             var app = new AvoraIslandApp(args);
             app.Run();
@@ -342,6 +357,22 @@ namespace AvoraIslandLite
                     RenderFrame();
                     return IntPtr.Zero;
 
+                case Native.WM_APP_TOGGLE_EXPAND:
+                    SetExpanded(!_expanded);
+                    return IntPtr.Zero;
+
+                case Native.WM_APP_EXPAND:
+                    SetExpanded(true);
+                    return IntPtr.Zero;
+
+                case Native.WM_APP_COLLAPSE:
+                    SetExpanded(false);
+                    return IntPtr.Zero;
+
+                case Native.WM_CLOSE:
+                    Native.DestroyWindow(hWnd);
+                    return IntPtr.Zero;
+
                 case Native.WM_DESTROY:
                     Native.UnregisterHotKey(hWnd, HOTKEY_TOGGLE);
                     Native.KillTimer(hWnd, TIMER_ANIM);
@@ -377,6 +408,7 @@ namespace AvoraIslandLite
                 if (h.Id == "media:next") { Native.SendMediaKey(Native.VK_MEDIA_NEXT_TRACK); return; }
                 if (h.Id == "media:mute") { Native.SendMediaKey(Native.VK_VOLUME_MUTE); RenderFrame(); return; }
                 if (h.Id == "collapse") { SetExpanded(false); return; }
+                if (h.Id == "quit") { Native.DestroyWindow(_hwnd); return; }
                 if (h.Id == "file:clear")
                 {
                     _settings.FileTray.Clear();
@@ -830,15 +862,31 @@ namespace AvoraIslandLite
                 tx += tr.Width + 4f;
             }
 
-            // Collapse pill button
-            var colRect = new RectangleF(r.Right - padX - 24f, headerY, 24f, 22f);
+            // Collapse (–) + Close/Quit (×) pill buttons (crisp vector glyphs for exact centering at all DPIs)
+            var colRect = new RectangleF(r.Right - padX - 52f, headerY, 24f, 22f);
             using (var cp = RoundedPath(colRect, 11f))
             using (var cb = new SolidBrush(pal.CardBg))
                 g.FillPath(cb, cp);
-            using (var cf = new SolidBrush(pal.TextSecondary))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                g.DrawString("×", _fontBody, cf, colRect, sf);
+            using (var cpen = new Pen(pal.TextSecondary, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                float ccx = colRect.X + colRect.Width * 0.5f;
+                float ccy = colRect.Y + colRect.Height * 0.5f;
+                g.DrawLine(cpen, ccx - 4.5f, ccy, ccx + 4.5f, ccy);
+            }
             _hits.Add(new HitRegion(colRect, "collapse"));
+
+            var quitRect = new RectangleF(r.Right - padX - 24f, headerY, 24f, 22f);
+            using (var qp = RoundedPath(quitRect, 11f))
+            using (var qb = new SolidBrush(Color.FromArgb(pal.IsLight ? 38 : 54, 225, 64, 56)))
+                g.FillPath(qb, qp);
+            using (var qpen = new Pen(pal.IsLight ? Color.FromArgb(255, 190, 36, 32) : Color.FromArgb(255, 255, 108, 102), 1.55f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                float qcx = quitRect.X + quitRect.Width * 0.5f;
+                float qcy = quitRect.Y + quitRect.Height * 0.5f;
+                g.DrawLine(qpen, qcx - 3.6f, qcy - 3.6f, qcx + 3.6f, qcy + 3.6f);
+                g.DrawLine(qpen, qcx + 3.6f, qcy - 3.6f, qcx - 3.6f, qcy + 3.6f);
+            }
+            _hits.Add(new HitRegion(quitRect, "quit"));
 
             var body = new RectangleF(r.X + padX, headerY + 30f, r.Width - padX * 2f, r.Height - 54f);
             switch (_tab)
@@ -1182,12 +1230,23 @@ namespace AvoraIslandLite
             }
             else if (cmd == CMD_OPEN_STUDIO)
             {
-                string studio = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Avora.exe");
-                if (!File.Exists(studio)) studio = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\App.UI\bin\Release\net8.0-windows10.0.19041.0\win-x64\Avora.exe"));
-                if (File.Exists(studio)) { try { Process.Start(studio); } catch { } }
+                var running = Process.GetProcessesByName("Avora");
+                bool anyRunning = running.Length > 0;
+                for (int i = 0; i < running.Length; i++) running[i].Dispose();
+                if (anyRunning)
+                {
+                    IntPtr existingHwnd = Native.FindWindowW(null, "Avora");
+                    if (existingHwnd != IntPtr.Zero) Native.SetForegroundWindow(existingHwnd);
+                }
+                else
+                {
+                    string studio = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Avora.exe");
+                    if (!File.Exists(studio)) studio = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\App.UI\bin\Release\net8.0-windows10.0.19041.0\win-x64\Avora.exe"));
+                    if (File.Exists(studio)) { try { Process.Start(studio); } catch { } }
+                }
             }
             else if (cmd == CMD_HIDE) { Native.ShowWindow(_hwnd, Native.SW_HIDE); Native.TrimMemory(); }
-            else if (cmd == CMD_EXIT) { Native.PostQuitMessage(0); }
+            else if (cmd == CMD_EXIT) { Native.DestroyWindow(_hwnd); }
         }
 
         private static GraphicsPath RoundedPath(RectangleF r, float radius)

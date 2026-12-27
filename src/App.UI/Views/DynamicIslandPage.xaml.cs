@@ -54,6 +54,10 @@ public sealed partial class DynamicIslandPage : Page
         try
         {
             LiveIslandToggle.IsOn = _viewModel.IsLiveIslandVisible;
+            if (App.Services.DynamicIslandService is Services.DynamicIslandService svc)
+            {
+                ClassicGlassSwitchBtn.Content = svc.IsUsingClassicGlass ? "Use Lite Main" : "Classic Glass";
+            }
             if (shell is not null)
             {
                 LeftModuleToggle.IsOn = shell.IsLeftModuleVisible;
@@ -107,6 +111,10 @@ public sealed partial class DynamicIslandPage : Page
             }
 
             LiveIslandToggle.IsOn = _viewModel.IsLiveIslandVisible;
+            if (App.Services.DynamicIslandService is Services.DynamicIslandService svc)
+            {
+                ClassicGlassSwitchBtn.Content = svc.IsUsingClassicGlass ? "Use Lite Main" : "Classic Glass";
+            }
             if (App.Services.DesktopShell is { } shell)
             {
                 LeftModuleToggle.IsOn = shell.IsLeftModuleVisible;
@@ -646,41 +654,19 @@ public sealed partial class DynamicIslandPage : Page
         StatusFooterText.Text = _viewModel.StatusMessage;
     }
 
-    private async void LaunchLiteIsland_Click(object sender, RoutedEventArgs e)
+    private async void ToggleIslandEngine_Click(object sender, RoutedEventArgs e)
     {
-        var baseDir = AppContext.BaseDirectory;
-        var candidates = new[]
+        if (App.Services.DynamicIslandService is not Services.DynamicIslandService svc)
         {
-            Path.Combine(baseDir, "AvoraIsland.exe"),
-            Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..", "AvoraIslandLite", "bin", "AvoraIsland.exe"))
-        };
-
-        var exePath = candidates.FirstOrDefault(File.Exists);
-        if (exePath is null)
-        {
-            StatusFooterText.Text = "AvoraIsland.exe not found. Build it via src\\AvoraIslandLite\\build.ps1.";
             return;
         }
 
-        try
-        {
-            // Hide the WinUI 3 floating island so only the ultra-light Windhawk-style pill shows.
-            await App.Services.DynamicIslandService.SetIslandVisibleAsync(false);
-
-            if (System.Diagnostics.Process.GetProcessesByName("AvoraIsland").Length == 0)
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = exePath,
-                    UseShellExecute = true
-                });
-            }
-
-            StatusFooterText.Text = "Lite Island (~20 MB) is running. Right-click it for Windhawk themes & clock characters.";
-        }
-        catch (Exception ex)
-        {
-            StatusFooterText.Text = $"Could not launch Lite Island: {ex.Message}";
-        }
+        var nextClassic = !svc.IsUsingClassicGlass;
+        await svc.SetClassicGlassModeAsync(nextClassic);
+        ClassicGlassSwitchBtn.Content = nextClassic ? "Use Lite Main" : "Classic Glass";
+        SyncModuleToggles();
+        StatusFooterText.Text = nextClassic
+            ? "Switched to Classic WinUI 3 Liquid Glass pill."
+            : "Switched back to Main Windhawk-style Lite Island (~20 MB RAM).";
     }
 }

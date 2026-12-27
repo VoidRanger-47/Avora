@@ -1,9 +1,12 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using WinPersonalization.App.FloatingIsland;
 using WinPersonalization.Core.Interfaces;
 using WinPersonalization.Core.Models;
 using WinPersonalization.DynamicIsland;
 using WinPersonalization.Platform.Shell;
+using ActivityKind = WinPersonalization.Core.Models.ActivityKind;
 
 namespace WinPersonalization.App.Services;
 
@@ -37,10 +40,30 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
     private DynamicIslandPreset _activePreset = new();
     private DynamicIslandPreset _previewPreset = new();
     private DynamicIslandWindow? _islandWindow;
+    private Process? _liteProcess;
+    private bool _useClassicGlassIsland;
     private bool _isInitialized;
     private bool _isIslandVisible;
     private bool _isExpanded;
     private bool _hasPackageIdentity;
+
+    private const uint WM_CLOSE = 0x0010;
+    private const uint WM_APP_TOGGLE_EXPAND = 0x800A;
+    private const uint WM_APP_EXPAND = 0x800B;
+    private const uint WM_APP_COLLAPSE = 0x800C;
+    private const int SW_SHOWNOACTIVATE = 4;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowW(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
 
     public DynamicIslandService(
         IThemeEngine themeEngine,
@@ -84,8 +107,25 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         _osdMonitor = new LockKeysAndOsdMonitor(_activityEngine, _logger);
     }
 
-    public bool IsIslandVisible => _isIslandVisible;
+    public bool IsIslandVisible => _isIslandVisible || IsLiteIslandRunning();
     public bool IsExpanded => _isExpanded;
+    public bool IsUsingClassicGlass => _useClassicGlassIsland;
+    public bool IsLiteIslandRunning()
+    {
+        if (FindWindowW("AvoraIslandLiteWnd", null) != IntPtr.Zero)
+        {
+            return true;
+        }
+
+        try
+        {
+            return _liteProcess is { HasExited: false };
+        }
+        catch
+        {
+            return false;
+        }
+    }
     public DynamicIslandPreset ActivePreset => _activePreset;
     public DynamicIslandPreset PreviewPreset => _previewPreset;
     public IReadOnlyList<WingetUpgradeItem> CachedWingetUpdates => _cachedUpdates;
@@ -168,6 +208,15 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         }
     }
 
+    public async Task SetClassicGlassModeAsync(bool useClassic)
+    {
+        _useClassicGlassIsland = useClassic;
+        if (_isIslandVisible || IsLiteIslandRunning())
+        {
+            await SetIslandVisibleAsync(true);
+        }
+    }
+
     public async Task SetIslandVisibleAsync(bool visible)
     {
         var settings = await _settingsStore.LoadAsync();
@@ -178,28 +227,144 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         _isIslandVisible = visible;
         if (visible)
         {
-            EnsureWindowCreated();
-            _islandWindow!.ShowIsland(GetEffectiveConfig());
+            var litePath = ResolveLiteIslandPath();
+            if (!_useClassicGlassIsland && litePath is not null)
+            {
+                // Ensure the legacy WinUI 3 pill stays hidden so only the lightweight Windhawk island shows.
+                _islandWindow?.HideIsland();
+                LaunchLiteIsland(litePath);
+            }
+            else
+            {
+                StopLiteIsland();
+                EnsureWindowCreated();
+                _islandWindow!.ShowIsland(GetEffectiveConfig());
+            }
         }
         else
         {
             _isExpanded = false;
+            StopLiteIsland();
             _islandWindow?.HideIsland();
         }
 
         VisibilityChanged?.Invoke(this, _isIslandVisible);
     }
 
+    private static string? ResolveLiteIslandPath()
+    {
+        var baseDir = AppContext.BaseDirectory;
+        var candidates = new[]
+        {
+            Path.Combine(baseDir, "AvoraIsland.exe"),
+            Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..", "AvoraIslandLite", "bin", "AvoraIsland.exe"))
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private void LaunchLiteIsland(string exePath)
+    {
+        try
+        {
+            var existingHwnd = FindWindowW("AvoraIslandLiteWnd", null);
+            if (existingHwnd != IntPtr.Zero)
+            {
+                if (!IsWindowVisible(existingHwnd))
+                {
+                    ShowWindow(existingHwnd, SW_SHOWNOACTIVATE);
+                }
+                return;
+            }
+            if (IsLiteIslandRunning())
+            {
+                return;
+            }
+
+            var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = exePath,
+                UseShellExecute = true
+            });
+            if (proc is not null)
+            {
+                proc.EnableRaisingEvents = true;
+                proc.Exited += (_, _) =>
+                {
+                    if (!_useClassicGlassIsland && !IsLiteIslandRunning())
+                    {
+                        _isIslandVisible = false;
+                        _isExpanded = false;
+                        VisibilityChanged?.Invoke(this, false);
+                    }
+                };
+                _liteProcess = proc;
+            }
+
+            _logger.Info(nameof(DynamicIslandService), $"Launched main Lite Island from '{exePath}'.");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(nameof(DynamicIslandService), "Failed to launch AvoraIsland.exe.", ex);
+        }
+    }
+
+    public void StopLiteIsland()
+    {
+        try
+        {
+            var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+            if (hwnd != IntPtr.Zero)
+            {
+                PostMessageW(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            }
+
+            if (_liteProcess is not null)
+            {
+                if (!_liteProcess.HasExited && !_liteProcess.WaitForExit(450))
+                {
+                    _liteProcess.Kill(entireProcessTree: true);
+                }
+                _liteProcess.Dispose();
+                _liteProcess = null;
+            }
+
+            foreach (var p in Process.GetProcessesByName("AvoraIsland"))
+            {
+                using (p)
+                {
+                    if (!p.HasExited && !p.WaitForExit(350))
+                    {
+                        p.Kill(entireProcessTree: true);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(nameof(DynamicIslandService), $"StopLiteIsland warning: {ex.Message}");
+        }
+    }
+
     public void ToggleExpanded(bool? expand = null)
     {
         var targetExpand = expand ?? !_isExpanded;
-        if (targetExpand && !_isIslandVisible)
+        if (targetExpand && !IsIslandVisible)
         {
             _ = ShowAndExpandAsync();
             return;
         }
 
         _isExpanded = targetExpand;
+        if (!_useClassicGlassIsland)
+        {
+            var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+            if (hwnd != IntPtr.Zero)
+            {
+                PostMessageW(hwnd, expand.HasValue ? (expand.Value ? WM_APP_EXPAND : WM_APP_COLLAPSE) : WM_APP_TOGGLE_EXPAND, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+        }
+
         _islandWindow?.SetExpanded(_isExpanded);
     }
 
@@ -207,6 +372,17 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
     {
         await SetIslandVisibleAsync(true);
         _isExpanded = true;
+        if (!_useClassicGlassIsland)
+        {
+            await Task.Delay(350);
+            var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+            if (hwnd != IntPtr.Zero)
+            {
+                PostMessageW(hwnd, WM_APP_EXPAND, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+        }
+
         _islandWindow?.SetExpanded(true);
     }
 
