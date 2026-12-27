@@ -12,6 +12,7 @@ $sources = @(
     (Join-Path $dir "ThemesAndState.cs"),
     (Join-Path $dir "IslandRenderers.cs"),
     (Join-Path $dir "DrapeoRenderers.cs"),
+    (Join-Path $dir "TaskbarAndGenie.cs"),
     (Join-Path $dir "AvoraIslandApp.cs")
 )
 

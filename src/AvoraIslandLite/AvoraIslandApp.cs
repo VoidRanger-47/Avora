@@ -73,9 +73,12 @@ namespace AvoraIslandLite
         private const uint CMD_FOCUS_5 = 121;
         private const uint CMD_FOCUS_STOP = 122;
         private const uint CMD_KINETIC = 123;
+        private const uint CMD_TASKBAR_TOG = 124;
+        private const uint CMD_GENIE_DEMO = 125;
 
         private const uint CMD_THEME_BASE = 200;
         private const uint CMD_LOOK_BASE = 250;
+        private const uint CMD_TB_BASE = 900;
         private const uint CMD_CHAR_BASE = 300;
         private const uint CMD_POS_BASE = 400;
         private const uint CMD_OPACITY_BASE = 500;
@@ -98,6 +101,8 @@ namespace AvoraIslandLite
         private readonly List<HitRegion> _hits = new List<HitRegion>();
         private readonly RenderContext _ctx = new RenderContext();
         private readonly KineticLyricsOverlay _kinetic = new KineticLyricsOverlay();
+        private readonly GenieAnimator _genie = new GenieAnimator();
+        private TaskbarStylerOverlay _taskbar;
 
         private Native.WndProc _wndProcKeepAlive;
         private IntPtr _hwnd;
@@ -136,14 +141,15 @@ namespace AvoraIslandLite
         private bool _focusRunning;
         private DateTime _focusEndUtc;
         private bool _startKinetic;
+        private bool _startGenieDemo;
 
         // Geometry constants (DIPs, scaled by ScalePercent)
         private const float ShadowPad = 14f;
         private const float CompactWBase = 240f;
         private const float CompactWLyrics = 330f;
         private const float CompactH = 36f;
-        private const float ExpandedW = 564f;
-        private const float ExpandedH = 268f;
+        private const float ExpandedW = 584f;
+        private const float ExpandedH = 278f;
 
         public AvoraIslandApp(string[] args)
         {
@@ -156,11 +162,18 @@ namespace AvoraIslandLite
                     if (args[i] == "--expand") _expanded = true;
                     else if (args[i] == "--focus") { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(25); }
                     else if (args[i] == "--kinetic") { _tab = IslandTab.Media; _startKinetic = true; }
+                    else if (args[i] == "--taskbar") { _settings.EnableStyledTaskbar = true; }
+                    else if (args[i] == "--genie-demo") { _startGenieDemo = true; }
+                    else if (args[i] == "--tb-theme" && i + 1 < args.Length)
+                    {
+                        TaskbarThemeId tt;
+                        if (Enum.TryParse(args[i + 1], true, out tt)) { _settings.TaskbarTheme = tt; _settings.EnableStyledTaskbar = true; }
+                    }
                     else if (args[i] == "--tab" && i + 1 < args.Length)
                     {
                         int ti;
                         IslandTab parsed;
-                        if (int.TryParse(args[i + 1], out ti) && ti >= 0 && ti <= 13) _tab = (IslandTab)ti;
+                        if (int.TryParse(args[i + 1], out ti) && ti >= 0 && ti <= 14) _tab = (IslandTab)ti;
                         else if (Enum.TryParse(args[i + 1], true, out parsed)) _tab = parsed;
                     }
                     else if (args[i] == "--look" && i + 1 < args.Length)
@@ -258,11 +271,17 @@ namespace AvoraIslandLite
             RenderFrame();
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Native.SetTimer(_hwnd, TIMER_SLOW, 1000, IntPtr.Zero);
+
+            _taskbar = new TaskbarStylerOverlay(_settings, _genie, delegate { RequestAsyncRefresh(); });
+            _genie.Start(_settings.MinimizeMode, _settings.GenieDurationMs, _taskbar.LocateTargetForWindow);
+            _taskbar.ApplyVisibility();
+
             if (_startKinetic)
             {
                 var pal = ThemePalette.Get(_settings.Theme);
                 _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, pal.Accent, null);
             }
+            if (_startGenieDemo) _genie.PreviewDemo();
             Native.TrimMemory();
 
             Native.MSG msg;
@@ -437,7 +456,7 @@ namespace AvoraIslandLite
                         if (_expanded)
                         {
                             int dir = delta > 0 ? -1 : 1;
-                            int next = ((int)_tab + dir + 14) % 14;
+                            int next = ((int)_tab + dir + 15) % 15;
                             _tab = (IslandTab)next;
                             if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices();
                             if (_tab == IslandTab.Transfers) _downloads.Refresh();
@@ -600,6 +619,24 @@ namespace AvoraIslandLite
                 {
                     int ti = int.Parse(h.Id.Substring(9));
                     if (ti >= 0 && ti < _settings.Tasks.Count) { _settings.Tasks[ti].Done = !_settings.Tasks[ti].Done; _settings.Save(); RenderFrame(); }
+                    return;
+                }
+                if (h.Id == "tb:toggle") { _settings.EnableStyledTaskbar = !_settings.EnableStyledTaskbar; _taskbar.ApplyVisibility(); _settings.Save(); RenderFrame(); return; }
+                if (h.Id == "tb:autohide") { _settings.AutoHideNativeTaskbar = !_settings.AutoHideNativeTaskbar; _taskbar.ApplyVisibility(); _settings.Save(); RenderFrame(); return; }
+                if (h.Id == "tb:zoom") { _settings.DockHoverZoom = !_settings.DockHoverZoom; _taskbar.RenderNow(); _settings.Save(); RenderFrame(); return; }
+                if (h.Id == "tb:genie") { _settings.MinimizeMode = (MinimizeAnimMode)(((int)_settings.MinimizeMode + 1) % 3); _genie.UpdateSettings(_settings.MinimizeMode, _settings.GenieDurationMs); _settings.Save(); RenderFrame(); return; }
+                if (h.Id == "tb:preview") { _genie.PreviewDemo(); return; }
+                if (h.Id.StartsWith("tb:theme:"))
+                {
+                    int idx = int.Parse(h.Id.Substring(9));
+                    if (idx >= 0 && idx < TaskbarThemeSpec.All.Length)
+                    {
+                        _settings.TaskbarTheme = (TaskbarThemeId)idx;
+                        _settings.EnableStyledTaskbar = true;
+                        _taskbar.ApplyVisibility();
+                        _settings.Save();
+                        RenderFrame();
+                    }
                     return;
                 }
                 if (h.Id == "collapse") { SetExpanded(false); return; }
@@ -969,6 +1006,12 @@ namespace AvoraIslandLite
             IntPtr menu = Native.CreatePopupMenu();
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.PinExpanded ? Native.MF_CHECKED : 0), new UIntPtr(CMD_PIN), "Pin expanded");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_KINETIC), "Kinetic lyrics (full screen)");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Styled Taskbar (15 themes)");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_GENIE_DEMO), "Preview macOS Genie minimize");
+            IntPtr tbMenu = Native.CreatePopupMenu();
+            for (int i = 0; i < TaskbarThemeSpec.All.Length; i++)
+                Native.AppendMenuW(tbMenu, Native.MF_STRING | (_settings.TaskbarTheme == (TaskbarThemeId)i ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TB_BASE + (uint)i), TaskbarThemeSpec.All[i].Name);
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)tbMenu.ToInt64()), "Taskbar Styler theme");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
 
             IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Windhawk (Off)", "Material (Sage)", "Arcade (Pixel)", "Windows 11 (Mica)", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass" }, (int)_settings.Look);
@@ -1065,6 +1108,9 @@ namespace AvoraIslandLite
             else if (cmd == CMD_FOCUS_STOP) { _focusRunning = false; }
             else if (cmd == CMD_CLEAR_LYRICS) { int fc; long bc; LyricsEngine.ClearCache(out fc, out bc); }
             else if (cmd == CMD_KINETIC) { var sp = DrapeoStyleSpec.Get(_settings.Look); _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, sp != null ? sp.Accent : ThemePalette.Get(_settings.Theme).Accent, null); return; }
+            else if (cmd == CMD_TASKBAR_TOG) { _settings.EnableStyledTaskbar = !_settings.EnableStyledTaskbar; _taskbar.ApplyVisibility(); }
+            else if (cmd == CMD_GENIE_DEMO) { _genie.PreviewDemo(); return; }
+            else if (cmd >= CMD_TB_BASE && cmd < CMD_TB_BASE + 15) { _settings.TaskbarTheme = (TaskbarThemeId)(cmd - CMD_TB_BASE); _settings.EnableStyledTaskbar = true; _taskbar.ApplyVisibility(); }
             else if (cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 8) { _settings.Look = (DrapeoLook)(cmd - CMD_LOOK_BASE); _tab = _settings.Look == DrapeoLook.None ? _tab : IslandTab.Dash; }
             else if (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8) { _settings.Look = DrapeoLook.None; _settings.Theme = (IslandThemeId)(cmd - CMD_THEME_BASE); }
             else if (cmd >= CMD_MATERIAL_BASE && cmd < CMD_MATERIAL_BASE + 3) _settings.Material = (BackdropMaterial)(cmd - CMD_MATERIAL_BASE);
@@ -1114,6 +1160,8 @@ namespace AvoraIslandLite
         private void CleanupResources()
         {
             _kinetic.Close();
+            if (_taskbar != null) { _taskbar.Dispose(); _taskbar = null; }
+            _genie.Stop();
             if (_oldBmp != IntPtr.Zero && _memDc != IntPtr.Zero) Native.SelectObject(_memDc, _oldBmp);
             if (_dibBmp != IntPtr.Zero) Native.DeleteObject(_dibBmp);
             if (_memDc != IntPtr.Zero) Native.DeleteDC(_memDc);

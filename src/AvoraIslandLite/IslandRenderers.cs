@@ -53,6 +53,7 @@ namespace AvoraIslandLite
                 case IslandTab.Calendar: return "Calendar";
                 case IslandTab.Tasks: return "Tasks";
                 case IslandTab.Mixer: return "Mixer";
+                case IslandTab.Taskbar: return "Taskbar";
                 case IslandTab.Files: return "Files";
                 case IslandTab.Clipboard: return "Clip";
                 case IslandTab.Bluetooth: return "BT";
@@ -327,6 +328,12 @@ namespace AvoraIslandLite
                     case IslandTab.Tasks: // Checkbox + check
                         g.DrawRectangle(pen, cx - 4.2f, cy - 4.2f, 8.4f, 8.4f);
                         g.DrawLines(pen, new[] { new PointF(cx - 2.3f, cy), new PointF(cx - 0.5f, cy + 2f), new PointF(cx + 2.6f, cy - 2f) });
+                        break;
+                    case IslandTab.Taskbar: // Dock bar
+                        g.DrawRectangle(pen, cx - 5.2f, cy + 0.5f, 10.4f, 4f);
+                        g.FillRectangle(br, cx - 3.6f, cy - 2.6f, 2f, 2f);
+                        g.FillRectangle(br, cx - 1f, cy - 2.6f, 2f, 2f);
+                        g.FillRectangle(br, cx + 1.6f, cy - 2.6f, 2f, 2f);
                         break;
                     case IslandTab.Mixer: // Sliders
                         g.DrawLine(pen, cx - 3.6f, cy - 4.5f, cx - 3.6f, cy + 4.5f);
@@ -646,16 +653,16 @@ namespace AvoraIslandLite
             float padX = 16f;
             float headerY = r.Y + 12f;
 
-            // Sleek 14-tab rail: active tab shows icon + label, inactive tabs show crisp vector icons
+            // Sleek 15-tab rail: active tab shows icon + label, inactive tabs show crisp vector icons
             float tx = r.X + padX;
-            int tabCount = 14;
+            int tabCount = 15;
             for (int i = 0; i < tabCount; i++)
             {
                 var t = (IslandTab)i;
                 bool active = ctx.Tab == t;
                 string name = TabName(t);
                 float measured = g.MeasureString(name, ctx.FontMicro).Width;
-                float tw = active ? Math.Max(56f, measured + 32f) : 23f;
+                float tw = active ? Math.Max(56f, measured + 32f) : 22f;
                 var tr = new RectangleF(tx, headerY, tw, 23f);
                 if (active)
                 {
@@ -669,7 +676,7 @@ namespace AvoraIslandLite
                 }
                 else
                 {
-                    DrawTabIcon(g, t, new RectangleF(tr.X + 3.5f, tr.Y + 3.5f, 16f, 16f), pal.TextSecondary);
+                    DrawTabIcon(g, t, new RectangleF(tr.X + 3f, tr.Y + 3.5f, 16f, 16f), pal.TextSecondary);
                 }
                 ctx.Hits.Add(new HitRegion(tr, "tab:" + i));
                 tx += tw + 2.5f;
@@ -714,6 +721,7 @@ namespace AvoraIslandLite
                 case IslandTab.Calendar: DrawCalendarTab(g, body, ctx); break;
                 case IslandTab.Tasks: DrapeoRenderers.DrawTasksTab(g, body, ctx, ctx.DrapeoSpec); break;
                 case IslandTab.Mixer: DrapeoRenderers.DrawMixerTab(g, body, ctx, ctx.DrapeoSpec); break;
+                case IslandTab.Taskbar: DrawTaskbarTab(g, body, ctx); break;
                 case IslandTab.Files: DrawFilesTab(g, body, ctx); break;
                 case IslandTab.Clipboard: DrawClipboardTab(g, body, ctx); break;
                 case IslandTab.Bluetooth: DrawBluetoothTab(g, body, ctx); break;
@@ -1316,6 +1324,80 @@ namespace AvoraIslandLite
                 }
                 y += 47f;
             }
+        }
+
+        private static void DrawTaskbarTab(Graphics g, RectangleF b, RenderContext ctx)
+        {
+            var pal = ctx.Pal;
+            var s = ctx.Settings;
+
+            // Top control row: Styled Taskbar toggle | Auto-hide Windows bar | Hover Zoom | Genie Mode | Test Genie
+            float bx = b.X;
+            string[] btnLabels = {
+                s.EnableStyledTaskbar ? "Taskbar: ON" : "Taskbar: OFF",
+                s.AutoHideNativeTaskbar ? "Win Bar: Hidden" : "Win Bar: Shown",
+                s.DockHoverZoom ? "Zoom: ON" : "Zoom: OFF",
+                "Min: " + s.MinimizeMode,
+                "Test Genie"
+            };
+            string[] btnIds = { "tb:toggle", "tb:autohide", "tb:zoom", "tb:genie", "tb:preview" };
+            bool[] btnOn = { s.EnableStyledTaskbar, s.AutoHideNativeTaskbar, s.DockHoverZoom, s.MinimizeMode != MinimizeAnimMode.Off, false };
+            float[] btnW = { 104f, 114f, 84f, 98f, 82f };
+            float gap = 6f;
+            for (int i = 0; i < 5; i++)
+            {
+                var r = new RectangleF(bx, b.Y, btnW[i], 28f);
+                Color bgC = i == 4 ? ctx.ActiveAccent : (btnOn[i] ? Color.FromArgb(46, ctx.ActiveAccent) : pal.CardBg);
+                Color fgC = i == 4 ? ((ctx.ActiveAccent.R * 0.299 + ctx.ActiveAccent.G * 0.587 + ctx.ActiveAccent.B * 0.114 > 150) ? Color.FromArgb(255, 16, 18, 22) : Color.White) : (btnOn[i] ? ctx.ActiveAccent : pal.TextPrimary);
+                using (var p = RoundedPath(r, 9f)) using (var bg = new SolidBrush(bgC)) g.FillPath(bg, p);
+                using (var fg = new SolidBrush(fgC))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(btnLabels[i], ctx.FontMicro, fg, r, sf);
+                ctx.Hits.Add(new HitRegion(r, btnIds[i]));
+                bx += btnW[i] + gap;
+            }
+
+            // 5x3 Grid of ALL 15 Windhawk Windows 11 Taskbar Styler Themes!
+            float gy = b.Y + 38f;
+            float gh = b.Bottom - gy - 16f;
+            float cw = (b.Width - gap * 4f) / 5f;
+            float ch = (gh - gap * 2f) / 3f;
+            for (int i = 0; i < TaskbarThemeSpec.All.Length; i++)
+            {
+                var spec = TaskbarThemeSpec.All[i];
+                int row = i / 5, col = i % 5;
+                var cr = new RectangleF(b.X + col * (cw + gap), gy + row * (ch + gap), cw, ch);
+                bool active = s.TaskbarTheme == spec.Id;
+                using (var p = RoundedPath(cr, 10f))
+                using (var bg = new SolidBrush(active ? Color.FromArgb(42, spec.Accent) : pal.CardBg))
+                    g.FillPath(bg, p);
+                if (active)
+                {
+                    using (var p = RoundedPath(cr, 10f))
+                    using (var pen = new Pen(spec.Accent, 1.4f))
+                        g.DrawPath(pen, p);
+                }
+
+                // Live miniature taskbar preview swatch
+                var sw = new RectangleF(cr.X + 8f, cr.Y + 8f, cr.Width - 16f, 12f);
+                using (var sp = RoundedPath(sw, Math.Min(6f, spec.Radius * 0.35f)))
+                using (var sbg = new LinearGradientBrush(sw, Color.FromArgb(Math.Max(70, (int)spec.BarTop.A), spec.BarTop), Color.FromArgb(Math.Max(80, (int)spec.BarBot.A), spec.BarBot), LinearGradientMode.Vertical))
+                    g.FillPath(sbg, sp);
+                using (var dot = new SolidBrush(spec.Accent))
+                {
+                    g.FillEllipse(dot, sw.X + sw.Width * 0.5f - 8f, sw.Y + 4f, 4f, 4f);
+                    g.FillEllipse(dot, sw.X + sw.Width * 0.5f - 2f, sw.Y + 4f, 4f, 4f);
+                    g.FillEllipse(dot, sw.X + sw.Width * 0.5f + 4f, sw.Y + 4f, 4f, 4f);
+                }
+
+                using (var nb = new SolidBrush(active ? pal.TextPrimary : pal.TextSecondary))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(spec.Name, ctx.FontMicro, nb, new RectangleF(cr.X + 2f, cr.Bottom - 21f, cr.Width - 4f, 18f), sf);
+                ctx.Hits.Add(new HitRegion(cr, "tb:theme:" + i));
+            }
+
+            using (var ft = new SolidBrush(pal.TextMuted))
+                g.DrawString("15 Windhawk Taskbar Styler themes • macOS Genie active • Right-click dock to switch", ctx.FontMicro, ft, b.X, b.Bottom - 12f);
         }
 
         private static void DrawTransfersTab(Graphics g, RectangleF b, RenderContext ctx)

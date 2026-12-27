@@ -90,6 +90,40 @@ namespace AvoraIslandLite
         LiquidGlass = 7
     }
 
+    internal enum TaskbarThemeId
+    {
+        DockLike = 0,
+        TranslucentTaskbar = 1,
+        LiquidGlass2 = 2,
+        RosePine = 3,
+        Matter = 4,
+        MacOS = 5,
+        Bubbles = 6,
+        Pills = 7,
+        Squircle = 8,
+        WinXP = 9,
+        WinVista = 10,
+        CleanSlate = 11,
+        Plasma = 12,
+        FrostedAcrylic = 13,
+        WindowGlass = 14
+    }
+
+    internal enum MinimizeAnimMode
+    {
+        Genie = 0,
+        Scale = 1,
+        Off = 2
+    }
+
+    internal enum RunningIndicatorStyle
+    {
+        Dot = 0,
+        Pill = 1,
+        Underline = 2,
+        Box = 3
+    }
+
     internal enum IslandTab
     {
         Dash = 0,
@@ -102,10 +136,11 @@ namespace AvoraIslandLite
         Calendar = 7,
         Tasks = 8,
         Mixer = 9,
-        Files = 10,
-        Clipboard = 11,
-        Bluetooth = 12,
-        Transfers = 13
+        Taskbar = 10,
+        Files = 11,
+        Clipboard = 12,
+        Bluetooth = 13,
+        Transfers = 14
     }
 
     internal sealed class TaskEntry
@@ -339,6 +374,14 @@ namespace AvoraIslandLite
         public double LastLat = double.NaN;
         public double LastLon = double.NaN;
         public int FocusSessionsDone = 0;
+        public bool EnableStyledTaskbar = false;
+        public bool AutoHideNativeTaskbar = false;
+        public bool DockHoverZoom = true;
+        public bool TaskbarTopEdge = false;
+        public int TaskbarHeight = 46;
+        public TaskbarThemeId TaskbarTheme = TaskbarThemeId.MacOS;
+        public MinimizeAnimMode MinimizeMode = MinimizeAnimMode.Genie;
+        public int GenieDurationMs = 420;
         public List<TaskEntry> Tasks = new List<TaskEntry>();
         public List<string> FileTray = new List<string>();
 
@@ -415,6 +458,20 @@ namespace AvoraIslandLite
                             int fd;
                             if (int.TryParse(v, out fd)) s.FocusSessionsDone = Math.Max(0, fd);
                             break;
+                        case "tb_on": s.EnableStyledTaskbar = v == "1"; break;
+                        case "tb_autohide": s.AutoHideNativeTaskbar = v == "1"; break;
+                        case "tb_zoom": s.DockHoverZoom = v != "0"; break;
+                        case "tb_top": s.TaskbarTopEdge = v == "1"; break;
+                        case "tb_h":
+                            int tbh;
+                            if (int.TryParse(v, out tbh)) s.TaskbarHeight = Math.Max(38, Math.Min(64, tbh));
+                            break;
+                        case "tb_theme": Enum.TryParse(v, true, out s.TaskbarTheme); break;
+                        case "genie_mode": Enum.TryParse(v, true, out s.MinimizeMode); break;
+                        case "genie_ms":
+                            int gm;
+                            if (int.TryParse(v, out gm)) s.GenieDurationMs = Math.Max(180, Math.Min(900, gm));
+                            break;
                         case "task":
                             if (v.Length > 2 && s.Tasks.Count < 16)
                                 s.Tasks.Add(new TaskEntry { Done = v.StartsWith("1|"), Text = v.Substring(2) });
@@ -465,6 +522,14 @@ namespace AvoraIslandLite
                     sb.AppendLine("lon=" + LastLon.ToString("0.0", CultureInfo.InvariantCulture));
                 }
                 sb.AppendLine("focus_done=" + FocusSessionsDone);
+                sb.AppendLine("tb_on=" + (EnableStyledTaskbar ? "1" : "0"));
+                sb.AppendLine("tb_autohide=" + (AutoHideNativeTaskbar ? "1" : "0"));
+                sb.AppendLine("tb_zoom=" + (DockHoverZoom ? "1" : "0"));
+                sb.AppendLine("tb_top=" + (TaskbarTopEdge ? "1" : "0"));
+                sb.AppendLine("tb_h=" + TaskbarHeight);
+                sb.AppendLine("tb_theme=" + TaskbarTheme);
+                sb.AppendLine("genie_mode=" + MinimizeMode);
+                sb.AppendLine("genie_ms=" + GenieDurationMs);
                 foreach (var tk in Tasks) sb.AppendLine("task=" + (tk.Done ? "1|" : "0|") + tk.Text);
                 foreach (var f in FileTray) sb.AppendLine("file=" + f);
                 File.WriteAllText(SettingsPath, sb.ToString(), Encoding.UTF8);
