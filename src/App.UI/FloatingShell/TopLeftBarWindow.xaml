@@ -8,17 +8,39 @@
         <island:TransparentIslandBackdrop />
     </Window.SystemBackdrop>
 
-    <!-- 44x40 DIP window provides a transparent 6x4 buffer so hover/press springs never clip -->
+    <!-- 48x46 DIP window provides a transparent buffer so soft drop shadows & hover/press springs never clip -->
     <Grid x:Name="RootGrid" Background="Transparent" UseLayoutRounding="True">
+        <!-- Soft downward drop shadow matching the main Dynamic Island's flat material depth -->
         <Border
-            x:Name="BarCapsule"
-            Width="32"
-            Height="32"
-            CornerRadius="16"
-            BorderThickness="1"
+            x:Name="OrbShadowOuter"
+            Width="38"
+            Height="38"
+            CornerRadius="19"
+            Margin="0,4,0,0"
+            Background="#3C000000"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Background="#FA060608"
+            IsHitTestVisible="False" />
+        <Border
+            x:Name="OrbShadowInner"
+            Width="35"
+            Height="35"
+            CornerRadius="17.5"
+            Margin="0,2,0,0"
+            Background="#56000000"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsHitTestVisible="False" />
+
+        <Border
+            x:Name="BarCapsule"
+            Width="34"
+            Height="34"
+            CornerRadius="17"
+            BorderThickness="0"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="#F4141418"
             PointerEntered="Orb_PointerEntered"
             PointerExited="Orb_PointerExited"
             PointerPressed="Orb_PointerPressed"
@@ -28,49 +50,44 @@
             RightTapped="Orb_RightTapped"
             ToolTipService.ToolTip="Left Hub (Scroll: Vitals • Timer • AI • Snap)"
             AutomationProperties.Name="System Vitals, Timer, AI and Window Snap Hub">
-            <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#60FFFFFF" Offset="0.0" />
-                    <GradientStop Color="#1AFFFFFF" Offset="1.0" />
-                </LinearGradientBrush>
-            </Border.BorderBrush>
 
             <Grid>
-                <!-- Live Snell's-law circular refraction + Fresnel reflection droplet (anti-aliased SDF, zero box) -->
+                <!-- Optional Classic Glass lens (collapsed in flat material mode) -->
                 <Image
                     x:Name="LiquidLensImage"
-                    Width="32"
-                    Height="32"
+                    Width="34"
+                    Height="34"
                     Stretch="Fill"
                     IsHitTestVisible="False"
                     Visibility="Collapsed" />
 
-                <!-- Subtle radial hover glow tinted by active theme accent -->
+                <!-- Subtle flat accent wash on hover -->
                 <Border
                     x:Name="HoverGlow"
-                    CornerRadius="15"
+                    CornerRadius="17"
                     Opacity="0"
                     IsHitTestVisible="False" />
 
-                <!-- Concentric inner lens ring for sculpted droplet depth -->
+                <!-- Inner lens ring used only in Classic Glass mode (collapsed in flat material mode) -->
                 <Border
                     x:Name="InnerLensRing"
-                    Width="26"
-                    Height="26"
-                    CornerRadius="13"
+                    Width="28"
+                    Height="28"
+                    CornerRadius="14"
                     BorderThickness="1"
                     BorderBrush="#16FFFFFF"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
+                    Visibility="Collapsed"
                     IsHitTestVisible="False" />
 
                 <!-- Dual-gauge inner rim arcs mirroring Right Orb: Left = CPU %, Right = Focus Timer or RAM % -->
                 <Path
                     x:Name="CpuArcPath"
-                    Width="30"
-                    Height="30"
-                    Stroke="#34D399"
-                    StrokeThickness="2.6"
+                    Width="32"
+                    Height="32"
+                    Stroke="#52C992"
+                    StrokeThickness="2.2"
                     StrokeStartLineCap="Round"
                     StrokeEndLineCap="Round"
                     HorizontalAlignment="Center"
@@ -79,10 +96,10 @@
 
                 <Path
                     x:Name="TimerOrMemArcPath"
-                    Width="30"
-                    Height="30"
-                    Stroke="#818CF8"
-                    StrokeThickness="2.6"
+                    Width="32"
+                    Height="32"
+                    Stroke="#88C0D0"
+                    StrokeThickness="2.2"
                     StrokeStartLineCap="Round"
                     StrokeEndLineCap="Round"
                     HorizontalAlignment="Center"

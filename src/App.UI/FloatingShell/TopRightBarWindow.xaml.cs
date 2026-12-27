@@ -19,9 +19,9 @@ namespace WinPersonalization.App.FloatingShell;
 
 public sealed partial class TopRightBarWindow : Window
 {
-    private const double WindowWidthDip = 44;
-    private const double WindowHeightDip = 40;
-    private const double OrbSizeDip = 32;
+    private const double WindowWidthDip = 48;
+    private const double WindowHeightDip = 46;
+    private const double OrbSizeDip = 34;
     private const double PadXDip = (WindowWidthDip - OrbSizeDip) / 2.0;
     private const double PadYDip = (WindowHeightDip - OrbSizeDip) / 2.0;
 
@@ -33,6 +33,8 @@ public sealed partial class TopRightBarWindow : Window
     private readonly DispatcherQueueTimer _liquidRefreshTimer;
     private readonly LiquidGlassPhysicsRenderer _liquidRenderer = new();
     private bool _isLiquidActive;
+    private DateTime _lastLiteMtimeUtc = DateTime.MinValue;
+    private int _clockTickCounter;
     private bool _allowClose;
     private bool _isShowing;
     private bool _isHovered;
@@ -59,8 +61,21 @@ public sealed partial class TopRightBarWindow : Window
         WindowChromeUtility.ConfigureFloatingToolWindow(AppWindow, _hwnd, isAlwaysOnTop: true);
 
         _clockTimer = DispatcherQueue.CreateTimer();
-        _clockTimer.Interval = TimeSpan.FromSeconds(15);
-        _clockTimer.Tick += (_, _) => UpdateClockAndStatus();
+        _clockTimer.Interval = TimeSpan.FromSeconds(2);
+        _clockTimer.Tick += (_, _) =>
+        {
+            var curMtime = ShellThemePalette.GetLiteSettingsMtimeUtc();
+            var themeChanged = curMtime != _lastLiteMtimeUtc;
+            if (themeChanged)
+            {
+                ApplyTheme(_themeEngine.ActiveTheme);
+            }
+            PositionWindow();
+            if (themeChanged || (++_clockTickCounter % 5 == 0))
+            {
+                UpdateClockAndStatus();
+            }
+        };
 
         _liquidRefreshTimer = DispatcherQueue.CreateTimer();
         _liquidRefreshTimer.Interval = TimeSpan.FromMilliseconds(220);
@@ -143,8 +158,38 @@ public sealed partial class TopRightBarWindow : Window
 
     public void ApplyTheme(ThemeManifest? theme)
     {
+        var wp = ShellThemePalette.LoadWindhawkOrbPalette();
+        _lastLiteMtimeUtc = ShellThemePalette.GetLiteSettingsMtimeUtc();
+        var useFlatWindhawk = !_islandService.IsUsingClassicGlass && !wp.IsLiquidGlassLook;
         var p = ShellThemePalette.Resolve(theme);
+        FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
+
+        if (useFlatWindhawk)
+        {
+            _isLiquidActive = false;
+            _liquidRefreshTimer.Stop();
+            RootGrid.RequestedTheme = wp.IsLight ? ElementTheme.Light : ElementTheme.Dark;
+            ShellThemePalette.ApplyWindhawkOrbAppearance(BarCapsule, InnerLensRing, OrbShadowOuter, OrbShadowInner, HoverGlow, NotifyUnreadDot, wp, _isHovered);
+            LiquidLensImage.Visibility = Visibility.Collapsed;
+            LiquidLensImage.Source = null;
+
+            var flatPrimary = new SolidColorBrush(wp.TextPrimary);
+            var flatAccent = new SolidColorBrush(wp.Accent);
+            var flatTrack = new SolidColorBrush(ColorConversionHelper.WithOpacity(wp.TextPrimary, wp.IsLight ? 0.30 : 0.38));
+            SliderTrackTop.Background = flatTrack;
+            SliderTrackBottom.Background = flatTrack;
+            SliderKnobTop.Fill = _isHovered ? flatAccent : flatPrimary;
+            SliderKnobBottom.Fill = flatPrimary;
+
+            UpdateBatteryArcVisual(p, wp);
+            UpdateSignalArcVisual(p, wp);
+            UpdateCenterModeVisual(p, isGlass: false, wp);
+            return;
+        }
+
         RootGrid.RequestedTheme = p.Theme;
+        OrbShadowOuter.Visibility = Visibility.Collapsed;
+        OrbShadowInner.Visibility = Visibility.Collapsed;
         ShellThemePalette.ApplyDropletOrbAppearance(BarCapsule, InnerLensRing, HoverGlow, NotifyUnreadDot, theme, _isHovered);
 
         var trackColor = ColorConversionHelper.WithOpacity(p.PrimaryText, p.IsLight ? 0.35 : 0.45);
@@ -153,14 +198,14 @@ public sealed partial class TopRightBarWindow : Window
         SliderKnobTop.Fill = _isHovered ? p.AccentBrush : p.PrimaryBrush;
         SliderKnobBottom.Fill = p.PrimaryBrush;
 
-        UpdateBatteryArcVisual(p);
-        UpdateSignalArcVisual(p);
-        UpdateCenterModeVisual(p, isGlass: p.StylePreset == ShellStylePreset.Glass || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule);
-
-        var isGlass = p.StylePreset == ShellStylePreset.Glass
+        var isGlass = wp.IsLiquidGlassLook
+                      || p.StylePreset == ShellStylePreset.Glass
                       || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
         _isLiquidActive = isGlass;
-        FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
+
+        UpdateBatteryArcVisual(p, null);
+        UpdateSignalArcVisual(p, null);
+        UpdateCenterModeVisual(p, isGlass, null);
 
         if (isGlass)
         {
@@ -307,14 +352,17 @@ public sealed partial class TopRightBarWindow : Window
         }
 
         var palette = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
-        var isGlass = palette.StylePreset == ShellStylePreset.Glass
-                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
-        UpdateBatteryArcVisual(palette);
-        UpdateSignalArcVisual(palette);
-        UpdateCenterModeVisual(palette, isGlass);
+        var wp = ShellThemePalette.LoadWindhawkOrbPalette();
+        var useFlat = !_islandService.IsUsingClassicGlass && !wp.IsLiquidGlassLook;
+        var isGlass = !useFlat && (wp.IsLiquidGlassLook
+                      || palette.StylePreset == ShellStylePreset.Glass
+                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule);
+        UpdateBatteryArcVisual(palette, useFlat ? wp : null);
+        UpdateSignalArcVisual(palette, useFlat ? wp : null);
+        UpdateCenterModeVisual(palette, isGlass, useFlat ? wp : null);
     }
 
-    private void UpdateBatteryArcVisual(ResolvedShellPalette p)
+    private void UpdateBatteryArcVisual(ResolvedShellPalette p, WindhawkOrbPalette? wp)
     {
         if (!_controller.CurrentShellSettings.RightOrbShowBatteryArc)
         {
@@ -326,27 +374,31 @@ public sealed partial class TopRightBarWindow : Window
 
         if (_batteryPercent is not int pct)
         {
-            BatteryArcPath.Data = BuildArcGeometry(startDeg: -72, sweepDeg: 144, radius: 13.0);
-            BatteryArcPath.Stroke = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.PrimaryText, 0.25));
+            BatteryArcPath.Data = BuildArcGeometry(startDeg: -72, sweepDeg: 144, radius: 13.5);
+            BatteryArcPath.Stroke = new SolidColorBrush(ColorConversionHelper.WithOpacity(wp?.TextPrimary ?? p.PrimaryText, 0.25));
             return;
         }
 
         // Right semicircle arc (-72° to +72°, total 144°) scaled by battery %
         var sweep = Math.Clamp(pct / 100.0, 0.08, 1.0) * 144.0;
-        BatteryArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: sweep, radius: 13.0);
+        BatteryArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: sweep, radius: 13.5);
 
         Color arcColor;
         if (pct <= 20 && !_isAcPower)
         {
-            arcColor = Color.FromArgb(245, 239, 68, 68);
+            arcColor = Color.FromArgb(240, 239, 68, 68);
         }
         else if (_isAcPower)
         {
-            arcColor = Color.FromArgb(235, 48, 209, 88);
+            arcColor = Color.FromArgb(225, 82, 201, 146);
         }
         else if (pct <= 30)
         {
-            arcColor = Color.FromArgb(235, 245, 158, 11);
+            arcColor = Color.FromArgb(225, 226, 158, 99);
+        }
+        else if (wp is not null)
+        {
+            arcColor = ColorConversionHelper.WithOpacity(wp.TextPrimary, wp.IsLight ? 0.45 : 0.56);
         }
         else
         {
@@ -356,7 +408,7 @@ public sealed partial class TopRightBarWindow : Window
         BatteryArcPath.Stroke = new SolidColorBrush(arcColor);
     }
 
-    private void UpdateSignalArcVisual(ResolvedShellPalette p)
+    private void UpdateSignalArcVisual(ResolvedShellPalette p, WindhawkOrbPalette? wp)
     {
         if (!_controller.CurrentShellSettings.RightOrbShowSignalArc)
         {
@@ -369,27 +421,27 @@ public sealed partial class TopRightBarWindow : Window
         // Left semicircle arc (+252° sweeping counter-clockwise / +108° sweeping clockwise up to +252° = 144°)
         if (!_network.IsConnected)
         {
-            SignalArcPath.Data = BuildArcGeometry(startDeg: 162.0, sweepDeg: 36.0, radius: 13.0);
+            SignalArcPath.Data = BuildArcGeometry(startDeg: 162.0, sweepDeg: 36.0, radius: 13.5);
             SignalArcPath.Stroke = new SolidColorBrush(Color.FromArgb(235, 215, 25, 32));
             return;
         }
 
         var sweep = Math.Clamp(_network.SignalPercent / 100.0, 0.14, 1.0) * 144.0;
         // Start from bottom-left (252° - sweep) so rising strength climbs upward toward the top!
-        SignalArcPath.Data = BuildArcGeometry(startDeg: 252.0 - sweep, sweepDeg: sweep, radius: 13.0);
+        SignalArcPath.Data = BuildArcGeometry(startDeg: 252.0 - sweep, sweepDeg: sweep, radius: 13.5);
 
         Color sigColor;
         if (_network.IsEthernet)
         {
-            sigColor = Color.FromArgb(225, 56, 189, 248); // Wired Ethernet sky-blue
+            sigColor = wp is not null ? Color.FromArgb(220, wp.Accent.R, wp.Accent.G, wp.Accent.B) : Color.FromArgb(225, 56, 189, 248);
         }
         else if (_network.SignalPercent >= 70)
         {
-            sigColor = Color.FromArgb(230, 56, 189, 248); // Strong Wi-Fi
+            sigColor = wp is not null ? Color.FromArgb(220, wp.Accent.R, wp.Accent.G, wp.Accent.B) : Color.FromArgb(230, 56, 189, 248);
         }
         else if (_network.SignalPercent >= 40)
         {
-            sigColor = Color.FromArgb(230, 245, 158, 11); // Fair Wi-Fi amber
+            sigColor = Color.FromArgb(225, 226, 158, 99); // Fair Wi-Fi amber
         }
         else
         {
@@ -399,10 +451,10 @@ public sealed partial class TopRightBarWindow : Window
         SignalArcPath.Stroke = new SolidColorBrush(sigColor);
     }
 
-    private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass)
+    private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass, WindhawkOrbPalette? wp)
     {
         var mode = CurrentModeName();
-        var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : p.PrimaryText);
+        var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : (wp?.TextPrimary ?? p.PrimaryText));
 
         SlidersGlyphPanel.Visibility = mode == "Sliders" ? Visibility.Visible : Visibility.Collapsed;
         OrbModeGlyph.Visibility = mode is "Wifi" or "Volume" or "Focus" ? Visibility.Visible : Visibility.Collapsed;
@@ -452,7 +504,7 @@ public sealed partial class TopRightBarWindow : Window
 
     private static PathGeometry BuildArcGeometry(double startDeg, double sweepDeg, double radius)
     {
-        const double center = 15.0;
+        const double center = 16.0;
         var clampedSweep = Math.Clamp(sweepDeg, 2.0, 359.0);
         var startRad = startDeg * Math.PI / 180.0;
         var endRad = (startDeg + clampedSweep) * Math.PI / 180.0;

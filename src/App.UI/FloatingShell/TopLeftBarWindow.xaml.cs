@@ -26,9 +26,9 @@ namespace WinPersonalization.App.FloatingShell;
 /// </summary>
 public sealed partial class TopLeftBarWindow : Window
 {
-    private const double WindowWidthDip = 44;
-    private const double WindowHeightDip = 40;
-    private const double OrbSizeDip = 32;
+    private const double WindowWidthDip = 48;
+    private const double WindowHeightDip = 46;
+    private const double OrbSizeDip = 34;
     private const double PadXDip = (WindowWidthDip - OrbSizeDip) / 2.0;
     private const double PadYDip = (WindowHeightDip - OrbSizeDip) / 2.0;
 
@@ -48,6 +48,7 @@ public sealed partial class TopLeftBarWindow : Window
     private DateTimeOffset _lastWheelUtc;
 
     private bool _isLiquidActive;
+    private DateTime _lastLiteMtimeUtc = DateTime.MinValue;
     private bool _allowClose;
     private bool _isShowing;
     private bool _isHovered;
@@ -156,14 +157,43 @@ public sealed partial class TopLeftBarWindow : Window
 
     public void ApplyTheme(ThemeManifest? theme)
     {
+        var wp = ShellThemePalette.LoadWindhawkOrbPalette();
+        _lastLiteMtimeUtc = ShellThemePalette.GetLiteSettingsMtimeUtc();
+        var useFlatWindhawk = !_islandService.IsUsingClassicGlass && !wp.IsLiquidGlassLook;
         var p = ShellThemePalette.Resolve(theme);
+        FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
+
+        if (useFlatWindhawk)
+        {
+            _isLiquidActive = false;
+            _liquidRefreshTimer.Stop();
+            RootGrid.RequestedTheme = wp.IsLight ? ElementTheme.Light : ElementTheme.Dark;
+            ShellThemePalette.ApplyWindhawkOrbAppearance(BarCapsule, InnerLensRing, OrbShadowOuter, OrbShadowInner, HoverGlow, StatusDot, wp, _isHovered);
+            LiquidLensImage.Visibility = Visibility.Collapsed;
+            LiquidLensImage.Source = null;
+
+            var isLiveFlat = _islandService.TimerEngine.IsRunning || _islandService.FocusEngine.IsActive;
+            var flatPrimary = new SolidColorBrush(wp.TextPrimary);
+            var flatAccent = new SolidColorBrush(wp.Accent);
+            DotTL.Fill = _telemetry.CpuPercent >= 75 ? new SolidColorBrush(Color.FromArgb(255, 245, 158, 11)) : flatPrimary;
+            DotBL.Fill = flatPrimary;
+            DotBR.Fill = flatPrimary;
+            DotTR.Fill = (_isHovered || isLiveFlat) ? flatAccent : flatPrimary;
+
+            UpdateGaugeArcs(p, wp);
+            UpdateCenterModeVisual(p, isGlass: false, wp);
+            return;
+        }
+
         RootGrid.RequestedTheme = p.Theme;
+        OrbShadowOuter.Visibility = Visibility.Collapsed;
+        OrbShadowInner.Visibility = Visibility.Collapsed;
         ShellThemePalette.ApplyDropletOrbAppearance(BarCapsule, InnerLensRing, HoverGlow, StatusDot, theme, _isHovered);
 
-        var isGlass = p.StylePreset == ShellStylePreset.Glass
+        var isGlass = wp.IsLiquidGlassLook
+                      || p.StylePreset == ShellStylePreset.Glass
                       || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
         _isLiquidActive = isGlass;
-        FloatingWindowHelper.EnsureScreenshotVisibleTransparency(_hwnd);
 
         var isLive = _islandService.TimerEngine.IsRunning || _islandService.FocusEngine.IsActive;
         var primaryBrush = isGlass ? new SolidColorBrush(Microsoft.UI.Colors.White) : p.PrimaryBrush;
@@ -172,8 +202,8 @@ public sealed partial class TopLeftBarWindow : Window
         DotBR.Fill = primaryBrush;
         DotTR.Fill = (_isHovered || isLive) ? p.AccentBrush : primaryBrush;
 
-        UpdateGaugeArcs(p);
-        UpdateCenterModeVisual(p, isGlass);
+        UpdateGaugeArcs(p, null);
+        UpdateCenterModeVisual(p, isGlass, null);
 
         if (isGlass)
         {
@@ -255,6 +285,16 @@ public sealed partial class TopLeftBarWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             if (_allowClose || !_isShowing) return;
+            var curMtime = ShellThemePalette.GetLiteSettingsMtimeUtc();
+            if (curMtime != _lastLiteMtimeUtc)
+            {
+                ApplyTheme(_themeEngine.ActiveTheme);
+                PositionWindow();
+            }
+            else
+            {
+                PositionWindow();
+            }
             UpdateStatusVisuals();
         });
     }
@@ -272,8 +312,11 @@ public sealed partial class TopLeftBarWindow : Window
     private void UpdateStatusVisuals()
     {
         var p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
-        var isGlass = p.StylePreset == ShellStylePreset.Glass
-                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
+        var wp = ShellThemePalette.LoadWindhawkOrbPalette();
+        var useFlat = !_islandService.IsUsingClassicGlass && !wp.IsLiquidGlassLook;
+        var isGlass = !useFlat && (wp.IsLiquidGlassLook
+                      || p.StylePreset == ShellStylePreset.Glass
+                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule);
 
         var timerRunning = _islandService.TimerEngine.IsRunning;
         var focusOn = _islandService.FocusEngine.IsActive;
@@ -294,7 +337,7 @@ public sealed partial class TopLeftBarWindow : Window
         }
         else if (timerRunning)
         {
-            StatusDot.Fill = p.AccentBrush; // Active timer accent
+            StatusDot.Fill = useFlat ? new SolidColorBrush(wp.Accent) : p.AccentBrush; // Active timer accent
             StatusDot.Visibility = Visibility.Visible;
         }
         else if (focusOn)
@@ -307,8 +350,8 @@ public sealed partial class TopLeftBarWindow : Window
             StatusDot.Visibility = Visibility.Collapsed;
         }
 
-        UpdateGaugeArcs(p);
-        UpdateCenterModeVisual(p, isGlass);
+        UpdateGaugeArcs(p, useFlat ? wp : null);
+        UpdateCenterModeVisual(p, isGlass, useFlat ? wp : null);
 
         var mode = CurrentModeName();
         var enabledModes = string.Join(" • ", GetEnabledModes(s));
@@ -329,7 +372,7 @@ public sealed partial class TopLeftBarWindow : Window
             $"Left Hub • {mode}\nCPU {_telemetry.CpuPercent:0}% • RAM {_telemetry.RamPercent:0}%{gpuPart}\n{timerPart}\n{actionHint}\nScroll: {enabledModes}");
     }
 
-    private void UpdateGaugeArcs(ResolvedShellPalette p)
+    private void UpdateGaugeArcs(ResolvedShellPalette p, WindhawkOrbPalette? wp)
     {
         var s = _controller.CurrentShellSettings;
         var strokeW = Math.Clamp(s.OrbGaugeThickness, 1.4, 4.0);
@@ -341,12 +384,12 @@ public sealed partial class TopLeftBarWindow : Window
         {
             var cpuFrac = Math.Clamp(_telemetry.CpuPercent / 100.0, 0.10, 1.0);
             var cpuSweep = cpuFrac * 144.0;
-            CpuArcPath.Data = BuildArcGeometry(startDeg: 252.0 - cpuSweep, sweepDeg: cpuSweep, radius: 13.0);
+            CpuArcPath.Data = BuildArcGeometry(startDeg: 252.0 - cpuSweep, sweepDeg: cpuSweep, radius: 13.5);
             var cpuColor = _telemetry.CpuPercent >= 80
-                ? Color.FromArgb(240, 239, 68, 68)
+                ? Color.FromArgb(235, 239, 68, 68)
                 : _telemetry.CpuPercent >= 55
-                    ? Color.FromArgb(235, 245, 158, 11)
-                    : Color.FromArgb(230, 52, 211, 153);
+                    ? Color.FromArgb(225, 226, 158, 99)
+                    : Color.FromArgb(220, 82, 201, 146);
             CpuArcPath.Stroke = new SolidColorBrush(cpuColor);
             CpuArcPath.Visibility = Visibility.Visible;
         }
@@ -364,16 +407,18 @@ public sealed partial class TopLeftBarWindow : Window
                 var targetSec = Math.Max(1.0, _islandService.TimerEngine.CountdownTarget.TotalSeconds);
                 var remSec = Math.Max(0.0, _islandService.TimerEngine.CurrentDisplayTime.TotalSeconds);
                 var frac = Math.Clamp(remSec / targetSec, 0.06, 1.0);
-                TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: frac * 144.0, radius: 13.0);
-                TimerOrMemArcPath.Stroke = p.AccentBrush;
+                TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: frac * 144.0, radius: 13.5);
+                TimerOrMemArcPath.Stroke = wp is not null ? new SolidColorBrush(wp.Accent) : p.AccentBrush;
             }
             else
             {
                 var ramFrac = Math.Clamp(_telemetry.RamPercent / 100.0, 0.10, 1.0);
-                TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: ramFrac * 144.0, radius: 13.0);
+                TimerOrMemArcPath.Data = BuildArcGeometry(startDeg: -72.0, sweepDeg: ramFrac * 144.0, radius: 13.5);
                 var ramColor = _telemetry.RamPercent >= 85
                     ? Color.FromArgb(235, 239, 68, 68)
-                    : Color.FromArgb(220, 129, 140, 248);
+                    : wp is not null
+                        ? Color.FromArgb(215, wp.Accent.R, wp.Accent.G, wp.Accent.B)
+                        : Color.FromArgb(220, 129, 140, 248);
                 TimerOrMemArcPath.Stroke = new SolidColorBrush(ramColor);
             }
         }
@@ -383,10 +428,11 @@ public sealed partial class TopLeftBarWindow : Window
         }
     }
 
-    private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass)
+    private void UpdateCenterModeVisual(ResolvedShellPalette p, bool isGlass, WindhawkOrbPalette? wp)
     {
         var mode = CurrentModeName();
-        var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : p.PrimaryText);
+        var fg = new SolidColorBrush(isGlass ? Microsoft.UI.Colors.White : (wp?.TextPrimary ?? p.PrimaryText));
+        var accent = wp is not null ? new SolidColorBrush(wp.Accent) : p.AccentBrush;
         var timerRunning = _islandService.TimerEngine.IsRunning;
 
         VitalsDotsGrid.Visibility = mode == "Vitals" ? Visibility.Visible : Visibility.Collapsed;
@@ -402,7 +448,7 @@ public sealed partial class TopLeftBarWindow : Window
                 {
                     var rem = _islandService.TimerEngine.CurrentDisplayTime;
                     OrbModeText.Text = rem.TotalMinutes >= 1 ? $"{Math.Ceiling(rem.TotalMinutes):0}m" : $"{Math.Ceiling(rem.TotalSeconds):0}";
-                    OrbModeText.Foreground = p.AccentBrush;
+                    OrbModeText.Foreground = accent;
                 }
                 else
                 {
@@ -413,7 +459,7 @@ public sealed partial class TopLeftBarWindow : Window
 
             case "AI":
                 OrbModeGlyph.Glyph = "\uE945"; // Sparkle / Quick AI Prompt
-                OrbModeGlyph.Foreground = p.AccentBrush;
+                OrbModeGlyph.Foreground = accent;
                 break;
 
             case "Snap":
@@ -425,7 +471,7 @@ public sealed partial class TopLeftBarWindow : Window
 
     private static PathGeometry BuildArcGeometry(double startDeg, double sweepDeg, double radius)
     {
-        const double center = 15.0;
+        const double center = 16.0;
         var clampedSweep = Math.Clamp(sweepDeg, 2.0, 359.0);
         var startRad = startDeg * Math.PI / 180.0;
         var endRad = (startDeg + clampedSweep) * Math.PI / 180.0;

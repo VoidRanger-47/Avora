@@ -93,8 +93,219 @@ internal sealed class ResolvedShellPalette
     public ElementTheme Theme => IsLight ? ElementTheme.Light : ElementTheme.Dark;
 }
 
+internal sealed class WindhawkOrbPalette
+{
+    public WindhawkOrbPalette(
+        string name,
+        bool isLight,
+        Color topBg,
+        Color bottomBg,
+        Color cardBg,
+        Color accent,
+        Color textPrimary,
+        Color textMuted,
+        int opacityPercent,
+        int scalePercent,
+        bool isLiquidGlassLook,
+        Color? flatBorderColor = null,
+        double flatBorderThickness = 0.0)
+    {
+        Name = name;
+        IsLight = isLight;
+        TopBg = topBg;
+        BottomBg = bottomBg;
+        CardBg = cardBg;
+        Accent = accent;
+        TextPrimary = textPrimary;
+        TextMuted = textMuted;
+        OpacityPercent = opacityPercent;
+        ScalePercent = scalePercent;
+        IsLiquidGlassLook = isLiquidGlassLook;
+        FlatBorderColor = flatBorderColor;
+        FlatBorderThickness = flatBorderThickness;
+    }
+
+    public string Name { get; }
+    public bool IsLight { get; }
+    public Color TopBg { get; }
+    public Color BottomBg { get; }
+    public Color CardBg { get; }
+    public Color Accent { get; }
+    public Color TextPrimary { get; }
+    public Color TextMuted { get; }
+    public int OpacityPercent { get; }
+    public int ScalePercent { get; }
+    public bool IsLiquidGlassLook { get; }
+    public Color? FlatBorderColor { get; }
+    public double FlatBorderThickness { get; }
+}
+
 internal static class ShellThemePalette
 {
+    private static readonly object LiteCacheLock = new();
+    private static DateTime _liteSettingsMtimeUtc = DateTime.MinValue;
+    private static WindhawkOrbPalette? _liteCachedPalette;
+
+    public static DateTime GetLiteSettingsMtimeUtc()
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AvoraIslandLite", "settings.ini");
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+        }
+        catch
+        {
+            return DateTime.MinValue;
+        }
+    }
+
+    /// <summary>
+    /// Reads the live active theme / look / opacity / scale from AvoraIslandLite's settings.ini
+    /// (timestamp-cached) so the left &amp; right orbs visually match the main Windhawk pill 1:1.
+    /// </summary>
+    public static WindhawkOrbPalette LoadWindhawkOrbPalette()
+    {
+        lock (LiteCacheLock)
+        {
+            var mtime = GetLiteSettingsMtimeUtc();
+            if (_liteCachedPalette is not null && mtime == _liteSettingsMtimeUtc)
+            {
+                return _liteCachedPalette;
+            }
+
+            var themeId = "Obsidian";
+            var lookId = "None";
+            var opacity = 96;
+            var scale = 100;
+
+            try
+            {
+                var path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AvoraIslandLite", "settings.ini");
+                if (File.Exists(path))
+                {
+                    foreach (var raw in File.ReadAllLines(path))
+                    {
+                        var eq = raw.IndexOf('=');
+                        if (eq <= 0) continue;
+                        var k = raw[..eq].Trim();
+                        var v = raw[(eq + 1)..].Trim();
+                        if (k.Equals("theme", StringComparison.OrdinalIgnoreCase)) themeId = v;
+                        else if (k.Equals("look", StringComparison.OrdinalIgnoreCase)) lookId = v;
+                        else if (k.Equals("opacity", StringComparison.OrdinalIgnoreCase) && int.TryParse(v, out var op)) opacity = Math.Clamp(op, 65, 100);
+                        else if (k.Equals("scale", StringComparison.OrdinalIgnoreCase) && int.TryParse(v, out var sc)) scale = Math.Clamp(sc, 70, 160);
+                    }
+                }
+            }
+            catch
+            {
+                // Fall back safely to default Obsidian palette.
+            }
+
+            _liteSettingsMtimeUtc = mtime;
+            _liteCachedPalette = BuildWindhawkOrbPalette(themeId, lookId, opacity, scale);
+            return _liteCachedPalette;
+        }
+    }
+
+    private static WindhawkOrbPalette BuildWindhawkOrbPalette(string themeId, string lookId, int opacity, int scale)
+    {
+        static Color Hex(int rgb) => Color.FromArgb(255, (byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
+
+        // Exact Drapeo/Studio look overrides when look != None
+        if (!lookId.Equals("None", StringComparison.OrdinalIgnoreCase))
+        {
+            if (lookId.Equals("Material", StringComparison.OrdinalIgnoreCase))
+                return new("Material", false, Hex(0x20261D), Hex(0x161B14), Hex(0x252C20), Hex(0xC8E6B0), Hex(0xEDF2E8), Hex(0x7F8F76), opacity, scale, false);
+            if (lookId.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
+                return new("Arcade", false, Hex(0x171D29), Hex(0x10141E), Hex(0x1B2230), Hex(0xFF6FA8), Hex(0xF8FAFC), Hex(0x8A9BB5), opacity, scale, false, Hex(0x050608), 1.6);
+            if (lookId.Equals("Windows11", StringComparison.OrdinalIgnoreCase))
+                return new("Mica Quiet", false, Hex(0x24252A), Hex(0x1B1C20), Hex(0x2C2D31), Hex(0x9DB2CE), Hex(0xF4F5F7), Hex(0x8C929E), opacity, scale, false);
+            if (lookId.Equals("Neo", StringComparison.OrdinalIgnoreCase))
+                return new("Neo", false, Hex(0x1A1B2A), Hex(0x13131F), Hex(0x1F2032), Hex(0x76A9FF), Hex(0xF4F4FF), Hex(0x8E8CB6), opacity, scale, false, Hex(0x050508), 1.6);
+            if (lookId.Equals("Monochrome", StringComparison.OrdinalIgnoreCase))
+                return new("Monochrome", false, Hex(0x0D0D10), Hex(0x050507), Hex(0x121215), Hex(0xD71921), Hex(0xF5F5F7), Hex(0x787882), opacity, scale, false);
+            if (lookId.Equals("Matte", StringComparison.OrdinalIgnoreCase))
+                return new("Matte", false, Hex(0x202227), Hex(0x17181C), Hex(0x25272C), Hex(0x7FA6FF), Hex(0xECEEF2), Hex(0x808694), opacity, scale, false);
+            if (lookId.Equals("LiquidGlass", StringComparison.OrdinalIgnoreCase))
+                return new("Liquid Glass", false, Hex(0x222634), Hex(0x161924), Hex(0x383E52), Hex(0xFFFFFF), Hex(0xFFFFFF), Hex(0xBAC2D8), opacity, scale, true);
+        }
+
+        // Exact 8 Windhawk Dynamic Island flat-material palettes (verbatim from src/AvoraIslandLite/ThemesAndState.cs)
+        return themeId.ToLowerInvariant() switch
+        {
+            "graphite" => new("Graphite", false, Hex(0x222326), Hex(0x16171A), Hex(0x2C2F36), Hex(0x8AB4F8), Hex(0xF3F4F6), Hex(0x7E8492), opacity, scale, false),
+            "slate" => new("Slate", false, Hex(0x1D2532), Hex(0x121822), Hex(0x273243), Hex(0x60A5FA), Hex(0xEEF4FF), Hex(0x7487A5), opacity, scale, false),
+            "nord" => new("Nord", false, Hex(0x2E3440), Hex(0x232831), Hex(0x3B4252), Hex(0x88C0D0), Hex(0xECEFF4), Hex(0x8C96A8), opacity, scale, false),
+            "evergreen" => new("Evergreen", false, Hex(0x15261F), Hex(0x0E1915), Hex(0x1E342B), Hex(0x52C992), Hex(0xECF7F1), Hex(0x6F8E7F), opacity, scale, false),
+            "espresso" => new("Espresso", false, Hex(0x261E19), Hex(0x18120F), Hex(0x332822), Hex(0xE29E63), Hex(0xF7EFE7), Hex(0x8F7C6C), opacity, scale, false),
+            "plum" => new("Plum", false, Hex(0x251C2B), Hex(0x18111D), Hex(0x32263B), Hex(0xC896F2), Hex(0xF5EFF9), Hex(0x8B799B), opacity, scale, false),
+            "porcelain" => new("Porcelain", true, Hex(0xF7F7FA), Hex(0xECECF2), Hex(0xE0E0EA), Hex(0x0A66D9), Hex(0x141519), Hex(0x707582), opacity, scale, false),
+            _ => new("Obsidian", false, Hex(0x141418), Hex(0x09090C), Hex(0x1E1E25), Hex(0xFF6B5E), Hex(0xF5F5F7), Hex(0x71717E), opacity, scale, false)
+        };
+    }
+
+    /// <summary>
+    /// Clean flat material matching the main Dynamic Island: soft downward depth shading,
+    /// soft drop shadow, subtle hover accent wash, and ZERO rim lighting or glossy glass rings.
+    /// </summary>
+    public static void ApplyWindhawkOrbAppearance(
+        Border capsule,
+        Border innerRing,
+        Border shadowOuter,
+        Border shadowInner,
+        FrameworkElement hoverGlow,
+        Ellipse? statusDot,
+        WindhawkOrbPalette wp,
+        bool isHovered = false)
+    {
+        var baseAlpha = (byte)Math.Clamp((int)Math.Round(wp.OpacityPercent * 2.55), 185, 255);
+        var topCol = Color.FromArgb(baseAlpha, wp.TopBg.R, wp.TopBg.G, wp.TopBg.B);
+        var botCol = Color.FromArgb(baseAlpha, wp.BottomBg.R, wp.BottomBg.G, wp.BottomBg.B);
+
+        capsule.Background = new LinearGradientBrush
+        {
+            StartPoint = new Point(0.5, 0.0),
+            EndPoint = new Point(0.5, 1.0),
+            GradientStops =
+            {
+                new GradientStop { Color = topCol, Offset = 0.0 },
+                new GradientStop { Color = botCol, Offset = 1.0 }
+            }
+        };
+
+        if (wp.FlatBorderColor is { } bc && wp.FlatBorderThickness > 0.1)
+        {
+            capsule.BorderBrush = new SolidColorBrush(bc);
+            capsule.BorderThickness = new Thickness(wp.FlatBorderThickness);
+        }
+        else
+        {
+            capsule.BorderBrush = null;
+            capsule.BorderThickness = new Thickness(0);
+        }
+
+        // Zero concentric inner glass ring in flat material mode
+        innerRing.Visibility = Visibility.Collapsed;
+
+        // Soft ambient drop shadow mirroring the main pill's floating depth
+        shadowOuter.Visibility = Visibility.Visible;
+        shadowInner.Visibility = Visibility.Visible;
+        shadowOuter.Background = new SolidColorBrush(Color.FromArgb(wp.IsLight ? (byte)28 : (byte)64, 0, 0, 0));
+        shadowInner.Background = new SolidColorBrush(Color.FromArgb(wp.IsLight ? (byte)40 : (byte)90, 0, 0, 0));
+
+        if (hoverGlow is Border glowBorder)
+        {
+            glowBorder.Background = new SolidColorBrush(Color.FromArgb(wp.IsLight ? (byte)26 : (byte)36, wp.Accent.R, wp.Accent.G, wp.Accent.B));
+            glowBorder.Opacity = isHovered ? 1.0 : 0.0;
+        }
+
+        if (statusDot is not null)
+        {
+            statusDot.Fill = new SolidColorBrush(wp.Accent);
+            statusDot.Stroke = new SolidColorBrush(Color.FromArgb(255, wp.BottomBg.R, wp.BottomBg.G, wp.BottomBg.B));
+        }
+    }
+
     public static ShellStylePreset DetectPreset(ThemeManifest? theme, ShellStylePreset? overridePreset = null)
     {
         if (overridePreset is { } explicitPreset)

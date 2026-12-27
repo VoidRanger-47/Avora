@@ -1,6 +1,8 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 using WinPersonalization.App.FloatingShell;
+using WinPersonalization.App.Helpers;
 using WinPersonalization.Core.Interfaces;
 using WinPersonalization.Core.Models;
 
@@ -83,8 +85,35 @@ public sealed class DesktopShellController : IDisposable
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowW(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect lpRect);
+
     public bool TryGetIslandBoundsPx(out int leftPx, out int rightPx, out int topPx, out double scale, out int compactHeightPx)
     {
+        // Prefer the real live AvoraIsland.exe (AvoraIslandLiteWnd) bounds so the companion orbs
+        // sit flush alongside the flat Windhawk pill with zero overlap!
+        var liteHwnd = FindWindowW("AvoraIslandLiteWnd", null);
+        if (liteHwnd != IntPtr.Zero && IsWindowVisible(liteHwnd) && GetWindowRect(liteHwnd, out var lr))
+        {
+            scale = WindowChromeUtility.GetScaleForWindow(liteHwnd, null);
+            var liteScale = scale * (ShellThemePalette.LoadWindhawkOrbPalette().ScalePercent / 100.0);
+            var shadowPadPx = (int)Math.Round(14.0 * liteScale);
+            leftPx = lr.Left + shadowPadPx;
+            rightPx = lr.Right - shadowPadPx;
+            topPx = lr.Top + shadowPadPx;
+            compactHeightPx = (int)Math.Round(36.0 * liteScale);
+            return rightPx > leftPx;
+        }
+
         leftPx = _islandLeftPx;
         rightPx = _islandRightPx;
         topPx = _islandTopPx;
