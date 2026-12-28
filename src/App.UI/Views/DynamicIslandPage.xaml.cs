@@ -675,6 +675,8 @@ public sealed partial class DynamicIslandPage : Page
 
     private const uint WM_APP_RELOAD_SETTINGS = 0x800E;
     private const uint WM_APP_GENIE_DEMO = 0x800F;
+    private const uint WM_APP_ALTTAB_DEMO = 0x8010;
+    private const uint WM_APP_DESKTOP_DEMO = 0x8011;
     private const int SW_SHOW = 5;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -697,6 +699,8 @@ public sealed partial class DynamicIslandPage : Page
         var tbOn = false;
         var hideReal = true;
         var zoom = true;
+        var altTabAnim = true;
+        var desktopAnim = true;
         var tbTheme = "MacOS";
         var minMode = "Genie";
         var drapeoLook = "None";
@@ -716,6 +720,8 @@ public sealed partial class DynamicIslandPage : Page
                         case "tb_on": tbOn = v == "1"; break;
                         case "tb_hide_real": hideReal = v != "0"; break;
                         case "tb_zoom": zoom = v != "0"; break;
+                        case "alttab_anim": altTabAnim = v != "0"; break;
+                        case "desktop_anim": desktopAnim = v != "0"; break;
                         case "tb_theme": tbTheme = v; break;
                         case "genie_mode": minMode = v; break;
                         case "look": drapeoLook = v; break;
@@ -728,6 +734,8 @@ public sealed partial class DynamicIslandPage : Page
         CustomTaskbarToggle.IsOn = tbOn;
         HideRealTaskbarToggle.IsOn = hideReal;
         DockZoomToggle.IsOn = zoom;
+        AltTabAnimToggle.IsOn = altTabAnim;
+        DesktopAnimToggle.IsOn = desktopAnim;
         SelectComboByContent(TaskbarThemeCombo, tbTheme);
         SelectComboByContent(MinimizeAnimCombo, minMode);
         SelectComboByContent(DrapeoLookCombo, drapeoLook);
@@ -757,6 +765,8 @@ public sealed partial class DynamicIslandPage : Page
             dict["tb_on"] = CustomTaskbarToggle.IsOn ? "1" : "0";
             dict["tb_hide_real"] = HideRealTaskbarToggle.IsOn ? "1" : "0";
             dict["tb_zoom"] = DockZoomToggle.IsOn ? "1" : "0";
+            dict["alttab_anim"] = AltTabAnimToggle.IsOn ? "1" : "0";
+            dict["desktop_anim"] = DesktopAnimToggle.IsOn ? "1" : "0";
             if (TaskbarThemeCombo.SelectedItem is ComboBoxItem { Content: string th }) dict["tb_theme"] = th;
             if (MinimizeAnimCombo.SelectedItem is ComboBoxItem { Content: string mm }) dict["genie_mode"] = mm;
             if (DrapeoLookCombo.SelectedItem is ComboBoxItem { Content: string lk }) dict["look"] = lk;
@@ -793,6 +803,15 @@ public sealed partial class DynamicIslandPage : Page
             : "Custom taskbar off — real Windows taskbar restored.";
     }
 
+    private void LiteSwitcherSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        SaveAndPushLiteTaskbarSettings(false);
+        StatusFooterText.Text = string.Format("Switchers updated — Alt+Tab: {0}, Desktop Slide: {1}.",
+            AltTabAnimToggle.IsOn ? "On" : "Off",
+            DesktopAnimToggle.IsOn ? "On" : "Off");
+    }
+
     private void LiteTaskbarCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _isBinding) return;
@@ -800,6 +819,21 @@ public sealed partial class DynamicIslandPage : Page
     }
 
     private async void PreviewGenie_Click(object sender, RoutedEventArgs e)
+    {
+        await TriggerLitePreviewAsync(WM_APP_GENIE_DEMO, "Playing Fluid Funnel minimize preview.");
+    }
+
+    private async void PreviewAltTab_Click(object sender, RoutedEventArgs e)
+    {
+        await TriggerLitePreviewAsync(WM_APP_ALTTAB_DEMO, "Playing animated Alt+Tab switcher preview.");
+    }
+
+    private async void PreviewDesktop_Click(object sender, RoutedEventArgs e)
+    {
+        await TriggerLitePreviewAsync(WM_APP_DESKTOP_DEMO, "Playing animated Desktop Switcher preview.");
+    }
+
+    private async Task TriggerLitePreviewAsync(uint msg, string status)
     {
         var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
         if (hwnd == IntPtr.Zero)
@@ -810,8 +844,8 @@ public sealed partial class DynamicIslandPage : Page
         }
         if (hwnd != IntPtr.Zero)
         {
-            PostMessageW(hwnd, WM_APP_GENIE_DEMO, IntPtr.Zero, IntPtr.Zero);
-            StatusFooterText.Text = "Playing macOS Genie minimize preview.";
+            PostMessageW(hwnd, msg, IntPtr.Zero, IntPtr.Zero);
+            StatusFooterText.Text = status;
         }
     }
 

@@ -84,6 +84,10 @@ namespace AvoraIslandLite
         private const uint CMD_KINETIC = 123;
         private const uint CMD_TASKBAR_TOG = 124;
         private const uint CMD_GENIE_DEMO = 125;
+        private const uint CMD_ALTTAB_TOG = 126;
+        private const uint CMD_DESKTOP_TOG = 127;
+        private const uint CMD_ALTTAB_DEMO = 128;
+        private const uint CMD_DESKTOP_DEMO = 129;
 
         private const uint CMD_THEME_BASE = 200;
         private const uint CMD_LOOK_BASE = 250;
@@ -112,6 +116,9 @@ namespace AvoraIslandLite
         private readonly KineticLyricsOverlay _kinetic = new KineticLyricsOverlay();
         private readonly GenieAnimator _genie = new GenieAnimator();
         private TaskbarStylerOverlay _taskbar;
+        private SwitcherHookManager _switcherHook;
+        private AltTabSwitcherOverlay _altTab;
+        private DesktopSwitcherOverlay _desktopSwitcher;
 
         private Native.WndProc _wndProcKeepAlive;
         private IntPtr _hwnd;
@@ -155,6 +162,8 @@ namespace AvoraIslandLite
         private DateTime _focusEndUtc;
         private bool _startKinetic;
         private bool _startGenieDemo;
+        private bool _startAltTabDemo;
+        private bool _startDesktopDemo;
 
         // Geometry constants (DIPs, scaled by ScalePercent)
         private const float ShadowPad = 14f;
@@ -177,6 +186,8 @@ namespace AvoraIslandLite
                     else if (args[i] == "--kinetic") { _tab = IslandTab.Media; _startKinetic = true; }
                     else if (args[i] == "--taskbar") { _settings.EnableStyledTaskbar = true; }
                     else if (args[i] == "--genie-demo") { _startGenieDemo = true; }
+                    else if (args[i] == "--alttab-demo") { _startAltTabDemo = true; }
+                    else if (args[i] == "--desktop-demo") { _startDesktopDemo = true; }
                     else if (args[i] == "--tb-theme" && i + 1 < args.Length)
                     {
                         TaskbarThemeId tt;
@@ -290,12 +301,19 @@ namespace AvoraIslandLite
             _genie.Start(_settings.MinimizeMode, _settings.GenieDurationMs, _taskbar.LocateTargetForWindow);
             _taskbar.ApplyVisibility();
 
+            _altTab = new AltTabSwitcherOverlay(_hwnd, _settings);
+            _desktopSwitcher = new DesktopSwitcherOverlay(_settings);
+            _switcherHook = new SwitcherHookManager(_hwnd, _settings, delegate { return _altTab != null && _altTab.IsActive; });
+            _switcherHook.Sync();
+
             if (_startKinetic)
             {
                 var pal = ThemePalette.Get(_settings.Theme);
                 _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, pal.Accent, null);
             }
             if (_startGenieDemo) _genie.PreviewDemo();
+            if (_startAltTabDemo) _altTab.PreviewDemo();
+            if (_startDesktopDemo) _desktopSwitcher.PreviewDemo();
             Native.TrimMemory();
 
             Native.MSG msg;
@@ -536,6 +554,13 @@ namespace AvoraIslandLite
                 case Native.WM_APP_COLLAPSE: SetExpanded(false); return IntPtr.Zero;
                 case Native.WM_APP_REFRESH: Native.TrimMemory(); RenderFrame(); return IntPtr.Zero;
                 case Native.WM_APP_GENIE_DEMO: _genie.PreviewDemo(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_DEMO: if (_altTab != null) _altTab.PreviewDemo(); return IntPtr.Zero;
+                case Native.WM_APP_DESKTOP_DEMO: if (_desktopSwitcher != null) _desktopSwitcher.PreviewDemo(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_STEP: if (_altTab != null) _altTab.OpenOrStep(wParam.ToInt32()); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_COMMIT: if (_altTab != null) _altTab.Commit(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_CANCEL: if (_altTab != null) _altTab.Cancel(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_THUMBS: if (_altTab != null) _altTab.ApplyReadyThumbnails(); return IntPtr.Zero;
+                case Native.WM_APP_DESKTOP_SWITCH: if (_desktopSwitcher != null) _desktopSwitcher.SwitchDesktop(wParam.ToInt32()); return IntPtr.Zero;
                 case Native.WM_APP_RELOAD_SETTINGS:
                     {
                         var fresh = IslandSettings.Load();
@@ -547,7 +572,11 @@ namespace AvoraIslandLite
                         _settings.TaskbarTheme = fresh.TaskbarTheme;
                         _settings.MinimizeMode = fresh.MinimizeMode;
                         _settings.GenieDurationMs = fresh.GenieDurationMs;
+                        _settings.EnableAltTabAnim = fresh.EnableAltTabAnim;
+                        _settings.EnableDesktopAnim = fresh.EnableDesktopAnim;
+                        _settings.SwitcherDurationMs = fresh.SwitcherDurationMs;
                         _genie.UpdateSettings(_settings.MinimizeMode, _settings.GenieDurationMs);
+                        if (_switcherHook != null) _switcherHook.Sync();
                         if (_taskbar != null) _taskbar.ApplyVisibility();
                         RenderFrame();
                         return IntPtr.Zero;
@@ -1116,6 +1145,10 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_KINETIC), "Kinetic lyrics (full screen)");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Custom Taskbar (15 themes)");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_GENIE_DEMO), "Preview Fluid Funnel minimize");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableAltTabAnim ? Native.MF_CHECKED : 0), new UIntPtr(CMD_ALTTAB_TOG), "Animated Alt+Tab switcher");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableDesktopAnim ? Native.MF_CHECKED : 0), new UIntPtr(CMD_DESKTOP_TOG), "Animated Desktop switcher");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_ALTTAB_DEMO), "Preview Alt+Tab switcher");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_DESKTOP_DEMO), "Preview Desktop switcher");
             IntPtr tbMenu = Native.CreatePopupMenu();
             for (int i = 0; i < TaskbarThemeSpec.All.Length; i++)
                 Native.AppendMenuW(tbMenu, Native.MF_STRING | (_settings.TaskbarTheme == (TaskbarThemeId)i ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TB_BASE + (uint)i), TaskbarThemeSpec.All[i].Name);
@@ -1218,6 +1251,10 @@ namespace AvoraIslandLite
             else if (cmd == CMD_KINETIC) { var sp = DrapeoStyleSpec.Get(_settings.Look); _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, sp != null ? sp.Accent : ThemePalette.Get(_settings.Theme).Accent, null); return; }
             else if (cmd == CMD_TASKBAR_TOG) { _settings.EnableStyledTaskbar = !_settings.EnableStyledTaskbar; _taskbar.ApplyVisibility(); }
             else if (cmd == CMD_GENIE_DEMO) { _genie.PreviewDemo(); return; }
+            else if (cmd == CMD_ALTTAB_TOG) { _settings.EnableAltTabAnim = !_settings.EnableAltTabAnim; if (_switcherHook != null) _switcherHook.Sync(); }
+            else if (cmd == CMD_DESKTOP_TOG) { _settings.EnableDesktopAnim = !_settings.EnableDesktopAnim; if (_switcherHook != null) _switcherHook.Sync(); }
+            else if (cmd == CMD_ALTTAB_DEMO) { if (_altTab != null) _altTab.PreviewDemo(); return; }
+            else if (cmd == CMD_DESKTOP_DEMO) { if (_desktopSwitcher != null) _desktopSwitcher.PreviewDemo(); return; }
             else if (cmd >= CMD_TB_BASE && cmd < CMD_TB_BASE + 15) { _settings.TaskbarTheme = (TaskbarThemeId)(cmd - CMD_TB_BASE); _settings.EnableStyledTaskbar = true; _taskbar.ApplyVisibility(); }
             else if (cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 8) { _settings.Look = (DrapeoLook)(cmd - CMD_LOOK_BASE); _tab = _settings.Look == DrapeoLook.None ? _tab : IslandTab.Dash; }
             else if (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8) { _settings.Look = DrapeoLook.None; _settings.Theme = (IslandThemeId)(cmd - CMD_THEME_BASE); }
@@ -1269,6 +1306,9 @@ namespace AvoraIslandLite
         {
             if (_animPeriodActive) { Native.timeEndPeriod(1); _animPeriodActive = false; }
             _kinetic.Close();
+            if (_switcherHook != null) { _switcherHook.Stop(); _switcherHook = null; }
+            if (_altTab != null) { _altTab.Dispose(); _altTab = null; }
+            if (_desktopSwitcher != null) { _desktopSwitcher.Dispose(); _desktopSwitcher = null; }
             if (_taskbar != null) { _taskbar.Dispose(); _taskbar = null; }
             _genie.Stop();
             if (_oldBmp != IntPtr.Zero && _memDc != IntPtr.Zero) Native.SelectObject(_memDc, _oldBmp);

@@ -62,6 +62,38 @@ namespace AvoraIslandLite
         public const int WM_APP_REFRESH = 0x800D;
         public const int WM_APP_RELOAD_SETTINGS = 0x800E;
         public const int WM_APP_GENIE_DEMO = 0x800F;
+        public const int WM_APP_ALTTAB_DEMO = 0x8010;
+        public const int WM_APP_DESKTOP_DEMO = 0x8011;
+        public const int WM_APP_ALTTAB_STEP = 0x8012;
+        public const int WM_APP_ALTTAB_COMMIT = 0x8013;
+        public const int WM_APP_ALTTAB_CANCEL = 0x8014;
+        public const int WM_APP_ALTTAB_THUMBS = 0x8015;
+        public const int WM_APP_DESKTOP_SWITCH = 0x8016;
+        public const int WM_KEYDOWN = 0x0100;
+        public const int WM_KEYUP = 0x0101;
+        public const int WM_SYSKEYDOWN = 0x0104;
+        public const int WM_SYSKEYUP = 0x0105;
+        public const int WH_KEYBOARD_LL = 13;
+        public const uint LLKHF_ALTDOWN = 0x20;
+        public const uint LLKHF_INJECTED = 0x10;
+        public const uint WDA_NONE = 0x00000000;
+        public const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+        public const int VK_TAB = 0x09;
+        public const int VK_RETURN = 0x0D;
+        public const int VK_SHIFT = 0x10;
+        public const int VK_CONTROL = 0x11;
+        public const int VK_MENU = 0x12;
+        public const int VK_ESCAPE = 0x1B;
+        public const int VK_LEFT = 0x25;
+        public const int VK_RIGHT = 0x27;
+        public const int VK_LWIN_INT = 0x5B;
+        public const int VK_RWIN_INT = 0x5C;
+        public const int VK_LSHIFT = 0xA0;
+        public const int VK_RSHIFT = 0xA1;
+        public const int VK_LCONTROL = 0xA2;
+        public const int VK_RCONTROL = 0xA3;
+        public const int VK_LMENU = 0xA4;
+        public const int VK_RMENU = 0xA5;
         public const int WM_SETCURSOR = 0x0020;
         public const int WM_MOUSEACTIVATE = 0x0021;
         public const int WM_DISPLAYCHANGE = 0x007E;
@@ -131,6 +163,17 @@ namespace AvoraIslandLite
         public delegate IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
         public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
         public delegate void WinEventDelegate(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+        public delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KBDLLHOOKSTRUCT
+        {
+            public uint vkCode;
+            public uint scanCode;
+            public uint flags;
+            public uint time;
+            public UIntPtr dwExtraInfo;
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         public struct APPBARDATA
@@ -445,6 +488,11 @@ namespace AvoraIslandLite
         // Taskbar Styler / Genie Minimize APIs
         [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmod, WinEventDelegate proc, uint idProcess, uint idThread, uint dwFlags);
         [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hHook);
+        [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookExW(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll", SetLastError = true)] public static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+        [DllImport("user32.dll")] public static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
         [DllImport("user32.dll")] public static extern IntPtr GetWindowDC(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);

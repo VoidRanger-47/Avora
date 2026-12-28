@@ -383,6 +383,9 @@ namespace AvoraIslandLite
         public TaskbarThemeId TaskbarTheme = TaskbarThemeId.MacOS;
         public MinimizeAnimMode MinimizeMode = MinimizeAnimMode.Genie;
         public int GenieDurationMs = 500;
+        public bool EnableAltTabAnim = true;
+        public bool EnableDesktopAnim = true;
+        public int SwitcherDurationMs = 260;
         public List<TaskEntry> Tasks = new List<TaskEntry>();
         public List<string> FileTray = new List<string>();
 
@@ -474,6 +477,12 @@ namespace AvoraIslandLite
                             int gm;
                             if (int.TryParse(v, out gm)) s.GenieDurationMs = Math.Max(180, Math.Min(900, gm));
                             break;
+                        case "alttab_anim": s.EnableAltTabAnim = v != "0"; break;
+                        case "desktop_anim": s.EnableDesktopAnim = v != "0"; break;
+                        case "switcher_ms":
+                            int sm;
+                            if (int.TryParse(v, out sm)) s.SwitcherDurationMs = Math.Max(140, Math.Min(600, sm));
+                            break;
                         case "task":
                             if (v.Length > 2 && s.Tasks.Count < 16)
                                 s.Tasks.Add(new TaskEntry { Done = v.StartsWith("1|"), Text = v.Substring(2) });
@@ -533,6 +542,9 @@ namespace AvoraIslandLite
                 sb.AppendLine("tb_theme=" + TaskbarTheme);
                 sb.AppendLine("genie_mode=" + MinimizeMode);
                 sb.AppendLine("genie_ms=" + GenieDurationMs);
+                sb.AppendLine("alttab_anim=" + (EnableAltTabAnim ? "1" : "0"));
+                sb.AppendLine("desktop_anim=" + (EnableDesktopAnim ? "1" : "0"));
+                sb.AppendLine("switcher_ms=" + SwitcherDurationMs);
                 foreach (var tk in Tasks) sb.AppendLine("task=" + (tk.Done ? "1|" : "0|") + tk.Text);
                 foreach (var f in FileTray) sb.AppendLine("file=" + f);
                 File.WriteAllText(SettingsPath, sb.ToString(), Encoding.UTF8);
