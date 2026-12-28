@@ -315,6 +315,20 @@ namespace AvoraIslandLite
             _dockHwnd = dockHwnd;
         }
 
+        private static void SuppressAllOpenWindows()
+        {
+            try
+            {
+                Native.EnumWindows(delegate (IntPtr h, IntPtr l)
+                {
+                    if (IsCapturableAppWindow(h))
+                        SuppressWindowDwmTransition(h);
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+        }
+
         public void Start(MinimizeAnimMode mode, int durationMs, Func<IntPtr, Point> targetLocator)
         {
             _mode = mode;
@@ -323,6 +337,7 @@ namespace AvoraIslandLite
             Native.QueryPerformanceFrequency(out _qpcFreq);
             EnsureWindow();
             ApplySystemMinimizeSuppression(mode != MinimizeAnimMode.Off);
+            if (mode != MinimizeAnimMode.Off) SuppressAllOpenWindows();
             SetPreCaptureTimer(mode != MinimizeAnimMode.Off);
             if (_hHook == IntPtr.Zero)
             {
@@ -342,6 +357,7 @@ namespace AvoraIslandLite
             _mode = mode;
             _durationMs = durationMs;
             ApplySystemMinimizeSuppression(mode != MinimizeAnimMode.Off);
+            if (mode != MinimizeAnimMode.Off) SuppressAllOpenWindows();
             SetPreCaptureTimer(mode != MinimizeAnimMode.Off);
         }
 
