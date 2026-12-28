@@ -62,6 +62,7 @@ public sealed partial class TopLeftBarWindow : Window
         _islandService = islandService;
 
         InitializeComponent();
+        Title = "AvoraLeftOrb";
 
         _hwnd = WindowNative.GetWindowHandle(this);
         WindowChromeUtility.ConfigureFloatingToolWindow(AppWindow, _hwnd, isAlwaysOnTop: true);
@@ -275,6 +276,8 @@ public sealed partial class TopLeftBarWindow : Window
 
         var x = Math.Max(work.X + (int)Math.Round(4 * scale) - padX, visibleLeft - gapPx - orbPx - padX);
         var y = Math.Max(work.Y - padY, visibleY - padY);
+        if (AppWindow.Position.X == x && AppWindow.Position.Y == y && AppWindow.Size.Width == winW && AppWindow.Size.Height == winH)
+            return;
         AppWindow.MoveAndResize(new RectInt32(x, y, winW, winH));
     }
 

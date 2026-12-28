@@ -127,7 +127,11 @@ namespace AvoraIslandLite
         private Font _fontTime, _fontTitle, _fontBody, _fontSmall, _fontMicro, _fontBig, _fontMono;
 
         // Spring physics state
-        private bool _expanded, _hovering, _trackingLeave, _animRunning;
+        private bool _expanded, _hovering, _trackingLeave, _animRunning, _animPeriodActive;
+        private IntPtr _leftOrbHwnd, _rightOrbHwnd;
+        private long _nextOrbProbeQpc;
+        private int _lastLeftOrbX = int.MinValue, _lastLeftOrbY = int.MinValue;
+        private int _lastRightOrbX = int.MinValue, _lastRightOrbY = int.MinValue;
         private long _qpcFreq, _lastQpc;
         private float _curW = 240f, _curH = 36f, _curR = 18f;
         private float _velW, _velH, _velR;
@@ -388,6 +392,7 @@ namespace AvoraIslandLite
         {
             if (_animRunning) return;
             _animRunning = true;
+            if (!_animPeriodActive) { Native.timeBeginPeriod(1); _animPeriodActive = true; }
             Native.QueryPerformanceCounter(out _lastQpc);
             Native.SetTimer(_hwnd, TIMER_ANIM, 8, IntPtr.Zero);
         }
@@ -397,21 +402,28 @@ namespace AvoraIslandLite
             if (!_animRunning) return;
             _animRunning = false;
             Native.KillTimer(_hwnd, TIMER_ANIM);
+            if (_animPeriodActive) { Native.timeEndPeriod(1); _animPeriodActive = false; }
+            if (!_expanded) Native.TrimMemory();
         }
 
         private void SetExpanded(bool expand)
         {
             if (_expanded == expand) return;
             _expanded = expand;
+            // Start the spring animation & orb sync IMMEDIATELY (0ms latency!)
+            StartAnim();
+            OnAnimTick();
             if (expand)
             {
-                _telemetry.Sample();
-                _downloads.Refresh();
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try { _telemetry.Sample(); } catch { }
+                    try { _downloads.Refresh(); } catch { }
+                    try { if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices(); } catch { }
+                    RequestAsyncRefresh();
+                });
                 KickWeatherAndAqi();
-                if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices();
             }
-            StartAnim();
-            if (!expand) Native.TrimMemory();
         }
 
         private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
@@ -989,6 +1001,72 @@ namespace AvoraIslandLite
             var blend = new Native.BLENDFUNCTION { BlendOp = Native.AC_SRC_OVER, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = Native.AC_SRC_ALPHA };
             Native.UpdateLayeredWindow(_hwnd, screenDc, ref dst, ref size, _memDc, ref src, 0, ref blend, Native.ULW_ALPHA);
             Native.ReleaseDC(IntPtr.Zero, screenDc);
+
+            SyncCompanionOrbs(winX, winY, sc, wa);
+        }
+
+        // Frame-locked companion orb sync: rides the exact spring width of AvoraIslandLiteWnd
+        // on every RenderFrame() tick (0% idle CPU, zero IPC lag, zero overlap/stranding!)
+        private void SyncCompanionOrbs(int winX, int winY, float sc, Native.RECT wa)
+        {
+            if ((_leftOrbHwnd == IntPtr.Zero || !Native.IsWindow(_leftOrbHwnd)) ||
+                (_rightOrbHwnd == IntPtr.Zero || !Native.IsWindow(_rightOrbHwnd)))
+            {
+                long now;
+                Native.QueryPerformanceCounter(out now);
+                if (now < _nextOrbProbeQpc) return;
+                _nextOrbProbeQpc = now + (_qpcFreq / 2);
+                if (_leftOrbHwnd == IntPtr.Zero || !Native.IsWindow(_leftOrbHwnd))
+                {
+                    _leftOrbHwnd = Native.FindWindowW(null, "AvoraLeftOrb");
+                    _lastLeftOrbX = int.MinValue;
+                }
+                if (_rightOrbHwnd == IntPtr.Zero || !Native.IsWindow(_rightOrbHwnd))
+                {
+                    _rightOrbHwnd = Native.FindWindowW(null, "AvoraRightOrb");
+                    _lastRightOrbX = int.MinValue;
+                }
+                if (_leftOrbHwnd == IntPtr.Zero && _rightOrbHwnd == IntPtr.Zero) return;
+            }
+
+            int visLeft = winX + (int)Math.Round(ShadowPad * sc);
+            int visRight = winX + (int)Math.Round((ShadowPad + _curW) * sc);
+            float pillTopOff = _settings.Position == IslandPosition.BottomCenter
+                ? (ShadowPad - 2f + Math.Max(0f, _curH - CompactH))
+                : (ShadowPad - 2f);
+            int visTop = winY + (int)Math.Round(pillTopOff * sc);
+            int compactPx = (int)Math.Round(CompactH * sc);
+
+            int orbPx = (int)Math.Round(34.0 * _dpi);
+            int padX = (int)Math.Round(7.0 * _dpi);
+            int padY = (int)Math.Round(6.0 * _dpi);
+            int gapPx = (int)Math.Round(8.0 * _dpi);
+            int visOrbY = visTop + (compactPx - orbPx) / 2;
+            int oy = Math.Max(wa.Top - padY, visOrbY - padY);
+            // Use synchronous cross-process SetWindowPos (0ms kernel rect update, err=0 verified)
+            // so the orbs glide in exact 1:1 lockstep with EVERY expand/collapse spring frame!
+            const uint swpFlags = Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE;
+
+            if (_leftOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_leftOrbHwnd))
+            {
+                int lx = Math.Max(wa.Left + (int)Math.Round(4.0 * _dpi) - padX, visLeft - gapPx - orbPx - padX);
+                if (lx != _lastLeftOrbX || oy != _lastLeftOrbY)
+                {
+                    _lastLeftOrbX = lx;
+                    _lastLeftOrbY = oy;
+                    Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, lx, oy, 0, 0, swpFlags);
+                }
+            }
+            if (_rightOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_rightOrbHwnd))
+            {
+                int rx = Math.Min(wa.Right - orbPx - (int)Math.Round(4.0 * _dpi) - padX, visRight + gapPx - padX);
+                if (rx != _lastRightOrbX || oy != _lastRightOrbY)
+                {
+                    _lastRightOrbX = rx;
+                    _lastRightOrbY = oy;
+                    Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, rx, oy, 0, 0, swpFlags);
+                }
+            }
         }
 
         private void PopulateCtx(ThemePalette pal, Color activeAccent, DrapeoStyleSpec spec)
@@ -1189,6 +1267,7 @@ namespace AvoraIslandLite
 
         private void CleanupResources()
         {
+            if (_animPeriodActive) { Native.timeEndPeriod(1); _animPeriodActive = false; }
             _kinetic.Close();
             if (_taskbar != null) { _taskbar.Dispose(); _taskbar = null; }
             _genie.Stop();

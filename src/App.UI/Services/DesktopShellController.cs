@@ -107,9 +107,10 @@ public sealed class DesktopShellController : IDisposable
             scale = WindowChromeUtility.GetScaleForWindow(liteHwnd, null);
             var liteScale = scale * (ShellThemePalette.LoadWindhawkOrbPalette().ScalePercent / 100.0);
             var shadowPadPx = (int)Math.Round(14.0 * liteScale);
+            var topPadPx = (int)Math.Round(12.0 * liteScale); // matches ShadowPad - 2f in AvoraIslandApp.cs
             leftPx = lr.Left + shadowPadPx;
             rightPx = lr.Right - shadowPadPx;
-            topPx = lr.Top + shadowPadPx;
+            topPx = lr.Top + topPadPx;
             compactHeightPx = (int)Math.Round(36.0 * liteScale);
             return rightPx > leftPx;
         }
