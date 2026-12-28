@@ -1,3 +1,7 @@
 name = "avora"
-pages_build_output_dir = "website"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-12-28"
+
+[assets]
+directory = "./website"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
