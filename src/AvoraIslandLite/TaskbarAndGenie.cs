@@ -143,17 +143,27 @@ namespace AvoraIslandLite
             public Rectangle Rect;
             public long CapturedQpc;
             public bool IsStale;
+            public bool IsProvisional; // Low-detail launch shell (e.g. WinUI/Electron before child UI paints)
         }
 
         private const string ClsName = "AvoraGenieWnd";
         private static readonly IntPtr TIMER_PRECAPTURE = new IntPtr(10);
         private const int MaxCachedSnaps = 16;
 
+        private struct HiddenAlphaState
+        {
+            public int OrigEx;
+            public bool WasLayered;
+            public uint OrigKey;
+            public byte OrigAlpha;
+            public uint OrigFlags;
+        }
+
         private static readonly float[] CurveLut = BuildCurveLut();
         private static int _savedMinAnimate = -1;
         private static bool _minAnimSuppressed;
         private static readonly HashSet<IntPtr> _dwmSuppressedWindows = new HashSet<IntPtr>();
-        private static readonly Dictionary<IntPtr, int> _hiddenAlphaWindows = new Dictionary<IntPtr, int>();
+        private static readonly Dictionary<IntPtr, HiddenAlphaState> _hiddenAlphaWindows = new Dictionary<IntPtr, HiddenAlphaState>();
         private static readonly object _dwmLock = new object();
 
         private static float[] BuildCurveLut()
@@ -281,18 +291,36 @@ namespace AvoraIslandLite
 
         private static void HideWindowFully(IntPtr hwnd)
         {
-            if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd)) return;
+            if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd) || Native.IsOwnProcessWindow(hwnd)) return;
             try
             {
                 int origEx = Native.GetWindowLongW(hwnd, Native.GWL_EXSTYLE);
-                // Do not mutate windows that already manage their own layered/per-pixel alpha!
-                if ((origEx & (int)Native.WS_EX_LAYERED) != 0) return;
+                bool wasLayered = (origEx & (int)Native.WS_EX_LAYERED) != 0;
+                uint origKey = 0, origFlags = Native.LWA_ALPHA;
+                byte origAlpha = 255;
+                if (wasLayered)
+                {
+                    // Only mutate already-layered windows that use LWA_ALPHA (never per-pixel UpdateLayeredWindow!)
+                    if (!Native.GetLayeredWindowAttributes(hwnd, out origKey, out origAlpha, out origFlags) ||
+                        (origFlags & Native.LWA_ALPHA) == 0)
+                        return;
+                }
                 lock (_dwmLock)
                 {
                     if (!_hiddenAlphaWindows.ContainsKey(hwnd))
-                        _hiddenAlphaWindows[hwnd] = origEx;
+                    {
+                        _hiddenAlphaWindows[hwnd] = new HiddenAlphaState
+                        {
+                            OrigEx = origEx,
+                            WasLayered = wasLayered,
+                            OrigKey = origKey,
+                            OrigAlpha = origAlpha,
+                            OrigFlags = origFlags
+                        };
+                    }
                 }
-                Native.SetWindowLongW(hwnd, Native.GWL_EXSTYLE, origEx | (int)Native.WS_EX_LAYERED);
+                if (!wasLayered)
+                    Native.SetWindowLongW(hwnd, Native.GWL_EXSTYLE, origEx | (int)Native.WS_EX_LAYERED);
                 Native.SetLayeredWindowAttributes(hwnd, 0, 0, Native.LWA_ALPHA);
             }
             catch { }
@@ -301,11 +329,11 @@ namespace AvoraIslandLite
         private static void RestoreWindowFully(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero) return;
-            int origEx;
+            HiddenAlphaState st;
             bool found;
             lock (_dwmLock)
             {
-                found = _hiddenAlphaWindows.TryGetValue(hwnd, out origEx);
+                found = _hiddenAlphaWindows.TryGetValue(hwnd, out st);
                 if (found) _hiddenAlphaWindows.Remove(hwnd);
             }
             if (!found) return;
@@ -313,8 +341,13 @@ namespace AvoraIslandLite
             {
                 if (Native.IsWindow(hwnd))
                 {
-                    Native.SetLayeredWindowAttributes(hwnd, 0, 255, Native.LWA_ALPHA);
-                    Native.SetWindowLongW(hwnd, Native.GWL_EXSTYLE, origEx);
+                    if (st.WasLayered)
+                        Native.SetLayeredWindowAttributes(hwnd, st.OrigKey, st.OrigAlpha, st.OrigFlags);
+                    else
+                    {
+                        Native.SetLayeredWindowAttributes(hwnd, 0, 255, Native.LWA_ALPHA);
+                        Native.SetWindowLongW(hwnd, Native.GWL_EXSTYLE, st.OrigEx);
+                    }
                 }
             }
             catch { }
@@ -322,11 +355,11 @@ namespace AvoraIslandLite
 
         private static void RestoreAllHiddenAlphaWindows()
         {
-            KeyValuePair<IntPtr, int>[] items;
+            KeyValuePair<IntPtr, HiddenAlphaState>[] items;
             lock (_dwmLock)
             {
                 if (_hiddenAlphaWindows.Count == 0) return;
-                items = new KeyValuePair<IntPtr, int>[_hiddenAlphaWindows.Count];
+                items = new KeyValuePair<IntPtr, HiddenAlphaState>[_hiddenAlphaWindows.Count];
                 int i = 0;
                 foreach (var kv in _hiddenAlphaWindows) items[i++] = kv;
                 _hiddenAlphaWindows.Clear();
@@ -336,10 +369,16 @@ namespace AvoraIslandLite
                 try
                 {
                     IntPtr h = items[i].Key;
+                    HiddenAlphaState st = items[i].Value;
                     if (Native.IsWindow(h))
                     {
-                        Native.SetLayeredWindowAttributes(h, 0, 255, Native.LWA_ALPHA);
-                        Native.SetWindowLongW(h, Native.GWL_EXSTYLE, items[i].Value);
+                        if (st.WasLayered)
+                            Native.SetLayeredWindowAttributes(h, st.OrigKey, st.OrigAlpha, st.OrigFlags);
+                        else
+                        {
+                            Native.SetLayeredWindowAttributes(h, 0, 255, Native.LWA_ALPHA);
+                            Native.SetWindowLongW(h, Native.GWL_EXSTYLE, st.OrigEx);
+                        }
                     }
                 }
                 catch { }
@@ -431,77 +470,105 @@ namespace AvoraIslandLite
             if (_mode == MinimizeAnimMode.Off || idObj != 0 || idChild != 0 || hwnd == IntPtr.Zero || hwnd == _hwndOverlay) return;
             if (_running || _inLoop) return;
             if (IsEventSuppressed(_suppressLocUntil, hwnd)) return;
-            if (Native.IsIconic(hwnd) || !IsCapturableAppWindow(hwnd)) return;
 
+            bool prevZoom;
+            if (_zoomState.TryGetValue(hwnd, out prevZoom))
+            {
+                if (Native.IsIconic(hwnd)) return;
+                bool zNow = Native.IsZoomed(hwnd);
+                if (zNow == prevZoom)
+                {
+                    Rectangle curRc;
+                    if (TryGetVisualBounds(hwnd, out curRc))
+                    {
+                        _lastBounds[hwnd] = curRc;
+                        if (!zNow) _normalRects[hwnd] = curRc;
+                    }
+                    return;
+                }
+
+                // Hide real window FIRST (<0.1ms) before any extra bounds/DWM queries so
+                // the resized app background never flashes before the morph starts!
+                HideWindowFully(hwnd);
+                PlayZoomMorph(hwnd, zNow);
+                return;
+            }
+
+            if (Native.IsIconic(hwnd) || !IsCapturableAppWindow(hwnd)) return;
             bool nowZoom = Native.IsZoomed(hwnd);
             Rectangle newRect;
             if (!TryGetVisualBounds(hwnd, out newRect)) return;
-
-            bool prevZoom;
-            if (!_zoomState.TryGetValue(hwnd, out prevZoom))
-            {
-                _zoomState[hwnd] = nowZoom;
-                _lastBounds[hwnd] = newRect;
-                if (!nowZoom) _normalRects[hwnd] = newRect;
-                return;
-            }
-
-            if (nowZoom == prevZoom)
-            {
-                _lastBounds[hwnd] = newRect;
-                if (!nowZoom) _normalRects[hwnd] = newRect;
-                return;
-            }
-
-            // Genuine Maximize (false -> true) or Unmaximize / Restore-Down (true -> false) transition!
-            Rectangle oldRect;
-            if (!_lastBounds.TryGetValue(hwnd, out oldRect) ||
-                (Math.Abs(oldRect.Width - newRect.Width) <= 40 && Math.Abs(oldRect.Height - newRect.Height) <= 40))
-            {
-                if (nowZoom)
-                {
-                    if (!_normalRects.TryGetValue(hwnd, out oldRect))
-                    {
-                        var wp = new Native.WINDOWPLACEMENT();
-                        wp.length = (uint)Marshal.SizeOf(typeof(Native.WINDOWPLACEMENT));
-                        if (Native.GetWindowPlacement(hwnd, ref wp))
-                        {
-                            var nr = wp.rcNormalPosition;
-                            oldRect = new Rectangle(nr.Left, nr.Top, nr.Right - nr.Left, nr.Bottom - nr.Top);
-                        }
-                    }
-                }
-            }
-
             _zoomState[hwnd] = nowZoom;
             _lastBounds[hwnd] = newRect;
             if (!nowZoom) _normalRects[hwnd] = newRect;
+        }
 
-            if (oldRect.Width < 120 || oldRect.Height < 80) return;
-            if (Math.Abs(oldRect.Width - newRect.Width) <= 40 && Math.Abs(oldRect.Height - newRect.Height) <= 40) return;
-
+        private void PlayZoomMorph(IntPtr hwnd, bool nowZoom)
+        {
             try
             {
+                Rectangle newRect;
+                if (!TryGetVisualBounds(hwnd, out newRect))
+                {
+                    RestoreWindowFully(hwnd);
+                    return;
+                }
+
+                Rectangle oldRect;
+                if (!_lastBounds.TryGetValue(hwnd, out oldRect) ||
+                    (Math.Abs(oldRect.Width - newRect.Width) <= 40 && Math.Abs(oldRect.Height - newRect.Height) <= 40))
+                {
+                    if (nowZoom)
+                    {
+                        if (!_normalRects.TryGetValue(hwnd, out oldRect))
+                        {
+                            var wp = new Native.WINDOWPLACEMENT();
+                            wp.length = (uint)Marshal.SizeOf(typeof(Native.WINDOWPLACEMENT));
+                            if (Native.GetWindowPlacement(hwnd, ref wp))
+                            {
+                                var nr = wp.rcNormalPosition;
+                                oldRect = new Rectangle(nr.Left, nr.Top, nr.Right - nr.Left, nr.Bottom - nr.Top);
+                            }
+                        }
+                    }
+                }
+
+                _zoomState[hwnd] = nowZoom;
+                _lastBounds[hwnd] = newRect;
+                if (!nowZoom) _normalRects[hwnd] = newRect;
+
+                if (oldRect.Width < 120 || oldRect.Height < 80 ||
+                    (Math.Abs(oldRect.Width - newRect.Width) <= 40 && Math.Abs(oldRect.Height - newRect.Height) <= 40))
+                {
+                    RestoreWindowFully(hwnd);
+                    return;
+                }
+
                 SuppressWindowDwmTransition(hwnd);
                 SuppressEvent(_suppressLocUntil, hwnd, 450);
 
-                // Hide immediately so destination frame doesn't flash 1 frame before morphing,
-                // then wait 1 V-Sync so child controls finish re-layout/repaint at the new size!
-                HideWindowFully(hwnd);
-                Native.DwmFlush();
+                // Prefer a crisp, rich pre-transition cached snapshot at 0ms — eliminates both
+                // the ~100ms DwmFlush+PrintWindow disappear gap AND capturing an unpainted app bg!
                 int sw = 0, sh = 0;
-                int[] px = CaptureWindowPixels(hwnd, newRect.Left, newRect.Top, newRect.Width, newRect.Height, 1080, false, out sw, out sh);
-                if (px != null)
+                int[] px = null;
+                CachedWinSnap cached;
+                bool hasRichCached = _snaps.TryGetValue(hwnd, out cached) && cached != null && cached.Pixels != null &&
+                    !cached.IsProvisional && HasValidInteriorPixels(cached.Pixels, cached.W, cached.H);
+                if (hasRichCached)
                 {
-                    CachePixels(hwnd, px, sw, sh, newRect);
+                    px = cached.Pixels;
+                    sw = cached.W;
+                    sh = cached.H;
+                    cached.IsStale = true; // Refresh post-morph snapshot on next TickPreCapture!
                 }
                 else
                 {
-                    CachedWinSnap cached;
-                    if (_snaps.TryGetValue(hwnd, out cached) && cached != null && cached.Pixels != null)
-                    {
-                        px = cached.Pixels; sw = cached.W; sh = cached.H;
-                    }
+                    // Avoid stalling or morphing a half-painted shell frame when no rich snapshot exists
+                    px = CaptureWindowPixels(hwnd, newRect.Left, newRect.Top, newRect.Width, newRect.Height, 1080, false, out sw, out sh);
+                    if (px != null && !IsLowDetailShellFrame(px, sw, sh))
+                        CachePixels(hwnd, px, sw, sh, newRect);
+                    else
+                        px = null;
                 }
 
                 if (px == null)
@@ -514,7 +581,7 @@ namespace AvoraIslandLite
                 Point centerPt = new Point(newRect.Left + newRect.Width / 2, newRect.Top + newRect.Height / 2);
                 QueueOrPlay(
                     px, sw, sh, oldRect, newRect, centerPt, false, true, 220,
-                    delegate { RestoreWindowFully(morphHwnd); }, 0.88f, null);
+                    delegate { RestoreWindowFully(morphHwnd); }, 0.92f, null);
             }
             catch
             {
@@ -534,6 +601,8 @@ namespace AvoraIslandLite
             {
                 SuppressAllOpenWindows();
                 WarmInitialSnapshots();
+                int warmBands = Math.Min(8, Math.Max(2, Environment.ProcessorCount));
+                Parallel.For(0, warmBands, delegate (int _) { });
             }
             SetPreCaptureTimer(mode != MinimizeAnimMode.Off);
             if (_hHook == IntPtr.Zero)
@@ -580,6 +649,8 @@ namespace AvoraIslandLite
             {
                 SuppressAllOpenWindows();
                 WarmInitialSnapshots();
+                int warmBands = Math.Min(8, Math.Max(2, Environment.ProcessorCount));
+                Parallel.For(0, warmBands, delegate (int _) { });
             }
             SetPreCaptureTimer(mode != MinimizeAnimMode.Off);
         }
@@ -639,7 +710,7 @@ namespace AvoraIslandLite
         private bool HasFreshSnap(IntPtr hwnd, int maxAgeMs)
         {
             CachedWinSnap s;
-            if (!_snaps.TryGetValue(hwnd, out s) || s == null || s.Pixels == null || s.IsStale) return false;
+            if (!_snaps.TryGetValue(hwnd, out s) || s == null || s.Pixels == null || s.IsStale || s.IsProvisional) return false;
             long now;
             Native.QueryPerformanceCounter(out now);
             return (now - s.CapturedQpc) <= (_qpcFreq * maxAgeMs / 1000);
@@ -652,11 +723,19 @@ namespace AvoraIslandLite
             int sw, sh;
             int[] px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, maxW, allowScreenFallback, out sw, out sh);
             if (px == null) return false;
+            bool isProv = IsLowDetailShellFrame(px, sw, sh);
             CachedWinSnap existing;
-            if (_snaps.TryGetValue(hwnd, out existing) && existing != null && existing.Pixels != null &&
-                !HasValidInteriorPixels(px, sw, sh) && HasValidInteriorPixels(existing.Pixels, existing.W, existing.H))
-                return false;
+            if (_snaps.TryGetValue(hwnd, out existing) && existing != null && existing.Pixels != null)
+            {
+                // Never overwrite a valid rich snapshot with a black-client or empty-shell launch frame!
+                if (!HasValidInteriorPixels(px, sw, sh) && HasValidInteriorPixels(existing.Pixels, existing.W, existing.H))
+                    return false;
+                if (isProv && !existing.IsProvisional && Math.Abs(existing.Rect.Width - rc.Width) <= 16 && Math.Abs(existing.Rect.Height - rc.Height) <= 16)
+                    return false;
+            }
             CachePixels(hwnd, px, sw, sh, rc);
+            CachedWinSnap saved;
+            if (_snaps.TryGetValue(hwnd, out saved) && saved != null) saved.IsProvisional = isProv;
             return true;
         }
 
@@ -703,7 +782,7 @@ namespace AvoraIslandLite
                 Rectangle rc;
                 if (TryGetVisualBounds(fg, out rc))
                 {
-                    bool needSnap = (fg != _lastFgSnapped) || !HasFreshSnap(fg, 4000);
+                    bool needSnap = (fg != _lastFgSnapped) || !HasFreshSnap(fg, 800);
                     if (!needSnap)
                     {
                         Native.POINT pt;
@@ -1225,6 +1304,39 @@ namespace AvoraIslandLite
             return new Point(wa.Left + (wa.Right - wa.Left) / 2, wa.Bottom - 24);
         }
 
+        private static bool IsLowDetailShellFrame(int[] buf, int w, int h)
+        {
+            // Detect unpainted WinUI 3 / Electron / Chromium launch shells (flat background + icon/buttons,
+            // zero tabs/toolbar/text). Count distinct RGB colors in the upper chrome strip (y = 6..100px).
+            if (buf == null || buf.Length == 0 || w < 160 || h < 120) return true;
+            int yEnd = Math.Min(h - 1, Math.Max(72, (h * 20) / 100));
+            int xEnd = Math.Min(w - 1, (w * 65) / 100);
+            int[] seen = new int[16];
+            int count = 0;
+            int yStep = Math.Max(2, (yEnd - 6) / 18);
+            int xStep = Math.Max(4, (xEnd - 44) / 28);
+            for (int y = 6; y < yEnd; y += yStep)
+            {
+                int row = y * w;
+                for (int x = 44; x < xEnd; x += xStep)
+                {
+                    // Quantize slightly (4 bits per channel? No, keep 6 bits to ignore 1-LSB dithering)
+                    int c = buf[row + x] & 0x00FCFCFC;
+                    bool found = false;
+                    for (int k = 0; k < count; k++)
+                    {
+                        if (seen[k] == c) { found = true; break; }
+                    }
+                    if (!found)
+                    {
+                        seen[count++] = c;
+                        if (count >= 7) return false;
+                    }
+                }
+            }
+            return count <= 6;
+        }
+
         private static bool HasValidInteriorPixels(int[] buf, int w, int h)
         {
             if (buf == null || buf.Length == 0 || w < 32 || h < 32) return false;
@@ -1730,12 +1842,11 @@ namespace AvoraIslandLite
             EnsureDib(Math.Min(3840, maxX - minX), Math.Min(2160, maxY - minY));
 
             _running = true;
+            // Upload opaque Frame 0 BEFORE revealing the overlay so a blank/stale frame never flashes!
+            RenderFrame(0.0f, true);
             Native.ShowWindow(_hwndOverlay, Native.SW_SHOWNOACTIVATE);
             IntPtr zAfter = (_dockHwnd != IntPtr.Zero && Native.IsWindowVisible(_dockHwnd)) ? _dockHwnd : Native.HWND_TOPMOST;
             Native.SetWindowPos(_hwndOverlay, zAfter, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
-
-            // Render frame 0 BEFORE starting the QPC clock so frame 1 never skips!
-            RenderFrame(0.0f, true);
         }
 
         private void RunVsyncLoop()
@@ -1748,12 +1859,7 @@ namespace AvoraIslandLite
                 curThread.Priority = System.Threading.ThreadPriority.AboveNormal;
                 if (!_timerPeriodActive) { Native.timeBeginPeriod(1); _timerPeriodActive = true; }
 
-                // Pre-warm threadpool workers before frame 1 so 1080p hits 144Hz immediately!
-                int warmBands = Math.Min(8, Math.Max(2, Environment.ProcessorCount));
-                Parallel.For(0, warmBands, delegate (int _) { });
-
-                // Lock animation timeline cleanly to the monitor's exact V-Sync edge (60/120/144/240/340Hz+)
-                Native.DwmFlush();
+                // Start clock immediately after Frame 0 was uploaded (no double-DwmFlush freeze!)
                 Native.QueryPerformanceCounter(out _startQpc);
 
                 while (_running && !_stopRequested)
@@ -1867,7 +1973,9 @@ namespace AvoraIslandLite
 
             if (_isZoomMorph)
             {
-                float p = SmootherStep(rawT);
+                // Snappy macOS-style EaseOutCubic takeoff (zero dead opening frame!)
+                float inv = 1f - rawT;
+                float p = 1f - inv * inv * inv;
                 winL = Lerp(_startRect.Left - _boxX, _endRect.Left - _boxX, p);
                 winR = Lerp(_startRect.Right - _boxX, _endRect.Right - _boxX, p);
                 yTop = Lerp(_startRect.Top - _boxY, _endRect.Top - _boxY, p);
