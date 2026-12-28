@@ -150,6 +150,8 @@ namespace AvoraIslandLite
         private static readonly float[] CurveLut = BuildCurveLut();
         private static int _savedMinAnimate = -1;
         private static bool _minAnimSuppressed;
+        private static readonly HashSet<IntPtr> _dwmSuppressedWindows = new HashSet<IntPtr>();
+        private static readonly object _dwmLock = new object();
 
         private static float[] BuildCurveLut()
         {
@@ -228,16 +230,55 @@ namespace AvoraIslandLite
 
         public static void RestoreSystemMinimizeAnimation()
         {
+            RestoreAllDwmTransitions();
             if (!_minAnimSuppressed) return;
             try
             {
                 var ai = new Native.ANIMATIONINFO();
                 ai.cbSize = (uint)Marshal.SizeOf(typeof(Native.ANIMATIONINFO));
                 ai.iMinAnimate = _savedMinAnimate >= 0 ? _savedMinAnimate : 1;
-                Native.SystemParametersInfoW(Native.SPI_SETANIMATION, (int)ai.cbSize, ref ai, 0);
+                Native.SystemParametersInfoW(Native.SPI_SETANIMATION, (int)ai.cbSize, ref ai, Native.SPIF_SENDCHANGE);
                 _minAnimSuppressed = false;
             }
             catch { }
+        }
+
+        private static void SuppressWindowDwmTransition(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd)) return;
+            try
+            {
+                lock (_dwmLock)
+                {
+                    if (_dwmSuppressedWindows.Contains(hwnd)) return;
+                    _dwmSuppressedWindows.Add(hwnd);
+                }
+                int disable = 1;
+                Native.DwmSetWindowAttribute(hwnd, Native.DWMWA_TRANSITIONS_FORCEDISABLED, ref disable, 4);
+            }
+            catch { }
+        }
+
+        private static void RestoreAllDwmTransitions()
+        {
+            IntPtr[] list;
+            lock (_dwmLock)
+            {
+                if (_dwmSuppressedWindows.Count == 0) return;
+                list = new IntPtr[_dwmSuppressedWindows.Count];
+                _dwmSuppressedWindows.CopyTo(list);
+                _dwmSuppressedWindows.Clear();
+            }
+            int enable = 0;
+            for (int i = 0; i < list.Length; i++)
+            {
+                try
+                {
+                    if (Native.IsWindow(list[i]))
+                        Native.DwmSetWindowAttribute(list[i], Native.DWMWA_TRANSITIONS_FORCEDISABLED, ref enable, 4);
+                }
+                catch { }
+            }
         }
 
         private static void ApplySystemMinimizeSuppression(bool suppress)
@@ -259,7 +300,7 @@ namespace AvoraIslandLite
                     var off = new Native.ANIMATIONINFO();
                     off.cbSize = (uint)Marshal.SizeOf(typeof(Native.ANIMATIONINFO));
                     off.iMinAnimate = 0;
-                    Native.SystemParametersInfoW(Native.SPI_SETANIMATION, (int)off.cbSize, ref off, 0);
+                    Native.SystemParametersInfoW(Native.SPI_SETANIMATION, (int)off.cbSize, ref off, Native.SPIF_SENDCHANGE);
                 }
                 else
                 {
@@ -338,6 +379,10 @@ namespace AvoraIslandLite
             if (_running || _inLoop || _mode == MinimizeAnimMode.Off) return;
             IntPtr fg = Native.GetForegroundWindow();
             if (!IsCapturableAppWindow(fg)) return;
+
+            // Preemptively disable Windows' own DWM minimize/restore zoom animation on active apps
+            // so only Avora's Fluid Funnel warp plays (restored cleanly on exit / Off mode).
+            SuppressWindowDwmTransition(fg);
 
             Rectangle rc;
             if (!TryGetVisualBounds(fg, out rc)) return;
@@ -551,6 +596,7 @@ namespace AvoraIslandLite
             {
                 if (evType == Native.EVENT_SYSTEM_MINIMIZESTART)
                 {
+                    SuppressWindowDwmTransition(hwnd);
                     Rectangle rc;
                     int sw = 0, sh = 0;
                     int[] px = null;
