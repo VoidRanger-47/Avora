@@ -151,6 +151,7 @@ namespace AvoraIslandLite
         private static int _savedMinAnimate = -1;
         private static bool _minAnimSuppressed;
         private static readonly HashSet<IntPtr> _dwmSuppressedWindows = new HashSet<IntPtr>();
+        private static readonly Dictionary<IntPtr, int> _hiddenAlphaWindows = new Dictionary<IntPtr, int>();
         private static readonly object _dwmLock = new object();
 
         private static float[] BuildCurveLut()
@@ -166,8 +167,10 @@ namespace AvoraIslandLite
         }
 
         private Native.WinEventDelegate _hookDelegate;
+        private Native.WinEventDelegate _fgHookDelegate;
         private Native.WndProc _wndProcKeepAlive;
         private IntPtr _hHook;
+        private IntPtr _hFgHook;
         private IntPtr _hwndOverlay;
         private bool _running;
         private bool _inLoop;
@@ -230,6 +233,7 @@ namespace AvoraIslandLite
 
         public static void RestoreSystemMinimizeAnimation()
         {
+            RestoreAllHiddenAlphaWindows();
             RestoreAllDwmTransitions();
             if (!_minAnimSuppressed) return;
             try
@@ -257,6 +261,73 @@ namespace AvoraIslandLite
                 Native.DwmSetWindowAttribute(hwnd, Native.DWMWA_TRANSITIONS_FORCEDISABLED, ref disable, 4);
             }
             catch { }
+        }
+
+        private static void HideWindowFully(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd)) return;
+            try
+            {
+                int origEx = Native.GetWindowLongW(hwnd, Native.GWL_EXSTYLE);
+                // Do not mutate windows that already manage their own layered/per-pixel alpha!
+                if ((origEx & (int)Native.WS_EX_LAYERED) != 0) return;
+                lock (_dwmLock)
+                {
+                    if (!_hiddenAlphaWindows.ContainsKey(hwnd))
+                        _hiddenAlphaWindows[hwnd] = origEx;
+                }
+                Native.SetWindowLongW(hwnd, Native.GWL_EXSTYLE, origEx | (int)Native.WS_EX_LAYERED);
+                Native.SetLayeredWindowAttributes(hwnd, 0, 0, Native.LWA_ALPHA);
+            }
+            catch { }
+        }
+
+        private static void RestoreWindowFully(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            int origEx;
+            bool found;
+            lock (_dwmLock)
+            {
+                found = _hiddenAlphaWindows.TryGetValue(hwnd, out origEx);
+                if (found) _hiddenAlphaWindows.Remove(hwnd);
+            }
+            if (!found) return;
+            try
+            {
+                if (Native.IsWindow(hwnd))
+                {
+                    Native.SetLayeredWindowAttributes(hwnd, 0, 255, Native.LWA_ALPHA);
+                    Native.SetWindowLongW(hwnd, Native.GWL_EXSTYLE, origEx);
+                }
+            }
+            catch { }
+        }
+
+        private static void RestoreAllHiddenAlphaWindows()
+        {
+            KeyValuePair<IntPtr, int>[] items;
+            lock (_dwmLock)
+            {
+                if (_hiddenAlphaWindows.Count == 0) return;
+                items = new KeyValuePair<IntPtr, int>[_hiddenAlphaWindows.Count];
+                int i = 0;
+                foreach (var kv in _hiddenAlphaWindows) items[i++] = kv;
+                _hiddenAlphaWindows.Clear();
+            }
+            for (int i = 0; i < items.Length; i++)
+            {
+                try
+                {
+                    IntPtr h = items[i].Key;
+                    if (Native.IsWindow(h))
+                    {
+                        Native.SetLayeredWindowAttributes(h, 0, 255, Native.LWA_ALPHA);
+                        Native.SetWindowLongW(h, Native.GWL_EXSTYLE, items[i].Value);
+                    }
+                }
+                catch { }
+            }
         }
 
         private static void RestoreAllDwmTransitions()
@@ -329,6 +400,13 @@ namespace AvoraIslandLite
             catch { }
         }
 
+        private void OnForegroundEvent(IntPtr hHook, uint evType, IntPtr hwnd, int idObj, int idChild, uint thr, uint time)
+        {
+            if (_mode == MinimizeAnimMode.Off || idObj != 0 || hwnd == IntPtr.Zero || hwnd == _hwndOverlay) return;
+            if (IsCapturableAppWindow(hwnd))
+                SuppressWindowDwmTransition(hwnd);
+        }
+
         public void Start(MinimizeAnimMode mode, int durationMs, Func<IntPtr, Point> targetLocator)
         {
             _mode = mode;
@@ -347,6 +425,17 @@ namespace AvoraIslandLite
                     Native.EVENT_SYSTEM_MINIMIZEEND,
                     IntPtr.Zero,
                     _hookDelegate,
+                    0, 0,
+                    Native.WINEVENT_OUTOFCONTEXT | Native.WINEVENT_SKIPOWNPROCESS);
+            }
+            if (_hFgHook == IntPtr.Zero)
+            {
+                _fgHookDelegate = OnForegroundEvent;
+                _hFgHook = Native.SetWinEventHook(
+                    Native.EVENT_SYSTEM_FOREGROUND,
+                    Native.EVENT_SYSTEM_FOREGROUND,
+                    IntPtr.Zero,
+                    _fgHookDelegate,
                     0, 0,
                     Native.WINEVENT_OUTOFCONTEXT | Native.WINEVENT_SKIPOWNPROCESS);
             }
@@ -439,6 +528,7 @@ namespace AvoraIslandLite
             SetPreCaptureTimer(false);
             RestoreSystemMinimizeAnimation();
             if (_hHook != IntPtr.Zero) { Native.UnhookWinEvent(_hHook); _hHook = IntPtr.Zero; }
+            if (_hFgHook != IntPtr.Zero) { Native.UnhookWinEvent(_hFgHook); _hFgHook = IntPtr.Zero; }
             if (_hwndOverlay != IntPtr.Zero) { Native.DestroyWindow(_hwndOverlay); _hwndOverlay = IntPtr.Zero; }
             FreeDib();
             FreePinnedUlw();
@@ -521,10 +611,12 @@ namespace AvoraIslandLite
                 return;
             }
             CachePixels(hwnd, px, sw, sh, rc);
+            SuppressWindowDwmTransition(hwnd);
             SuppressHookFor(hwnd, 650);
-            if (doMinimizeNow != null) doMinimizeNow();
             Point tgt = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(rc);
-            QueueOrPlay(px, sw, sh, rc, tgt, false, 0, null, 1f);
+            // Render opaque Frame 0 FIRST, flush 1 V-Sync, THEN minimize the real window beneath it
+            // so the original app never lingers or shrinks alongside the Fluid Funnel warp!
+            QueueOrPlay(px, sw, sh, rc, tgt, false, 0, null, 1f, doMinimizeNow);
         }
 
         // Called directly by TaskbarStylerOverlay when clicking a minimized app icon (real window waits for funnel!)
@@ -616,19 +708,32 @@ namespace AvoraIslandLite
                     Rectangle rc;
                     int sw = 0, sh = 0;
                     int[] px = null;
-                    if (!Native.IsIconic(hwnd) && TryGetVisualBounds(hwnd, out rc))
-                        px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, out sw, out sh);
-                    else
-                        rc = Rectangle.Empty;
+                    CachedWinSnap cached;
+                    bool hasCached = _snaps.TryGetValue(hwnd, out cached) && cached != null && cached.Pixels != null;
 
-                    if (px != null)
+                    if (!Native.IsIconic(hwnd) && TryGetVisualBounds(hwnd, out rc))
                     {
-                        CachePixels(hwnd, px, sw, sh, rc);
+                        // Prefer a fresh pre-captured snapshot immediately (0ms!) to beat DWM's minimize transition
+                        if (hasCached && Math.Abs(cached.Rect.Width - rc.Width) <= 8 && Math.Abs(cached.Rect.Height - rc.Height) <= 8)
+                        {
+                            px = cached.Pixels;
+                            sw = cached.W;
+                            sh = cached.H;
+                        }
+                        else
+                        {
+                            px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, out sw, out sh);
+                            if (px != null) CachePixels(hwnd, px, sw, sh, rc);
+                        }
                     }
                     else
                     {
-                        CachedWinSnap cached;
-                        if (!_snaps.TryGetValue(hwnd, out cached) || cached == null || cached.Pixels == null) return;
+                        rc = Rectangle.Empty;
+                    }
+
+                    if (px == null)
+                    {
+                        if (!hasCached) return;
                         rc = cached.Rect;
                         if (rc.Width < 120 || rc.Height < 80)
                         {
@@ -653,12 +758,18 @@ namespace AvoraIslandLite
                 {
                     CachedWinSnap cached;
                     if (!_snaps.TryGetValue(hwnd, out cached) || cached == null || cached.Pixels == null) return;
+                    SuppressWindowDwmTransition(hwnd);
                     Rectangle dest;
                     if (!TryGetVisualBounds(hwnd, out dest)) dest = cached.Rect;
                     _snaps.Remove(hwnd);
                     _snapOrder.Remove(hwnd);
                     Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(dest);
-                    QueueOrPlay(cached.Pixels, cached.W, cached.H, dest, src, true, 0, null, 1f);
+                    bool hideExternal = IsCapturableAppWindow(hwnd);
+                    IntPtr restoreHwnd = hwnd;
+                    if (hideExternal) HideWindowFully(restoreHwnd);
+                    QueueOrPlay(
+                        cached.Pixels, cached.W, cached.H, dest, src, true, 0,
+                        delegate { RestoreWindowFully(restoreHwnd); }, 0.90f, null);
                 }
             }
             catch { }
@@ -828,7 +939,7 @@ namespace AvoraIslandLite
             _boxW = 0; _boxH = 0;
         }
 
-        private void QueueOrPlay(int[] src, int sw, int sh, Rectangle winRect, Point targetPt, bool isRestore, int durOverride, Action endCallback, float cbThreshold)
+        private void QueueOrPlay(int[] src, int sw, int sh, Rectangle winRect, Point targetPt, bool isRestore, int durOverride, Action endCallback, float cbThreshold, Action afterFrame0Shown = null)
         {
             if (_inLoop)
             {
@@ -838,9 +949,15 @@ namespace AvoraIslandLite
                 _nextIsRestore = isRestore; _nextDurOverride = durOverride;
                 _nextCallback = endCallback; _nextCbThreshold = cbThreshold;
                 _restartRequested = true;
+                if (afterFrame0Shown != null) { try { afterFrame0Shown(); } catch { } }
                 return;
             }
             SetupAnimation(src, sw, sh, winRect, targetPt, isRestore, durOverride, endCallback, cbThreshold);
+            if (afterFrame0Shown != null)
+            {
+                Native.DwmFlush();
+                try { afterFrame0Shown(); } catch { }
+            }
             RunVsyncLoop();
         }
 

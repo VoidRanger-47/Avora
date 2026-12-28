@@ -27,12 +27,14 @@ namespace AvoraIslandLite
         public const uint WS_EX_ACCEPTFILES = 0x00000010;
         public const uint WS_EX_TRANSPARENT = 0x00000020;
         public const uint WS_EX_APPWINDOW = 0x00040000;
+        public const uint LWA_ALPHA = 0x00000002;
         public const int GWL_STYLE = -16;
         public const int GWL_EXSTYLE = -20;
         public const uint GW_OWNER = 4;
         public const uint WS_MINIMIZE = 0x20000000;
         public const int SW_RESTORE = 9;
         public const int SW_MINIMIZE = 6;
+        public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
         public const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016;
         public const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
         public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
@@ -490,6 +492,8 @@ namespace AvoraIslandLite
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr hdcDst, int x, int y, int w, int h, IntPtr hdcSrc, int sx, int sy, uint rop);
+        [DllImport("user32.dll")] public static extern int SetWindowLongW(IntPtr hWnd, int nIndex, int dwNewLong);
+        [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint crKey, byte bAlpha, uint dwFlags);
 
         // Taskbar Styler / Genie Minimize APIs
         [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmod, WinEventDelegate proc, uint idProcess, uint idThread, uint dwFlags);
