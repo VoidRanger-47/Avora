@@ -23,7 +23,7 @@ $refs = @(
     "/r:System.Web.Extensions.dll"
 )
 
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /out:$outExe $refs $sources
+& $csc /nologo /target:winexe /platform:x64 /unsafe+ /optimize+ /out:$outExe $refs $sources
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit $LASTEXITCODE" }
 
 # Also place a copy beside Avora.exe if Release output exists

@@ -55,6 +55,7 @@ namespace AvoraIslandLite
         public const int WM_DESTROY = 0x0002;
         public const int WM_SIZE = 0x0005;
         public const int WM_CLOSE = 0x0010;
+        public const int WM_QUIT = 0x0012;
         public const int WM_APP_TOGGLE_EXPAND = 0x800A;
         public const int WM_APP_EXPAND = 0x800B;
         public const int WM_APP_COLLAPSE = 0x800C;
@@ -356,6 +357,27 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern void PostQuitMessage(int exitCode);
         [DllImport("user32.dll")] public static extern IntPtr SetTimer(IntPtr hWnd, IntPtr id, uint ms, IntPtr proc);
         [DllImport("user32.dll")] public static extern bool KillTimer(IntPtr hWnd, IntPtr id);
+        public const uint PM_REMOVE = 0x0001;
+        public const uint QS_ALLINPUT = 0x04FF;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct UPDATELAYEREDWINDOWINFO
+        {
+            public uint cbSize;
+            public IntPtr hdcDst;
+            public IntPtr pptDst;
+            public IntPtr psize;
+            public IntPtr hdcSrc;
+            public IntPtr pptSrc;
+            public uint crKey;
+            public IntPtr pblend;
+            public uint dwFlags;
+            public IntPtr prcDirty;
+        }
+
+        [DllImport("user32.dll")] public static extern bool PeekMessageW(out MSG msg, IntPtr hWnd, uint msgFilterMin, uint msgFilterMax, uint wRemoveMsg);
+        [DllImport("user32.dll")] public static extern bool UpdateLayeredWindowIndirect(IntPtr hwnd, ref UPDATELAYEREDWINDOWINFO info);
+        [DllImport("dwmapi.dll")] public static extern int DwmFlush();
         [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
         [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);

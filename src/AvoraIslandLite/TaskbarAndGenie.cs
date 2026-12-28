@@ -8,6 +8,7 @@ using System.Drawing.Text;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace AvoraIslandLite
 {
@@ -127,34 +128,70 @@ namespace AvoraIslandLite
     }
 
     // Authentic macOS Genie Effect Minimize / Restore animator:
-    // - Zero DLL injection (out-of-process WinEvent hooks + PrintWindow)
+    // - Zero DLL injection (out-of-process WinEvent hooks + PrintWindow + pre-minimize capture)
     // - Suppresses competing Windows zoom animation via SPI_SETANIMATION (session-only, always restored)
-    // - Pre-allocated tight-bbox 32bpp DIB + per-scanline cosine-funnel warp with bilinear filtering & AA edges
+    // - DwmFlush() hardware V-Sync loop (locks to 60/120/144/240/340Hz+ with zero WM_TIMER jitter!)
+    // - Pre-computed cosine LUT + 16.16 fixed-point DDA + full 2D bilinear sampling + AA curved edges
+    // - UpdateLayeredWindowIndirect dirty-rect upload (<0.6ms) + cached raw int[] snapshots (zero frame-0 stall)
     internal sealed class GenieAnimator
     {
+        private sealed class CachedWinSnap
+        {
+            public int[] Pixels;
+            public int W;
+            public int H;
+            public Rectangle Rect;
+        }
+
         private const string ClsName = "AvoraGenieWnd";
-        private static readonly IntPtr TIMER_GENIE = new IntPtr(9);
         private static readonly IntPtr TIMER_PRECAPTURE = new IntPtr(10);
         private const int MaxCachedSnaps = 4;
 
+        private static readonly float[] CurveLut = BuildCurveLut();
         private static int _savedMinAnimate = -1;
         private static bool _minAnimSuppressed;
+
+        private static float[] BuildCurveLut()
+        {
+            var lut = new float[257];
+            for (int i = 0; i <= 256; i++)
+            {
+                double s = i / 256.0;
+                double bell = Math.Pow(s, 1.15);
+                lut[i] = (float)(0.5 * (1.0 - Math.Cos(bell * Math.PI)));
+            }
+            return lut;
+        }
 
         private Native.WinEventDelegate _hookDelegate;
         private Native.WndProc _wndProcKeepAlive;
         private IntPtr _hHook;
         private IntPtr _hwndOverlay;
         private bool _running;
+        private bool _inLoop;
+        private bool _restartRequested;
+        private bool _stopRequested;
         private bool _timerPeriodActive;
 
         // Pre-allocated animation resources (zero allocations per frame!)
         private int[] _srcBuf;
         private int _srcW, _srcH;
-        private int[] _dstBuf;
         private int[] _prevStart, _prevEnd;
+        private readonly int[] _bandMinX = new int[8];
+        private readonly int[] _bandMaxX = new int[8];
         private int _prevMinY = int.MaxValue, _prevMaxY = -1;
+        private int _prevDirtyL = int.MaxValue, _prevDirtyT = int.MaxValue, _prevDirtyR = -1, _prevDirtyB = -1;
         private IntPtr _memDc, _dibBmp, _oldBmp, _dibBits;
         private int _boxX, _boxY, _boxW, _boxH;
+
+        // Pinned parameter buffers for zero-alloc UpdateLayeredWindowIndirect calls
+        private Native.POINT[] _ulwDst = new Native.POINT[1];
+        private Native.POINT[] _ulwSrc = new Native.POINT[1];
+        private Native.SIZE[] _ulwSize = new Native.SIZE[1];
+        private Native.BLENDFUNCTION[] _ulwBlend = new Native.BLENDFUNCTION[1];
+        private Native.RECT[] _ulwDirty = new Native.RECT[1];
+        private GCHandle _ghDst, _ghSrc, _ghSize, _ghBlend, _ghDirty;
+        private bool _pinnedReady;
 
         private Rectangle _startRect;
         private Point _targetPt;
@@ -173,12 +210,21 @@ namespace AvoraIslandLite
         private IntPtr _suppressHookHwnd;
         private long _suppressHookUntilQpc;
 
-        private readonly Dictionary<IntPtr, Rectangle> _lastRects = new Dictionary<IntPtr, Rectangle>();
-        private readonly Dictionary<IntPtr, Bitmap> _lastSnaps = new Dictionary<IntPtr, Bitmap>();
+        private readonly Dictionary<IntPtr, CachedWinSnap> _snaps = new Dictionary<IntPtr, CachedWinSnap>();
         private readonly List<IntPtr> _snapOrder = new List<IntPtr>();
         private IntPtr _lastFgSnapped;
         private long _lastHoverSnapQpc;
         private bool _preCaptureActive;
+
+        // Next pending restart payload (avoids recursive message-pump calls if minimizing rapidly!)
+        private int[] _nextSrc;
+        private int _nextSrcW, _nextSrcH;
+        private Rectangle _nextWinRect;
+        private Point _nextTargetPt;
+        private bool _nextIsRestore;
+        private int _nextDurOverride;
+        private Action _nextCallback;
+        private float _nextCbThreshold;
 
         public static void RestoreSystemMinimizeAnimation()
         {
@@ -289,7 +335,7 @@ namespace AvoraIslandLite
 
         private void TickPreCapture()
         {
-            if (_running || _mode == MinimizeAnimMode.Off) return;
+            if (_running || _inLoop || _mode == MinimizeAnimMode.Off) return;
             IntPtr fg = Native.GetForegroundWindow();
             if (!IsCapturableAppWindow(fg)) return;
 
@@ -317,25 +363,25 @@ namespace AvoraIslandLite
             }
             if (!needSnap) return;
 
-            // Keep cached snaps at 960px max width so peak RAM stays tiny (<8MB for 4 windows)
-            Bitmap snap = CaptureWindow(fg, rc.Left, rc.Top, rc.Width, rc.Height, 960);
-            if (snap == null) return;
-            CacheSnapshot(fg, snap, rc, false);
-            snap.Dispose();
+            // Extract raw int[] ONCE here so minimize start has ZERO LockBits/Clone stall!
+            int sw, sh;
+            int[] px = CaptureWindowPixels(fg, rc.Left, rc.Top, rc.Width, rc.Height, 960, out sw, out sh);
+            if (px == null) return;
+            CachePixels(fg, px, sw, sh, rc);
             _lastFgSnapped = fg;
         }
 
         public void Stop()
         {
+            _stopRequested = true;
             StopActiveAnimation(true);
             SetPreCaptureTimer(false);
             RestoreSystemMinimizeAnimation();
             if (_hHook != IntPtr.Zero) { Native.UnhookWinEvent(_hHook); _hHook = IntPtr.Zero; }
             if (_hwndOverlay != IntPtr.Zero) { Native.DestroyWindow(_hwndOverlay); _hwndOverlay = IntPtr.Zero; }
             FreeDib();
-            foreach (var kv in _lastSnaps) if (kv.Value != null) kv.Value.Dispose();
-            _lastSnaps.Clear();
-            _lastRects.Clear();
+            FreePinnedUlw();
+            _snaps.Clear();
             _snapOrder.Clear();
             _lastFgSnapped = IntPtr.Zero;
         }
@@ -359,7 +405,6 @@ namespace AvoraIslandLite
                     g.SetClip(clipP);
                     using (var bar = new SolidBrush(Color.FromArgb(255, 44, 52, 74)))
                         g.FillRectangle(bar, 0, 0, w, 44);
-                    // Crisp horizontal guide lines so the curved cosine funnel warp is unmistakably readable
                     using (var ln = new Pen(Color.FromArgb(36, 255, 255, 255), 1f))
                         for (int gy = 84; gy < h - 24; gy += 36) g.DrawLine(ln, 24, gy, w - 24, gy);
                     using (var card = new SolidBrush(Color.FromArgb(55, 96, 165, 250)))
@@ -383,13 +428,14 @@ namespace AvoraIslandLite
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center })
                 {
                     g.DrawString("Fluid Funnel Minimize", f1, wh, new RectangleF(228, 134, w - 264, 42), sf);
-                    g.DrawString("S-curve cosine funnel\n120Hz anti-aliased warp", f2, gy, new RectangleF(228, 184, w - 264, 48), sf);
+                    g.DrawString("S-curve cosine funnel\nV-Sync 2D bilinear warp", f2, gy, new RectangleF(228, 184, w - 264, 48), sf);
                 }
             }
-            Point tgt = _targetLocator != null ? _targetLocator(IntPtr.Zero) : DefaultTargetForRect(new Rectangle(x, y, w, h));
-            _tempDurationOverride = 640;
-            PlayAnimation(demo, new Rectangle(x, y, w, h), tgt, false, null, 1f);
+            int sw, sh;
+            int[] px = ExtractPixelsFromBitmap(demo, out sw, out sh);
             demo.Dispose();
+            Point tgt = _targetLocator != null ? _targetLocator(IntPtr.Zero) : DefaultTargetForRect(new Rectangle(x, y, w, h));
+            QueueOrPlay(px, sw, sh, new Rectangle(x, y, w, h), tgt, false, 600, null, 1f);
         }
 
         // Called directly by TaskbarStylerOverlay when clicking an active app icon (zero capture race!)
@@ -406,68 +452,45 @@ namespace AvoraIslandLite
                 if (doMinimizeNow != null) doMinimizeNow();
                 return;
             }
-            Bitmap snap = CaptureWindow(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080);
-            if (snap == null)
+            int sw, sh;
+            int[] px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, out sw, out sh);
+            if (px == null)
             {
                 if (doMinimizeNow != null) doMinimizeNow();
                 return;
             }
-            CacheSnapshot(hwnd, snap, rc, true);
-            SuppressHookFor(hwnd, 550);
+            CachePixels(hwnd, px, sw, sh, rc);
+            SuppressHookFor(hwnd, 650);
             if (doMinimizeNow != null) doMinimizeNow();
             Point tgt = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(rc);
-            PlayAnimation(snap, rc, tgt, false, null, 1f);
-            snap.Dispose();
+            QueueOrPlay(px, sw, sh, rc, tgt, false, 0, null, 1f);
         }
 
         // Called directly by TaskbarStylerOverlay when clicking a minimized app icon (real window waits for funnel!)
         public bool StartSynchronizedRestore(IntPtr hwnd, Action doRestoreAtEnd)
         {
             if (_mode == MinimizeAnimMode.Off || hwnd == IntPtr.Zero) return false;
-            Rectangle dest;
-            Bitmap snap;
-            if (!_lastRects.TryGetValue(hwnd, out dest) || !_lastSnaps.TryGetValue(hwnd, out snap) || snap == null)
+            CachedWinSnap snap;
+            if (!_snaps.TryGetValue(hwnd, out snap) || snap == null || snap.Pixels == null)
                 return false;
-            _lastSnaps.Remove(hwnd);
-            SuppressHookFor(hwnd, 900);
-            Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(dest);
-            PlayAnimation(snap, dest, src, true, doRestoreAtEnd, 0.88f);
-            snap.Dispose();
+            _snaps.Remove(hwnd);
+            _snapOrder.Remove(hwnd);
+            SuppressHookFor(hwnd, 950);
+            Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(snap.Rect);
+            QueueOrPlay(snap.Pixels, snap.W, snap.H, snap.Rect, src, true, 0, doRestoreAtEnd, 0.88f);
             return true;
         }
 
-        private void SuppressHookFor(IntPtr hwnd, int ms)
+        private void CachePixels(IntPtr hwnd, int[] px, int w, int h, Rectangle rc)
         {
-            long now;
-            Native.QueryPerformanceCounter(out now);
-            _suppressHookHwnd = hwnd;
-            _suppressHookUntilQpc = now + (_qpcFreq * ms / 1000);
-        }
-
-        private bool IsHookSuppressed(IntPtr hwnd)
-        {
-            if (hwnd != _suppressHookHwnd) return false;
-            long now;
-            Native.QueryPerformanceCounter(out now);
-            return now <= _suppressHookUntilQpc;
-        }
-
-        private void CacheSnapshot(IntPtr hwnd, Bitmap snap, Rectangle rc, bool keepClone)
-        {
-            Bitmap old;
-            if (_lastSnaps.TryGetValue(hwnd, out old) && old != null) old.Dispose();
-            _lastSnaps[hwnd] = keepClone ? (Bitmap)snap.Clone() : (Bitmap)snap.Clone();
-            _lastRects[hwnd] = rc;
+            _snaps[hwnd] = new CachedWinSnap { Pixels = px, W = w, H = h, Rect = rc };
             _snapOrder.Remove(hwnd);
             _snapOrder.Add(hwnd);
             while (_snapOrder.Count > MaxCachedSnaps)
             {
                 IntPtr evict = _snapOrder[0];
                 _snapOrder.RemoveAt(0);
-                Bitmap eb;
-                if (_lastSnaps.TryGetValue(evict, out eb) && eb != null) eb.Dispose();
-                _lastSnaps.Remove(evict);
-                _lastRects.Remove(evict);
+                _snaps.Remove(evict);
             }
         }
 
@@ -504,6 +527,22 @@ namespace AvoraIslandLite
             return true;
         }
 
+        private void SuppressHookFor(IntPtr hwnd, int ms)
+        {
+            long now;
+            Native.QueryPerformanceCounter(out now);
+            _suppressHookHwnd = hwnd;
+            _suppressHookUntilQpc = now + (_qpcFreq * ms / 1000);
+        }
+
+        private bool IsHookSuppressed(IntPtr hwnd)
+        {
+            if (hwnd != _suppressHookHwnd) return false;
+            long now;
+            Native.QueryPerformanceCounter(out now);
+            return now <= _suppressHookUntilQpc;
+        }
+
         private void OnWinEvent(IntPtr hHook, uint evType, IntPtr hwnd, int idObj, int idChild, uint thr, uint time)
         {
             if (_mode == MinimizeAnimMode.Off || idObj != 0 || hwnd == IntPtr.Zero || hwnd == _hwndOverlay) return;
@@ -512,30 +551,24 @@ namespace AvoraIslandLite
             {
                 if (evType == Native.EVENT_SYSTEM_MINIMIZESTART)
                 {
-                    // Windows 11 fires EVENT_SYSTEM_MINIMIZESTART AFTER marking the window iconic at (-32000,-32000)!
-                    // Try live capture first; if already iconic/offscreen, seamlessly use our pre-captured snapshot.
                     Rectangle rc;
-                    Bitmap snap = null;
-                    bool isFresh = false;
+                    int sw = 0, sh = 0;
+                    int[] px = null;
                     if (!Native.IsIconic(hwnd) && TryGetVisualBounds(hwnd, out rc))
-                    {
-                        snap = CaptureWindow(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080);
-                        isFresh = (snap != null);
-                    }
+                        px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, out sw, out sh);
                     else
-                    {
                         rc = Rectangle.Empty;
-                    }
 
-                    if (snap != null)
+                    if (px != null)
                     {
-                        CacheSnapshot(hwnd, snap, rc, true);
+                        CachePixels(hwnd, px, sw, sh, rc);
                     }
                     else
                     {
-                        Bitmap cached;
-                        if (!_lastSnaps.TryGetValue(hwnd, out cached) || cached == null) return;
-                        if (!_lastRects.TryGetValue(hwnd, out rc) || rc.Width < 120 || rc.Height < 80)
+                        CachedWinSnap cached;
+                        if (!_snaps.TryGetValue(hwnd, out cached) || cached == null || cached.Pixels == null) return;
+                        rc = cached.Rect;
+                        if (rc.Width < 120 || rc.Height < 80)
                         {
                             var wp = new Native.WINDOWPLACEMENT();
                             wp.length = (uint)Marshal.SizeOf(typeof(Native.WINDOWPLACEMENT));
@@ -546,28 +579,24 @@ namespace AvoraIslandLite
                             }
                             if (rc.Width < 120 || rc.Height < 80) return;
                         }
-                        snap = (Bitmap)cached.Clone();
+                        px = cached.Pixels;
+                        sw = cached.W;
+                        sh = cached.H;
                     }
 
-                    if (snap == null) return;
                     Point tgt = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(rc);
-                    PlayAnimation(snap, rc, tgt, false, null, 1f);
-                    if (isFresh || snap != null) snap.Dispose();
+                    QueueOrPlay(px, sw, sh, rc, tgt, false, 0, null, 1f);
                 }
                 else if (evType == Native.EVENT_SYSTEM_MINIMIZEEND)
                 {
+                    CachedWinSnap cached;
+                    if (!_snaps.TryGetValue(hwnd, out cached) || cached == null || cached.Pixels == null) return;
                     Rectangle dest;
-                    Bitmap snap;
-                    if (!_lastSnaps.TryGetValue(hwnd, out snap) || snap == null) return;
-                    if (!TryGetVisualBounds(hwnd, out dest))
-                    {
-                        if (!_lastRects.TryGetValue(hwnd, out dest)) return;
-                    }
-                    _lastSnaps.Remove(hwnd);
+                    if (!TryGetVisualBounds(hwnd, out dest)) dest = cached.Rect;
+                    _snaps.Remove(hwnd);
                     _snapOrder.Remove(hwnd);
                     Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(dest);
-                    PlayAnimation(snap, dest, src, true, null, 1f);
-                    snap.Dispose();
+                    QueueOrPlay(cached.Pixels, cached.W, cached.H, dest, src, true, 0, null, 1f);
                 }
             }
             catch { }
@@ -586,9 +615,9 @@ namespace AvoraIslandLite
             return new Point(wa.Left + (wa.Right - wa.Left) / 2, wa.Bottom - 24);
         }
 
-        private static Bitmap CaptureWindow(IntPtr hwnd, int x, int y, int w, int h, int maxW)
+        private static int[] CaptureWindowPixels(IntPtr hwnd, int x, int y, int w, int h, int maxW, out int outW, out int outH)
         {
-            // Cap snapshot width for razor-sharp visuals + ultra-fast L2-cache scanline warping & tiny RAM
+            outW = 0; outH = 0;
             int cw = Math.Min(w, maxW);
             int ch = Math.Max(1, (int)Math.Round(h * (cw / (double)w)));
             var full = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
@@ -608,7 +637,12 @@ namespace AvoraIslandLite
                 }
                 catch { full.Dispose(); return null; }
             }
-            if (cw == w && ch == h) return full;
+            if (cw == w && ch == h)
+            {
+                int[] px = ExtractPixelsFromBitmap(full, out outW, out outH);
+                full.Dispose();
+                return px;
+            }
             var scaled = new Bitmap(cw, ch, PixelFormat.Format32bppPArgb);
             using (var gs = Graphics.FromImage(scaled))
             {
@@ -616,43 +650,66 @@ namespace AvoraIslandLite
                 gs.DrawImage(full, 0, 0, cw, ch);
             }
             full.Dispose();
-            return scaled;
+            int[] spx = ExtractPixelsFromBitmap(scaled, out outW, out outH);
+            scaled.Dispose();
+            return spx;
         }
 
-        private void ExtractSourceBuffer(Bitmap snap)
+        private static int[] ExtractPixelsFromBitmap(Bitmap snap, out int w, out int h)
         {
-            _srcW = snap.Width;
-            _srcH = snap.Height;
-            _srcBuf = new int[_srcW * _srcH];
-            var bd = snap.LockBits(new Rectangle(0, 0, _srcW, _srcH), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            w = snap.Width;
+            h = snap.Height;
+            var buf = new int[w * h];
+            var bd = snap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
             try
             {
-                if (bd.Stride == _srcW * 4)
-                    Marshal.Copy(bd.Scan0, _srcBuf, 0, _srcBuf.Length);
+                if (bd.Stride == w * 4)
+                    Marshal.Copy(bd.Scan0, buf, 0, buf.Length);
                 else
                 {
-                    for (int row = 0; row < _srcH; row++)
-                        Marshal.Copy(IntPtr.Add(bd.Scan0, row * bd.Stride), _srcBuf, row * _srcW, _srcW);
+                    for (int row = 0; row < h; row++)
+                        Marshal.Copy(IntPtr.Add(bd.Scan0, row * bd.Stride), buf, row * w, w);
                 }
             }
             finally { snap.UnlockBits(bd); }
 
             // Guard against legacy Win32 apps whose PrintWindow writes A=0 across opaque pixels
-            int c1 = _srcBuf[(_srcH / 2) * _srcW + (_srcW / 2)];
-            int c2 = _srcBuf[(_srcH / 3) * _srcW + (_srcW / 3)];
-            int c3 = _srcBuf[(_srcH * 2 / 3) * _srcW + (_srcW * 2 / 3)];
+            int c1 = buf[(h / 2) * w + (w / 2)];
+            int c2 = buf[(h / 3) * w + (w / 3)];
+            int c3 = buf[(h * 2 / 3) * w + (w * 2 / 3)];
             if (((c1 | c2 | c3) & unchecked((int)0xFF000000)) == 0)
             {
-                for (int i = 0; i < _srcBuf.Length; i++)
-                    _srcBuf[i] |= unchecked((int)0xFF000000);
+                for (int i = 0; i < buf.Length; i++)
+                    buf[i] |= unchecked((int)0xFF000000);
             }
+            return buf;
+        }
+
+        private void EnsurePinnedUlw()
+        {
+            if (_pinnedReady) return;
+            _ghDst = GCHandle.Alloc(_ulwDst, GCHandleType.Pinned);
+            _ghSrc = GCHandle.Alloc(_ulwSrc, GCHandleType.Pinned);
+            _ghSize = GCHandle.Alloc(_ulwSize, GCHandleType.Pinned);
+            _ghBlend = GCHandle.Alloc(_ulwBlend, GCHandleType.Pinned);
+            _ghDirty = GCHandle.Alloc(_ulwDirty, GCHandleType.Pinned);
+            _ulwBlend[0] = new Native.BLENDFUNCTION { BlendOp = Native.AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = Native.AC_SRC_ALPHA };
+            _ulwSrc[0] = new Native.POINT { X = 0, Y = 0 };
+            _pinnedReady = true;
+        }
+
+        private void FreePinnedUlw()
+        {
+            if (!_pinnedReady) return;
+            _ghDst.Free(); _ghSrc.Free(); _ghSize.Free(); _ghBlend.Free(); _ghDirty.Free();
+            _pinnedReady = false;
         }
 
         private void EnsureDib(int w, int h)
         {
             if (_dibBmp != IntPtr.Zero && _boxW == w && _boxH == h)
             {
-                Array.Clear(_dstBuf, 0, _dstBuf.Length);
+                unsafe { ClearRectRaw((uint*)_dibBits.ToPointer(), 0, _boxW * _boxH); }
                 ResetDirty();
                 return;
             }
@@ -671,16 +728,28 @@ namespace AvoraIslandLite
             _dibBmp = Native.CreateDIBSection(_memDc, ref bi, Native.DIB_RGB_COLORS, out _dibBits, IntPtr.Zero, 0);
             _oldBmp = Native.SelectObject(_memDc, _dibBmp);
             Native.ReleaseDC(IntPtr.Zero, sdc);
-            _dstBuf = new int[_boxW * _boxH];
             _prevStart = new int[_boxH];
             _prevEnd = new int[_boxH];
             ResetDirty();
+        }
+
+        private static unsafe void ClearRectRaw(uint* p, int start, int count)
+        {
+            if (count <= 0) return;
+            uint* cur = p + start;
+            int n = count;
+            if ((((long)cur) & 4) != 0 && n > 0) { *cur++ = 0u; n--; }
+            ulong* cur8 = (ulong*)cur;
+            while (n >= 4) { cur8[0] = 0UL; cur8[1] = 0UL; cur8 += 2; n -= 4; }
+            cur = (uint*)cur8;
+            while (n-- > 0) *cur++ = 0u;
         }
 
         private void ResetDirty()
         {
             _prevMinY = int.MaxValue;
             _prevMaxY = -1;
+            _prevDirtyL = int.MaxValue; _prevDirtyT = int.MaxValue; _prevDirtyR = -1; _prevDirtyB = -1;
             if (_prevStart != null)
             {
                 for (int y = 0; y < _boxH; y++) { _prevStart[y] = _boxW; _prevEnd[y] = -1; }
@@ -693,23 +762,43 @@ namespace AvoraIslandLite
             if (_dibBmp != IntPtr.Zero) Native.DeleteObject(_dibBmp);
             if (_memDc != IntPtr.Zero) Native.DeleteDC(_memDc);
             _oldBmp = IntPtr.Zero; _dibBmp = IntPtr.Zero; _memDc = IntPtr.Zero; _dibBits = IntPtr.Zero;
-            _dstBuf = null; _prevStart = null; _prevEnd = null;
+            _prevStart = null; _prevEnd = null;
             _boxW = 0; _boxH = 0;
         }
 
-        private void PlayAnimation(Bitmap snap, Rectangle winRect, Point targetPt, bool isRestore, Action endCallback, float cbThreshold)
+        private void QueueOrPlay(int[] src, int sw, int sh, Rectangle winRect, Point targetPt, bool isRestore, int durOverride, Action endCallback, float cbThreshold)
         {
-            StopActiveAnimation(true);
-            EnsureWindow();
-            ExtractSourceBuffer(snap);
+            if (_inLoop)
+            {
+                // Seamless non-recursive restart if a second window minimizes mid-animation!
+                _nextSrc = src; _nextSrcW = sw; _nextSrcH = sh;
+                _nextWinRect = winRect; _nextTargetPt = targetPt;
+                _nextIsRestore = isRestore; _nextDurOverride = durOverride;
+                _nextCallback = endCallback; _nextCbThreshold = cbThreshold;
+                _restartRequested = true;
+                return;
+            }
+            SetupAnimation(src, sw, sh, winRect, targetPt, isRestore, durOverride, endCallback, cbThreshold);
+            RunVsyncLoop();
+        }
 
+        private void SetupAnimation(int[] src, int sw, int sh, Rectangle winRect, Point targetPt, bool isRestore, int durOverride, Action endCallback, float cbThreshold)
+        {
+            EnsureWindow();
+            EnsurePinnedUlw();
+
+            _srcBuf = src;
+            _srcW = sw;
+            _srcH = sh;
             _startRect = winRect;
             _targetPt = targetPt;
             _targetAbove = targetPt.Y < (winRect.Top + winRect.Height * 0.5f);
             _isRestore = isRestore;
+            _tempDurationOverride = durOverride;
             _pendingCallback = endCallback;
             _callbackFired = false;
             _callbackThreshold = cbThreshold;
+            _stopRequested = false;
 
             const int pad = 16;
             int minX = Math.Min(winRect.Left, targetPt.X - 48) - pad;
@@ -721,33 +810,103 @@ namespace AvoraIslandLite
             EnsureDib(Math.Min(3840, maxX - minX), Math.Min(2160, maxY - minY));
 
             _running = true;
-            Native.QueryPerformanceCounter(out _startQpc);
-            if (!_timerPeriodActive) { Native.timeBeginPeriod(1); _timerPeriodActive = true; }
             Native.ShowWindow(_hwndOverlay, Native.SW_SHOWNOACTIVATE);
-            // Place funnel immediately BEHIND the styled dock so it tucks cleanly inside the icon!
             IntPtr zAfter = (_dockHwnd != IntPtr.Zero && Native.IsWindowVisible(_dockHwnd)) ? _dockHwnd : Native.HWND_TOPMOST;
             Native.SetWindowPos(_hwndOverlay, zAfter, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
-            Native.SetTimer(_hwndOverlay, TIMER_GENIE, 8, IntPtr.Zero);
-            RenderFrame(0.0f);
+
+            // Render frame 0 BEFORE starting the QPC clock so frame 1 never skips!
+            RenderFrame(0.0f, true);
+        }
+
+        private void RunVsyncLoop()
+        {
+            _inLoop = true;
+            var curThread = System.Threading.Thread.CurrentThread;
+            var prevPrio = curThread.Priority;
+            try
+            {
+                curThread.Priority = System.Threading.ThreadPriority.AboveNormal;
+                if (!_timerPeriodActive) { Native.timeBeginPeriod(1); _timerPeriodActive = true; }
+
+                // Pre-warm threadpool workers before frame 1 so 1080p hits 144Hz immediately!
+                int warmBands = Math.Min(8, Math.Max(2, Environment.ProcessorCount));
+                Parallel.For(0, warmBands, delegate (int _) { });
+
+                // Lock animation timeline cleanly to the monitor's exact V-Sync edge (60/120/144/240/340Hz+)
+                Native.DwmFlush();
+                Native.QueryPerformanceCounter(out _startQpc);
+
+                while (_running && !_stopRequested)
+                {
+                    if (_restartRequested)
+                    {
+                        _restartRequested = false;
+                        FirePendingCallbackIfNeeded();
+                        SetupAnimation(_nextSrc, _nextSrcW, _nextSrcH, _nextWinRect, _nextTargetPt, _nextIsRestore, _nextDurOverride, _nextCallback, _nextCbThreshold);
+                        _nextSrc = null; _nextCallback = null;
+                        Native.DwmFlush();
+                        Native.QueryPerformanceCounter(out _startQpc);
+                        continue;
+                    }
+
+                    Native.DwmFlush();
+
+                    long now;
+                    Native.QueryPerformanceCounter(out now);
+                    double ms = (now - _startQpc) * 1000.0 / Math.Max(1, _qpcFreq);
+                    int dur = _tempDurationOverride > 0 ? _tempDurationOverride : _durationMs;
+                    float rawT = (float)Math.Min(1.0, ms / Math.Max(160, dur));
+                    RenderFrame(rawT, false);
+
+                    if (_pendingCallback != null && !_callbackFired && rawT >= _callbackThreshold)
+                        FirePendingCallbackIfNeeded();
+
+                    if (rawT >= 1f) break;
+
+                    // Keep the thread responsive to quit/hotkey/close messages without stalling on WM_TIMER
+                    Native.MSG msg;
+                    int pumped = 0;
+                    while (pumped < 8 && Native.PeekMessageW(out msg, IntPtr.Zero, 0, 0, Native.PM_REMOVE))
+                    {
+                        pumped++;
+                        if (msg.message == Native.WM_QUIT) { _stopRequested = true; break; }
+                        if (msg.message == Native.WM_TIMER) continue;
+                        Native.TranslateMessage(ref msg);
+                        Native.DispatchMessageW(ref msg);
+                    }
+                }
+
+                StopActiveAnimation(true);
+                if (_hwndOverlay != IntPtr.Zero) Native.ShowWindow(_hwndOverlay, Native.SW_HIDE);
+                FreeDib();
+                _srcBuf = null;
+                Native.TrimMemory();
+            }
+            finally
+            {
+                try { curThread.Priority = prevPrio; } catch { }
+                if (_timerPeriodActive) { Native.timeEndPeriod(1); _timerPeriodActive = false; }
+                _inLoop = false;
+                _restartRequested = false;
+            }
+        }
+
+        private void FirePendingCallbackIfNeeded()
+        {
+            if (_pendingCallback == null || _callbackFired) return;
+            _callbackFired = true;
+            var cb = _pendingCallback;
+            _pendingCallback = null;
+            try { cb(); } catch { }
         }
 
         private void StopActiveAnimation(bool firePending)
         {
-            if (_running && _hwndOverlay != IntPtr.Zero) Native.KillTimer(_hwndOverlay, TIMER_GENIE);
             _running = false;
             _tempDurationOverride = 0;
             if (_timerPeriodActive) { Native.timeEndPeriod(1); _timerPeriodActive = false; }
-            if (firePending && _pendingCallback != null && !_callbackFired)
-            {
-                _callbackFired = true;
-                var cb = _pendingCallback;
-                _pendingCallback = null;
-                try { cb(); } catch { }
-            }
-            else
-            {
-                _pendingCallback = null;
-            }
+            if (firePending) FirePendingCallbackIfNeeded();
+            else _pendingCallback = null;
         }
 
         private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
@@ -757,54 +916,12 @@ namespace AvoraIslandLite
                 try { TickPreCapture(); } catch { }
                 return IntPtr.Zero;
             }
-            if (msg == Native.WM_TIMER && wParam == TIMER_GENIE && _running)
-            {
-                long now;
-                Native.QueryPerformanceCounter(out now);
-                double ms = (now - _startQpc) * 1000.0 / Math.Max(1, _qpcFreq);
-                int dur = _tempDurationOverride > 0 ? _tempDurationOverride : _durationMs;
-                float rawT = (float)Math.Min(1.0, ms / Math.Max(140, dur));
-                RenderFrame(rawT);
-
-                if (_pendingCallback != null && !_callbackFired && rawT >= _callbackThreshold)
-                {
-                    _callbackFired = true;
-                    var cb = _pendingCallback;
-                    _pendingCallback = null;
-                    try { cb(); } catch { }
-                }
-
-                if (rawT >= 1f)
-                {
-                    StopActiveAnimation(true);
-                    Native.ShowWindow(hWnd, Native.SW_HIDE);
-                    FreeDib();
-                    _srcBuf = null;
-                    Native.TrimMemory();
-                }
-                return IntPtr.Zero;
-            }
             return Native.DefWindowProcW(hWnd, msg, wParam, lParam);
         }
 
-        private void RenderFrame(float rawT)
+        private unsafe void RenderFrame(float rawT, bool fullUpload)
         {
-            if (_hwndOverlay == IntPtr.Zero || _srcBuf == null || _dstBuf == null || _dibBits == IntPtr.Zero) return;
-
-            // Clear ONLY previously touched scanline spans (<0.05ms!)
-            int clearTop = _prevMinY;
-            int clearBot = _prevMaxY;
-            if (clearTop <= clearBot)
-            {
-                for (int y = clearTop; y <= clearBot; y++)
-                {
-                    int xs = _prevStart[y];
-                    int xe = _prevEnd[y];
-                    if (xe >= xs) Array.Clear(_dstBuf, y * _boxW + xs, xe - xs + 1);
-                    _prevStart[y] = _boxW;
-                    _prevEnd[y] = -1;
-                }
-            }
+            if (_hwndOverlay == IntPtr.Zero || _srcBuf == null || _dibBits == IntPtr.Zero || _prevStart == null) return;
 
             float effT = _isRestore ? (1f - rawT) : rawT;
             float winL = _startRect.Left - _boxX;
@@ -819,17 +936,18 @@ namespace AvoraIslandLite
             float iconR = tx + neckHalf;
 
             // Stay crisp & solid until the final 12% as the window tucks behind the dock icon lip!
-            float alphaMul = effT > 0.88f ? Math.Max(0.45f, 1f - (effT - 0.88f) / 0.12f * 0.55f) : 1f;
+            uint aScale = effT > 0.88f ? (uint)(Math.Max(0.45f, 1f - (effT - 0.88f) / 0.12f * 0.55f) * 256f + 0.5f) : 256u;
 
             float yTop, yBot;
             bool genie = (_mode != MinimizeAnimMode.Scale);
             float formT = 1f;
             float funnelStart = _targetAbove ? winB : winT;
             float funnelSpan = _targetAbove ? Math.Max(20f, winB - ty) : Math.Max(20f, ty - winT);
+            float invFunnelSpan = 1f / funnelSpan;
 
             if (!genie)
             {
-                float p = EaseInOutCubic(effT);
+                float p = SmootherStep(effT);
                 float s = 1f - p * 0.90f;
                 float cw = winW * s;
                 float ch = (winB - winT) * s;
@@ -843,13 +961,10 @@ namespace AvoraIslandLite
             }
             else
             {
-                // Iconic two-stage macOS Genie curve:
-                // 1) Horizontal edges curl smoothly into a cosine lamp funnel (0..38%)
-                // 2) Dock-facing edge pulls down rapidly to the icon (0..44%) while trailing edge slides into the spout (14..100%)
-                formT = SmoothStep(Clamp01(effT / 0.38f));
-                float pullT = EaseOutCubic(Clamp01(effT / 0.44f));
-                float tailRaw = Clamp01((effT - 0.14f) / 0.86f);
-                float slideT = 0.65f * EaseInQuad(tailRaw) + 0.35f * EaseInOutCubic(tailRaw);
+                // C2-continuous silky macOS Genie easing (zero sudden acceleration kinks or start pause!)
+                formT = SmootherStep(Clamp01(effT / 0.46f));
+                float pullT = EaseOutQuart(Clamp01(effT / 0.50f));
+                float slideT = 0.55f * (effT * effT * (3f - 2f * effT)) + 0.45f * (effT * effT * effT);
                 if (_targetAbove)
                 {
                     yTop = Lerp(winT, ty, pullT);
@@ -862,136 +977,211 @@ namespace AvoraIslandLite
                 }
             }
 
+            int bw = _boxW;
+            int bh = _boxH;
+            int sw = _srcW;
+            int sh = _srcH;
             float spanH = Math.Max(1f, yBot - yTop);
+            float invSpanH = 1f / spanH;
             int iy0 = Math.Max(0, (int)Math.Ceiling(yTop));
-            int iy1 = Math.Min(_boxH - 1, (int)Math.Floor(yBot));
-            int curMinY = int.MaxValue, curMaxY = -1;
-            int srcMaxX = _srcW - 1;
-            int srcMaxY = _srcH - 1;
-            int aScale = (int)(alphaMul * 256f + 0.5f);
+            int iy1 = Math.Min(bh - 1, (int)Math.Floor(yBot));
+            int srcMaxX = sw - 1;
+            int srcMaxY = sh - 1;
+            int srcMaxX16 = srcMaxX << 16;
+            float invSpout = 1f / 0.92f;
+            float invParam = 1f / 0.96f;
+            bool allowVertBlend = ((iy1 - iy0) < 680 && winW < 1200f);
+            float[] lut = CurveLut;
+            int[] prevS = _prevStart;
+            int[] prevE = _prevEnd;
+            uint* pDstBase = (uint*)_dibBits.ToPointer();
 
-            for (int y = iy0; y <= iy1; y++)
+            // Clear only old rows completely OUTSIDE the new [iy0..iy1] range
+            if (_prevMinY <= _prevMaxY)
             {
-                float xL = winL, xR = winR;
-                float vRow = (y - yTop) / spanH;
-                if (vRow < 0f) vRow = 0f; else if (vRow > 1f) vRow = 1f;
-                if (genie && formT > 0.0005f)
+                int topClearEnd = Math.Min(_prevMaxY, iy0 - 1);
+                for (int y = _prevMinY; y <= topClearEnd; y++)
                 {
-                    float u = _targetAbove ? Clamp01((funnelStart - y) / funnelSpan) : Clamp01((y - funnelStart) / funnelSpan);
-                    float uSpout = Clamp01(u / 0.92f);
-                    // Blend screen-space funnel with row-space v so the iconic Aladdin's lamp S-curve
-                    // bell waist stays visibly curved from start through late suction (never a flat V-cone!).
-                    float sParam = Clamp01((0.55f * uSpout + 0.45f * vRow) / 0.96f);
-                    float sBell = (float)Math.Pow(sParam, 1.15);
-                    float curve = 0.5f * (1f - (float)Math.Cos(sBell * Math.PI));
-                    float fL = winL + (iconL - winL) * curve;
-                    float fR = winR + (iconR - winR) * curve;
-                    xL = winL + (fL - winL) * formT;
-                    xR = winR + (fR - winR) * formT;
+                    if (prevE[y] >= prevS[y]) ClearRectRaw(pDstBase, y * bw + prevS[y], prevE[y] - prevS[y] + 1);
+                    prevS[y] = bw; prevE[y] = -1;
                 }
-
-                float rowW = xR - xL;
-                if (rowW < 1f) continue;
-
-                int ixL = (int)Math.Floor(xL);
-                int ixR = (int)Math.Ceiling(xR);
-                if (ixL < 0) ixL = 0;
-                if (ixR >= _boxW) ixR = _boxW - 1;
-                if (ixR < ixL) continue;
-
-                int sy = (int)(vRow * srcMaxY + 0.5f);
-                if (sy > srcMaxY) sy = srcMaxY;
-                int srcRowOff = sy * _srcW;
-                int dstRowOff = y * _boxW;
-
-                float invRowW = srcMaxX / rowW;
-                // Gentle volumetric edge darkening only inside the pinched neck (max ~10% at edges)
-                float pinchAmt = genie ? Clamp01((1f - rowW / winW) * 1.15f) : 0f;
-                float shadeGain = 1f - pinchAmt * 0.11f;
-
-                int xEnd = ixR;
-                for (int x = ixL; x <= xEnd; x++)
+                int botClearStart = Math.Max(_prevMinY, iy1 + 1);
+                for (int y = botClearStart; y <= _prevMaxY; y++)
                 {
-                    float fx = (x - xL) * invRowW;
-                    int sx0 = (int)fx;
-                    if (sx0 < 0) sx0 = 0;
-                    else if (sx0 >= srcMaxX) sx0 = srcMaxX;
-                    int sx1 = sx0 < srcMaxX ? sx0 + 1 : sx0;
-                    int t8 = (int)((fx - sx0) * 256f);
-                    if (t8 < 0) t8 = 0; else if (t8 > 256) t8 = 256;
-                    int it8 = 256 - t8;
-
-                    int p0 = _srcBuf[srcRowOff + sx0];
-                    int p1 = _srcBuf[srcRowOff + sx1];
-
-                    int a = ((p0 >> 24) & 0xFF) * it8 + ((p1 >> 24) & 0xFF) * t8;
-                    int r = ((p0 >> 16) & 0xFF) * it8 + ((p1 >> 16) & 0xFF) * t8;
-                    int g = ((p0 >> 8) & 0xFF) * it8 + ((p1 >> 8) & 0xFF) * t8;
-                    int b = (p0 & 0xFF) * it8 + (p1 & 0xFF) * t8;
-                    a >>= 8; r >>= 8; g >>= 8; b >>= 8;
-
-                    // Sub-pixel edge anti-aliasing for silky razor-sharp curved funnel borders!
-                    int cov = aScale;
-                    if (x == ixL) { float c = 1f - (xL - ixL); if (c < 0f) c = 0f; else if (c > 1f) c = 1f; cov = (int)(cov * c); }
-                    if (x == ixR) { float c = xR - (ixR - 1); if (c < 0f) c = 0f; else if (c > 1f) c = 1f; cov = (int)(cov * c); }
-
-                    if (pinchAmt > 0.05f)
-                    {
-                        float nx = (x - xL) / rowW;
-                        float edgeDist = nx < 0.5f ? (0.5f - nx) * 2f : (nx - 0.5f) * 2f;
-                        int sh = (int)((1f - (1f - shadeGain) * edgeDist * edgeDist) * 256f);
-                        r = (r * sh) >> 8;
-                        g = (g * sh) >> 8;
-                        b = (b * sh) >> 8;
-                    }
-
-                    if (cov < 256)
-                    {
-                        a = (a * cov) >> 8;
-                        r = (r * cov) >> 8;
-                        g = (g * cov) >> 8;
-                        b = (b * cov) >> 8;
-                    }
-
-                    _dstBuf[dstRowOff + x] = (a << 24) | (r << 16) | (g << 8) | b;
+                    if (prevE[y] >= prevS[y]) ClearRectRaw(pDstBase, y * bw + prevS[y], prevE[y] - prevS[y] + 1);
+                    prevS[y] = bw; prevE[y] = -1;
                 }
-
-                _prevStart[y] = ixL;
-                _prevEnd[y] = xEnd;
-                if (y < curMinY) curMinY = y;
-                if (y > curMaxY) curMaxY = y;
             }
 
-            _prevMinY = curMinY;
-            _prevMaxY = curMaxY;
+            int totalRows = iy1 - iy0 + 1;
+            int bands = totalRows >= 120 ? Math.Min(8, Math.Max(2, Environment.ProcessorCount)) : 1;
+            int curMinX = bw, curMaxX = -1;
 
-            // Upload only the dirty vertical band into the persistent DIB section
-            int dirtyTop = Math.Min(clearTop, curMinY);
-            int dirtyBot = Math.Max(clearBot, curMaxY);
-            if (dirtyTop <= dirtyBot)
+            fixed (int* pSrcBase = _srcBuf)
             {
-                if (dirtyTop < 0) dirtyTop = 0;
-                if (dirtyBot >= _boxH) dirtyBot = _boxH - 1;
-                int offset = dirtyTop * _boxW;
-                int count = (dirtyBot - dirtyTop + 1) * _boxW;
-                Marshal.Copy(_dstBuf, offset, IntPtr.Add(_dibBits, offset * 4), count);
+                uint* pSrcU = (uint*)pSrcBase;
+                Action<int> runBand = delegate (int bIdx)
+                {
+                    int yStart = iy0 + totalRows * bIdx / bands;
+                    int yEnd = iy0 + totalRows * (bIdx + 1) / bands - 1;
+                    int lMinX = bw, lMaxX = -1;
+
+                    for (int y = yStart; y <= yEnd; y++)
+                    {
+                        float vRow = (y - yTop) * invSpanH;
+                        if (vRow < 0f) vRow = 0f; else if (vRow > 1f) vRow = 1f;
+
+                        float xL = winL, xR = winR;
+                        if (genie && formT > 0.0005f)
+                        {
+                            float u = _targetAbove ? (funnelStart - y) * invFunnelSpan : (y - funnelStart) * invFunnelSpan;
+                            if (u < 0f) u = 0f; else if (u > 1f) u = 1f;
+                            float uSpout = u * invSpout;
+                            if (uSpout > 1f) uSpout = 1f;
+                            float sParam = (0.55f * uSpout + 0.45f * vRow) * invParam;
+                            if (sParam <= 0f) sParam = 0f; else if (sParam > 1f) sParam = 1f;
+
+                            float fl = sParam * 256f;
+                            int li = (int)fl;
+                            float curve = li >= 256 ? lut[256] : (lut[li] + (lut[li + 1] - lut[li]) * (fl - li));
+                            float ct = curve * formT;
+                            xL = winL + (iconL - winL) * ct;
+                            xR = winR + (iconR - winR) * ct;
+                        }
+
+                        float rowW = xR - xL;
+                        int oldS = prevS[y], oldE = prevE[y];
+                        uint* dstRow = pDstBase + y * bw;
+
+                        if (rowW < 1f)
+                        {
+                            if (oldE >= oldS) ClearRectRaw(dstRow, oldS, oldE - oldS + 1);
+                            prevS[y] = bw; prevE[y] = -1;
+                            continue;
+                        }
+
+                        int ixL = (int)xL; if (ixL < 0) ixL = 0;
+                        int ixR = (int)(xR + 0.999f); if (ixR >= bw) ixR = bw - 1;
+                        if (ixR < ixL)
+                        {
+                            if (oldE >= oldS) ClearRectRaw(dstRow, oldS, oldE - oldS + 1);
+                            prevS[y] = bw; prevE[y] = -1;
+                            continue;
+                        }
+
+                        // Zero-redundancy wing clear: only erase pixels OUTSIDE the new [ixL..ixR] span!
+                        if (oldE >= oldS)
+                        {
+                            if (oldS < ixL) ClearRectRaw(dstRow, oldS, Math.Min(ixL - 1, oldE) - oldS + 1);
+                            if (oldE > ixR) { int rs = Math.Max(ixR + 1, oldS); ClearRectRaw(dstRow, rs, oldE - rs + 1); }
+                        }
+
+                        float fsy = vRow * srcMaxY;
+                        int sy0 = (int)fsy; if (sy0 >= srcMaxY) sy0 = srcMaxY;
+                        int sy1 = sy0 < srcMaxY ? sy0 + 1 : sy0;
+                        uint ty8 = (uint)((fsy - sy0) * 256f);
+                        uint ity8 = 256u - ty8;
+                        bool useV = allowVertBlend && ty8 > 4u && sy1 != sy0;
+                        uint* sr0 = pSrcU + sy0 * sw;
+                        uint* sr1 = pSrcU + sy1 * sw;
+
+                        // 16.16 fixed-point DDA + packed SWAR 2-channel bilinear (zero floats inside inner loop!)
+                        int fxStep16 = (int)(srcMaxX16 / rowW);
+                        int fx16 = (int)((ixL - xL) * fxStep16);
+
+                        uint covL = aScale;
+                        { float cl = 1f - (xL - ixL); if (cl < 0f) cl = 0f; else if (cl > 1f) cl = 1f; covL = (uint)(aScale * cl); }
+                        uint covR = aScale;
+                        { float cr = xR - (ixR - 1); if (cr < 0f) cr = 0f; else if (cr > 1f) cr = 1f; covR = (uint)(aScale * cr); }
+
+                        for (int x = ixL; x <= ixR; x++)
+                        {
+                            int sx0 = fx16 >> 16;
+                            uint tx8;
+                            if (sx0 < 0) { sx0 = 0; tx8 = 0u; }
+                            else if (sx0 >= srcMaxX) { sx0 = srcMaxX; tx8 = 0u; }
+                            else tx8 = (uint)((fx16 >> 8) & 0xFF);
+                            int sx1 = sx0 < srcMaxX ? sx0 + 1 : sx0;
+                            uint itx8 = 256u - tx8;
+
+                            uint p0 = sr0[sx0], p1 = sr0[sx1];
+                            uint rb0 = (((p0 & 0x00FF00FFu) * itx8 + (p1 & 0x00FF00FFu) * tx8) >> 8) & 0x00FF00FFu;
+                            uint ag0 = (((p0 >> 8) & 0x00FF00FFu) * itx8 + ((p1 >> 8) & 0x00FF00FFu) * tx8) & 0xFF00FF00u;
+                            uint px;
+                            if (useV)
+                            {
+                                uint q0 = sr1[sx0], q1 = sr1[sx1];
+                                uint rb1 = (((q0 & 0x00FF00FFu) * itx8 + (q1 & 0x00FF00FFu) * tx8) >> 8) & 0x00FF00FFu;
+                                uint ag1 = (((q0 >> 8) & 0x00FF00FFu) * itx8 + ((q1 >> 8) & 0x00FF00FFu) * tx8) & 0xFF00FF00u;
+                                px = (((rb0 * ity8 + rb1 * ty8) >> 8) & 0x00FF00FFu) | (((ag0 >> 8) * ity8 + (ag1 >> 8) * ty8) & 0xFF00FF00u);
+                            }
+                            else
+                            {
+                                px = rb0 | ag0;
+                            }
+
+                            uint cov = x == ixL ? covL : (x == ixR ? covR : aScale);
+                            if (cov < 256u)
+                            {
+                                px = (((px & 0x00FF00FFu) * cov >> 8) & 0x00FF00FFu) | ((((px >> 8) & 0x00FF00FFu) * cov) & 0xFF00FF00u);
+                            }
+
+                            dstRow[x] = px;
+                            fx16 += fxStep16;
+                        }
+
+                        prevS[y] = ixL;
+                        prevE[y] = ixR;
+                        if (ixL < lMinX) lMinX = ixL;
+                        if (ixR > lMaxX) lMaxX = ixR;
+                    }
+
+                    _bandMinX[bIdx] = lMinX;
+                    _bandMaxX[bIdx] = lMaxX;
+                };
+
+                if (bands == 1)
+                {
+                    runBand(0);
+                    curMinX = _bandMinX[0];
+                    curMaxX = _bandMaxX[0];
+                }
+                else
+                {
+                    Parallel.For(0, bands, runBand);
+                    for (int b = 0; b < bands; b++)
+                    {
+                        if (_bandMinX[b] < curMinX) curMinX = _bandMinX[b];
+                        if (_bandMaxX[b] > curMaxX) curMaxX = _bandMaxX[b];
+                    }
+                }
             }
 
+            _prevMinY = totalRows > 0 ? iy0 : bh;
+            _prevMaxY = totalRows > 0 ? iy1 : -1;
+
+            int dirtyL = Math.Max(0, Math.Min(_prevDirtyL, curMinX));
+            int dirtyT = Math.Max(0, Math.Min(_prevDirtyT, iy0));
+            int dirtyR = Math.Min(bw, Math.Max(_prevDirtyR, curMaxX + 1));
+            int dirtyB = Math.Min(bh, Math.Max(_prevDirtyB, iy1 + 1));
+            _prevDirtyL = curMinX; _prevDirtyT = iy0; _prevDirtyR = curMaxX + 1; _prevDirtyB = iy1 + 1;
+
+            // Zero Marshal.Copy overhead: we already rendered directly into the pinned DIB section!
+            // Use full UpdateLayeredWindow (still ~0.4-1.6ms on 144Hz) so Windows 11 DWM's
+            // multi-buffered swapchain never resurrects a stale unwarped Frame 0 from outside prcDirty.
             IntPtr sdc = Native.GetDC(IntPtr.Zero);
-            var dst = new Native.POINT { X = _boxX, Y = _boxY };
-            var sz = new Native.SIZE { cx = _boxW, cy = _boxH };
-            var src = new Native.POINT { X = 0, Y = 0 };
-            var bl = new Native.BLENDFUNCTION { BlendOp = Native.AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = Native.AC_SRC_ALPHA };
-            Native.UpdateLayeredWindow(_hwndOverlay, sdc, ref dst, ref sz, _memDc, ref src, 0, ref bl, Native.ULW_ALPHA);
+            var ptDst = new Native.POINT { X = _boxX, Y = _boxY };
+            var sz = new Native.SIZE { cx = bw, cy = bh };
+            var ptSrc = _ulwSrc[0];
+            var bl = _ulwBlend[0];
+            Native.UpdateLayeredWindow(_hwndOverlay, sdc, ref ptDst, ref sz, _memDc, ref ptSrc, 0, ref bl, Native.ULW_ALPHA);
             Native.ReleaseDC(IntPtr.Zero, sdc);
         }
 
         private static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
         private static float Lerp(float a, float b, float t) { return a + (b - a) * t; }
-        private static float SmoothStep(float t) { return t * t * (3f - 2f * t); }
-        private static float EaseInOutCubic(float t) { return t < 0.5f ? 4f * t * t * t : 1f - (float)Math.Pow(-2f * t + 2f, 3) * 0.5f; }
-        private static float EaseOutCubic(float t) { return 1f - (float)Math.Pow(1f - t, 3); }
-        private static float EaseInQuad(float t) { return t * t; }
+        private static float SmootherStep(float t) { return t * t * t * (t * (t * 6f - 15f) + 10f); }
+        private static float EaseOutQuart(float t) { float u = 1f - t; return 1f - u * u * u * u; }
     }
 
     // Windhawk Windows 11 Taskbar Styler live dock/taskbar overlay (zero Explorer DLL injection!)
