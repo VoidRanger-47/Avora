@@ -88,6 +88,7 @@ namespace AvoraIslandLite
         private const uint CMD_DESKTOP_TOG = 127;
         private const uint CMD_ALTTAB_DEMO = 128;
         private const uint CMD_DESKTOP_DEMO = 129;
+        private const uint CMD_QUICK_SETTINGS = 130;
 
         private const uint CMD_THEME_BASE = 200;
         private const uint CMD_LOOK_BASE = 250;
@@ -1144,6 +1145,7 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.PinExpanded ? Native.MF_CHECKED : 0), new UIntPtr(CMD_PIN), "Pin expanded");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_KINETIC), "Kinetic lyrics (full screen)");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Custom Taskbar (15 themes)");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_QUICK_SETTINGS), "Quick Settings (Wi-Fi, Bluetooth, Win+A)");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_GENIE_DEMO), "Preview Fluid Funnel minimize");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableAltTabAnim ? Native.MF_CHECKED : 0), new UIntPtr(CMD_ALTTAB_TOG), "Animated Alt+Tab switcher");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableDesktopAnim ? Native.MF_CHECKED : 0), new UIntPtr(CMD_DESKTOP_TOG), "Animated Desktop switcher");
@@ -1250,6 +1252,7 @@ namespace AvoraIslandLite
             else if (cmd == CMD_CLEAR_LYRICS) { int fc; long bc; LyricsEngine.ClearCache(out fc, out bc); }
             else if (cmd == CMD_KINETIC) { var sp = DrapeoStyleSpec.Get(_settings.Look); _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, sp != null ? sp.Accent : ThemePalette.Get(_settings.Theme).Accent, null); return; }
             else if (cmd == CMD_TASKBAR_TOG) { _settings.EnableStyledTaskbar = !_settings.EnableStyledTaskbar; _taskbar.ApplyVisibility(); }
+            else if (cmd == CMD_QUICK_SETTINGS) { if (_taskbar != null) _taskbar.ToggleQuickSettings(); return; }
             else if (cmd == CMD_GENIE_DEMO) { _genie.PreviewDemo(); return; }
             else if (cmd == CMD_ALTTAB_TOG) { _settings.EnableAltTabAnim = !_settings.EnableAltTabAnim; if (_switcherHook != null) _switcherHook.Sync(); }
             else if (cmd == CMD_DESKTOP_TOG) { _settings.EnableDesktopAnim = !_settings.EnableDesktopAnim; if (_switcherHook != null) _switcherHook.Sync(); }

@@ -54,6 +54,8 @@ namespace AvoraIslandLite
 
         public const int WM_DESTROY = 0x0002;
         public const int WM_SIZE = 0x0005;
+        public const int WM_ACTIVATE = 0x0006;
+        public const int WA_INACTIVE = 0;
         public const int WM_CLOSE = 0x0010;
         public const int WM_QUIT = 0x0012;
         public const int WM_APP_TOGGLE_EXPAND = 0x800A;
@@ -121,6 +123,8 @@ namespace AvoraIslandLite
         public const byte VK_MEDIA_PREV_TRACK = 0xB1;
         public const byte VK_MEDIA_PLAY_PAUSE = 0xB3;
         public const byte VK_VOLUME_MUTE = 0xAD;
+        public const byte VK_A = 0x41;
+        public const byte VK_N = 0x4E;
         public const uint KEYEVENTF_KEYUP = 0x0002;
 
         public const uint ULW_ALPHA = 0x00000002;
@@ -517,6 +521,41 @@ namespace AvoraIslandLite
         [DllImport("shell32.dll")] public static extern void DragAcceptFiles(IntPtr hWnd, bool fAccept);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint DragQueryFileW(IntPtr hDrop, uint iFile, StringBuilder lpszFile, uint cch);
         [DllImport("shell32.dll")] public static extern void DragFinish(IntPtr hDrop);
+
+        public static void SendWinKeyCombo(byte vk)
+        {
+            try
+            {
+                keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
+                keybd_event(vk, 0, 0, UIntPtr.Zero);
+                keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            }
+            catch { }
+        }
+
+        public static bool IsNetworkConnected(out bool isWifi)
+        {
+            isWifi = false;
+            bool anyUp = false;
+            try
+            {
+                var nics = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();
+                for (int i = 0; i < nics.Length; i++)
+                {
+                    var n = nics[i];
+                    if (n.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    var t = n.NetworkInterfaceType;
+                    if (t == System.Net.NetworkInformation.NetworkInterfaceType.Loopback ||
+                        t == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel) continue;
+                    anyUp = true;
+                    if (t == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211)
+                        isWifi = true;
+                }
+            }
+            catch { }
+            return anyUp;
+        }
 
         public static void TrimMemory()
         {
@@ -949,6 +988,38 @@ namespace AvoraIslandLite
                     Guid empty = Guid.Empty;
                     _renderVol.SetMasterVolumeLevelScalar(v, ref empty);
                     _renderVol.SetMute(false, ref empty);
+                }
+            }
+            catch { }
+        }
+
+        public static void SetOutputVolume(float scalar)
+        {
+            EnsureInit();
+            try
+            {
+                if (_renderVol != null)
+                {
+                    float v = Math.Max(0f, Math.Min(1f, scalar));
+                    Guid empty = Guid.Empty;
+                    _renderVol.SetMasterVolumeLevelScalar(v, ref empty);
+                    if (v > 0.005f) _renderVol.SetMute(false, ref empty);
+                }
+            }
+            catch { }
+        }
+
+        public static void ToggleOutputMute()
+        {
+            EnsureInit();
+            try
+            {
+                if (_renderVol != null)
+                {
+                    bool m;
+                    _renderVol.GetMute(out m);
+                    Guid empty = Guid.Empty;
+                    _renderVol.SetMute(!m, ref empty);
                 }
             }
             catch { }

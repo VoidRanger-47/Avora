@@ -1197,7 +1197,11 @@ namespace AvoraIslandLite
         private readonly GenieAnimator _genie;
         private readonly List<TaskAppItem> _apps = new List<TaskAppItem>();
         private RectangleF _startRect;
+        private RectangleF _trayRect;
+        private RectangleF _clockRect;
         private int _hoverIdx = -1;
+        private bool _hoverTray;
+        private bool _hoverClock;
         private bool _trackingLeave;
         private int _savedNativeState = -1;
         private bool _autoHideApplied;
@@ -1205,6 +1209,12 @@ namespace AvoraIslandLite
         private readonly Font _fontClock = new Font("Segoe UI", 9.0f, FontStyle.Bold, GraphicsUnit.Point);
         private readonly Font _fontMicro = new Font("Segoe UI", 7.6f, FontStyle.Bold, GraphicsUnit.Point);
         private Action _onChanged;
+        private QuickSettingsFlyout _flyout;
+
+        // Cached lightweight tray status (0% idle CPU)
+        private bool _netUp = true, _wifiOn = true, _btOn = false, _volMuted = false, _hasBatt = false, _onAc = true;
+        private int _battPct = 100;
+        private int _trayTick;
 
         public bool IsShown { get { return _hwnd != IntPtr.Zero && Native.IsWindowVisible(_hwnd); } }
 
@@ -1253,6 +1263,7 @@ namespace AvoraIslandLite
             {
                 EnsureWindow();
                 if (_genie != null) _genie.SetDockWindow(_hwnd);
+                SampleTrayStatus();
                 RefreshApps();
                 Render();
                 Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
@@ -1260,9 +1271,16 @@ namespace AvoraIslandLite
             }
             else if (_hwnd != IntPtr.Zero)
             {
+                if (_flyout != null) _flyout.Hide();
                 Native.KillTimer(_hwnd, TIMER_REFRESH);
                 Native.ShowWindow(_hwnd, Native.SW_HIDE);
             }
+        }
+
+        public void ToggleQuickSettings()
+        {
+            if (_flyout == null) _flyout = new QuickSettingsFlyout(_settings, delegate { _settings.EnableStyledTaskbar = false; ApplyVisibility(); _settings.Save(); if (_onChanged != null) _onChanged(); });
+            _flyout.Toggle(_hwnd, _settings.TaskbarTopEdge);
         }
 
         public void RenderNow()
@@ -1276,6 +1294,7 @@ namespace AvoraIslandLite
             RestoreAllNativeTaskbars(_savedNativeState);
             _realTaskbarHidden = false;
             _autoHideApplied = false;
+            if (_flyout != null) { _flyout.Dispose(); _flyout = null; }
             if (_hwnd != IntPtr.Zero) { Native.DestroyWindow(_hwnd); _hwnd = IntPtr.Zero; }
             ClearIcons();
             _fontClock.Dispose();
@@ -1461,6 +1480,7 @@ namespace AvoraIslandLite
                     {
                         if (_settings.EnableStyledTaskbar && _settings.HideRealTaskbar)
                             ApplyNativeTaskbarRemoved(true);
+                        SampleTrayStatus();
                         RefreshApps();
                         Render();
                     }
@@ -1474,16 +1494,32 @@ namespace AvoraIslandLite
                     }
                     {
                         int mx = (short)(lParam.ToInt64() & 0xFFFF);
+                        int my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
                         int next = -1;
                         for (int i = 0; i < _apps.Count; i++)
                             if (mx >= _apps[i].SlotRect.X && mx <= _apps[i].SlotRect.Right) { next = i; break; }
-                        if (next != _hoverIdx) { _hoverIdx = next; Render(); }
+                        bool nt = _trayRect.Contains(mx, my);
+                        bool nc = _clockRect.Contains(mx, my);
+                        if (next != _hoverIdx || nt != _hoverTray || nc != _hoverClock)
+                        {
+                            _hoverIdx = next; _hoverTray = nt; _hoverClock = nc;
+                            Render();
+                        }
                     }
                     return IntPtr.Zero;
                 case Native.WM_MOUSELEAVE:
                     _trackingLeave = false;
-                    if (_hoverIdx != -1) { _hoverIdx = -1; Render(); }
+                    if (_hoverIdx != -1 || _hoverTray || _hoverClock) { _hoverIdx = -1; _hoverTray = false; _hoverClock = false; Render(); }
                     return IntPtr.Zero;
+                case Native.WM_MOUSEWHEEL:
+                    {
+                        int delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+                        CoreAudioHelper.AdjustOutputVolume(delta > 0 ? 0.04f : -0.04f);
+                        SampleTrayStatus();
+                        Render();
+                        if (_flyout != null && _flyout.IsVisible) _flyout.Refresh();
+                        return IntPtr.Zero;
+                    }
                 case Native.WM_LBUTTONUP:
                     {
                         int x = (short)(lParam.ToInt64() & 0xFFFF);
@@ -1491,6 +1527,16 @@ namespace AvoraIslandLite
                         if (_startRect.Contains(x, y))
                         {
                             Native.SendMediaKey(Native.VK_LWIN);
+                            return IntPtr.Zero;
+                        }
+                        if (_trayRect.Contains(x, y))
+                        {
+                            ToggleQuickSettings();
+                            return IntPtr.Zero;
+                        }
+                        if (_clockRect.Contains(x, y))
+                        {
+                            Native.SendWinKeyCombo(Native.VK_N);
                             return IntPtr.Zero;
                         }
                         for (int i = 0; i < _apps.Count; i++)
@@ -1553,6 +1599,8 @@ namespace AvoraIslandLite
             Native.AppendMenuW(gMenu, Native.MF_STRING | (_settings.MinimizeMode == MinimizeAnimMode.Off ? Native.MF_CHECKED : 0), new UIntPtr(1102), "Off");
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)gMenu.ToInt64()), "Minimize animation");
 
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1114), "Quick Settings (Wi-Fi, Bluetooth, Win+A)");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1115), "Open Windows Quick Settings (Win+A)");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(1110), "Preview Fluid Funnel effect");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.DockHoverZoom ? Native.MF_CHECKED : 0), new UIntPtr(1111), "Dock hover zoom");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.HideRealTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(1112), "Remove real Windows taskbar");
@@ -1569,6 +1617,8 @@ namespace AvoraIslandLite
             else if (cmd == 1100) _settings.MinimizeMode = MinimizeAnimMode.Genie;
             else if (cmd == 1101) _settings.MinimizeMode = MinimizeAnimMode.Scale;
             else if (cmd == 1102) _settings.MinimizeMode = MinimizeAnimMode.Off;
+            else if (cmd == 1114) { ToggleQuickSettings(); return; }
+            else if (cmd == 1115) { Native.SendWinKeyCombo(Native.VK_A); return; }
             else if (cmd == 1110) { _genie.PreviewDemo(); return; }
             else if (cmd == 1111) _settings.DockHoverZoom = !_settings.DockHoverZoom;
             else if (cmd == 1112) { _settings.HideRealTaskbar = !_settings.HideRealTaskbar; ApplyVisibility(); }
@@ -1592,8 +1642,11 @@ namespace AvoraIslandLite
             int totalH = barH + padTop + (int)spec.FloatMargin;
             int slotW = barH - 2;
             int count = _apps.Count;
-            int dockContentW = (count + 1) * slotW + 44 + 84; // Start + apps + clean gap + clock
-            int winW = spec.FullWidth ? screenW : Math.Min(screenW - 24, Math.Max(280, dockContentW + (int)spec.FloatMargin * 2));
+            int trayW = _hasBatt ? 78 : 56;
+            int clockW = 66;
+            int rightClusterW = trayW + clockW + 10;
+            int dockContentW = (count + 1) * slotW + 34 + rightClusterW;
+            int winW = spec.FullWidth ? screenW : Math.Min(screenW - 24, Math.Max(360, dockContentW + (int)spec.FloatMargin * 2));
             int winX = wa.Left + (screenW - winW) / 2;
             int winY = _settings.TaskbarTopEdge ? wa.Top : (Native.GetSystemMetrics(Native.SM_CYSCREEN) - totalH);
 
@@ -1623,21 +1676,24 @@ namespace AvoraIslandLite
                     float barY = _settings.TaskbarTopEdge ? spec.FloatMargin : padTop;
                     var barRect = new RectangleF(spec.FullWidth ? 0 : 4, barY, spec.FullWidth ? winW : winW - 8, barH);
                     float appsCenterW = (count + 1) * slotW + 18;
-                    float startX = spec.FullWidth ? (winW - appsCenterW - 80) * 0.5f : 12f;
+                    float startX = spec.FullWidth ? (winW - appsCenterW - rightClusterW) * 0.5f : 12f;
                     if (startX < 10f) startX = 10f;
 
                     if (spec.SplitPills)
                     {
                         var leftPill = new RectangleF(10f, barY, 54f, barH);
                         var midPill = new RectangleF((winW - Math.Max(140f, count * slotW + 24f)) * 0.5f, barY, Math.Max(140f, count * slotW + 24f), barH);
-                        var rightPill = new RectangleF(winW - 96f, barY, 86f, barH);
+                        var rightPill = new RectangleF(winW - rightClusterW - 10f, barY, rightClusterW, barH);
                         DrawBarPlate(g, leftPill, spec);
                         DrawBarPlate(g, midPill, spec);
                         DrawBarPlate(g, rightPill, spec);
                         _startRect = leftPill;
                         DrawStartGlyph(g, leftPill, spec);
                         DrawAppsRow(g, midPill.X + 12f, barY, slotW, barH, spec);
-                        DrawClock(g, rightPill, spec);
+                        _trayRect = new RectangleF(rightPill.X + 4f, barY + 4f, trayW, barH - 8f);
+                        _clockRect = new RectangleF(_trayRect.Right + 2f, barY + 4f, clockW, barH - 8f);
+                        DrawTrayCluster(g, _trayRect, spec);
+                        DrawClock(g, _clockRect, spec);
                     }
                     else if (spec.BubbleItems)
                     {
@@ -1645,9 +1701,12 @@ namespace AvoraIslandLite
                         DrawBubble(g, _startRect, spec);
                         DrawStartGlyph(g, _startRect, spec);
                         DrawAppsRow(g, _startRect.Right + 10f, barY, slotW, barH, spec);
-                        var cRect = new RectangleF(_startRect.Right + 18f + count * slotW, barY + 4f, 68f, barH - 8f);
+                        var cRect = new RectangleF(_startRect.Right + 16f + count * slotW, barY + 4f, rightClusterW, barH - 8f);
                         DrawBubble(g, cRect, spec);
-                        DrawClock(g, cRect, spec);
+                        _trayRect = new RectangleF(cRect.X + 6f, cRect.Y + 2f, trayW, cRect.Height - 4f);
+                        _clockRect = new RectangleF(_trayRect.Right + 2f, cRect.Y + 2f, clockW - 4f, cRect.Height - 4f);
+                        DrawTrayCluster(g, _trayRect, spec);
+                        DrawClock(g, _clockRect, spec);
                     }
                     else
                     {
@@ -1664,18 +1723,23 @@ namespace AvoraIslandLite
                                 g.DrawString("start", _fontClock, wb, xpStart, sf);
                             _startRect = xpStart;
                             DrawAppsRow(g, 88f, barY, slotW, barH, spec);
-                            var tray = new RectangleF(barRect.Right - 82f, barY, 82f, barH);
+                            var tray = new RectangleF(barRect.Right - rightClusterW - 6f, barY, rightClusterW + 6f, barH);
                             using (var tb = new LinearGradientBrush(tray, Color.FromArgb(255, 22, 160, 240), Color.FromArgb(255, 16, 124, 214), LinearGradientMode.Vertical))
                                 g.FillRectangle(tb, tray);
-                            DrawClock(g, tray, spec);
+                            _trayRect = new RectangleF(tray.X + 6f, barY + 4f, trayW, barH - 8f);
+                            _clockRect = new RectangleF(_trayRect.Right + 2f, barY + 4f, clockW, barH - 8f);
+                            DrawTrayCluster(g, _trayRect, spec);
+                            DrawClock(g, _clockRect, spec);
                         }
                         else
                         {
                             _startRect = new RectangleF(startX, barY + 4f, slotW - 4f, barH - 8f);
                             DrawStartGlyph(g, _startRect, spec);
                             DrawAppsRow(g, _startRect.Right + 8f, barY, slotW, barH, spec);
-                            var clk = new RectangleF(barRect.Right - 80f, barY, 72f, barH);
-                            DrawClock(g, clk, spec);
+                            _trayRect = new RectangleF(barRect.Right - rightClusterW - 4f, barY + 4f, trayW, barH - 8f);
+                            _clockRect = new RectangleF(_trayRect.Right + 2f, barY + 4f, clockW, barH - 8f);
+                            DrawTrayCluster(g, _trayRect, spec);
+                            DrawClock(g, _clockRect, spec);
                         }
                     }
                 }
@@ -1810,8 +1874,125 @@ namespace AvoraIslandLite
             }
         }
 
+        private void SampleTrayStatus()
+        {
+            _trayTick++;
+            bool wifi;
+            _netUp = Native.IsNetworkConnected(out wifi);
+            _wifiOn = wifi;
+            CoreAudioHelper.GetOutputVolume(out _volMuted);
+
+            Native.SYSTEM_POWER_STATUS sps;
+            if (Native.GetSystemPowerStatus(out sps))
+            {
+                _hasBatt = sps.BatteryFlag != 128 && sps.BatteryLifePercent <= 100;
+                if (_hasBatt) _battPct = sps.BatteryLifePercent;
+                _onAc = sps.ACLineStatus == 1;
+            }
+
+            // Bluetooth radio probe every ~5 seconds (low overhead)
+            if (_trayTick % 4 == 1)
+            {
+                try
+                {
+                    var bts = Native.QueryBluetoothDevices();
+                    bool anyConn = false;
+                    for (int i = 0; i < bts.Count; i++) if (bts[i].Connected) { anyConn = true; break; }
+                    _btOn = anyConn;
+                }
+                catch { }
+            }
+        }
+
+        private void DrawTrayCluster(Graphics g, RectangleF r, TaskbarThemeSpec spec)
+        {
+            if (_hoverTray)
+            {
+                using (var hp = IslandRenderers.RoundedPath(r, 8f))
+                using (var hb = new SolidBrush(Color.FromArgb(46, 255, 255, 255)))
+                    g.FillPath(hb, hp);
+            }
+
+            float cy = r.Y + r.Height * 0.5f;
+            float x = r.X + 7f;
+            Color fg = spec.TextColor;
+            Color dim = Color.FromArgb(120, fg);
+
+            // 1) Wi-Fi arcs
+            using (var pen = new Pen(_netUp ? fg : dim, 1.5f))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawArc(pen, x + 0f, cy - 6f, 14f, 14f, 225f, 90f);
+                g.DrawArc(pen, x + 2.5f, cy - 3.5f, 9f, 9f, 225f, 90f);
+            }
+            using (var dotB = new SolidBrush(_netUp ? (_wifiOn ? fg : spec.Accent) : dim))
+                g.FillEllipse(dotB, x + 5.8f, cy + 2.6f, 2.5f, 2.5f);
+            x += 19f;
+
+            // 2) Bluetooth rune
+            using (var bPen = new Pen(_btOn ? spec.Accent : Color.FromArgb(175, fg), 1.35f))
+            {
+                bPen.StartCap = LineCap.Round; bPen.EndCap = LineCap.Round;
+                g.DrawLine(bPen, x + 4f, cy - 5.5f, x + 4f, cy + 5.5f);
+                g.DrawLine(bPen, x + 4f, cy - 5.5f, x + 7.8f, cy - 2.4f);
+                g.DrawLine(bPen, x + 7.8f, cy - 2.4f, x + 0.8f, cy + 2.6f);
+                g.DrawLine(bPen, x + 4f, cy + 5.5f, x + 7.8f, cy + 2.4f);
+                g.DrawLine(bPen, x + 7.8f, cy + 2.4f, x + 0.8f, cy - 2.6f);
+            }
+            x += 14f;
+
+            // 3) Volume speaker
+            using (var sb = new SolidBrush(_volMuted ? dim : fg))
+            {
+                var pts = new[] {
+                    new PointF(x + 0f, cy - 2.5f), new PointF(x + 3.2f, cy - 2.5f),
+                    new PointF(x + 6.8f, cy - 5.5f), new PointF(x + 6.8f, cy + 5.5f),
+                    new PointF(x + 3.2f, cy + 2.5f), new PointF(x + 0f, cy + 2.5f)
+                };
+                g.FillPolygon(sb, pts);
+            }
+            if (!_volMuted)
+            {
+                using (var wp = new Pen(fg, 1.35f))
+                {
+                    wp.StartCap = LineCap.Round; wp.EndCap = LineCap.Round;
+                    g.DrawArc(wp, x + 5f, cy - 3.6f, 6f, 7.2f, -55f, 110f);
+                    g.DrawArc(wp, x + 6.8f, cy - 5.5f, 7f, 11f, -55f, 110f);
+                }
+            }
+            else
+            {
+                using (var xp = new Pen(Color.FromArgb(230, 239, 68, 68), 1.5f))
+                {
+                    g.DrawLine(xp, x + 9f, cy - 3f, x + 13f, cy + 3f);
+                    g.DrawLine(xp, x + 13f, cy - 3f, x + 9f, cy + 3f);
+                }
+            }
+            x += 18f;
+
+            // 4) Battery icon (laptops/tablets)
+            if (_hasBatt)
+            {
+                var bRect = new RectangleF(x, cy - 4.5f, 15f, 9f);
+                using (var bp = new Pen(fg, 1.2f))
+                    g.DrawRectangle(bp, bRect.X, bRect.Y, bRect.Width, bRect.Height);
+                using (var tipB = new SolidBrush(fg))
+                    g.FillRectangle(tipB, bRect.Right + 1f, cy - 2f, 1.8f, 4f);
+                float fillW = Math.Max(1.5f, (bRect.Width - 3f) * (_battPct / 100f));
+                Color fillCol = _battPct <= 20 ? Color.FromArgb(255, 239, 68, 68) : (_onAc ? Color.FromArgb(255, 52, 211, 153) : fg);
+                using (var fb = new SolidBrush(fillCol))
+                    g.FillRectangle(fb, bRect.X + 1.5f, bRect.Y + 1.5f, fillW, bRect.Height - 3f);
+            }
+        }
+
         private void DrawClock(Graphics g, RectangleF r, TaskbarThemeSpec spec)
         {
+            if (_hoverClock)
+            {
+                using (var hp = IslandRenderers.RoundedPath(r, 8f))
+                using (var hb = new SolidBrush(Color.FromArgb(46, 255, 255, 255)))
+                    g.FillPath(hb, hp);
+            }
             var now = DateTime.Now;
             using (var tb = new SolidBrush(spec.TextColor))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
@@ -1819,6 +2000,390 @@ namespace AvoraIslandLite
             using (var db = new SolidBrush(Color.FromArgb(190, spec.TextColor)))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 g.DrawString(now.ToString("ddd dd"), _fontMicro, db, new RectangleF(r.X, r.Y + 9f, r.Width, r.Height), sf);
+        }
+    }
+
+    // Native Win+A style Quick Settings Flyout anchored to the Custom Taskbar's System Tray
+    internal sealed class QuickSettingsFlyout
+    {
+        private const string ClsName = "AvoraQuickSettingsWnd";
+        private readonly IslandSettings _settings;
+        private readonly Action _onRestoreTaskbar;
+        private readonly List<HitRegion> _hits = new List<HitRegion>();
+
+        private Native.WndProc _wndProc;
+        private IntPtr _hwnd;
+        private IntPtr _memDc, _dibBmp, _oldBmp, _dibBits;
+        private int _dibW, _dibH;
+        private Font _fontTitle, _fontBody, _fontSmall;
+        private bool _visible;
+        private bool _draggingVol, _draggingBright;
+        private RectangleF _volTrack, _brightTrack;
+        private int _brightCache = 70;
+        private int _hoverIdx = -1;
+
+        public bool IsVisible { get { return _visible && _hwnd != IntPtr.Zero && Native.IsWindowVisible(_hwnd); } }
+
+        public QuickSettingsFlyout(IslandSettings settings, Action onRestoreTaskbar)
+        {
+            _settings = settings;
+            _onRestoreTaskbar = onRestoreTaskbar;
+        }
+
+        public void Toggle(IntPtr dockHwnd, bool topEdge)
+        {
+            if (IsVisible) { Hide(); return; }
+            Show(dockHwnd, topEdge);
+        }
+
+        public void Show(IntPtr dockHwnd, bool topEdge)
+        {
+            EnsureWindow();
+            Render(dockHwnd, topEdge);
+            _visible = true;
+            Native.ShowWindow(_hwnd, 5 /* SW_SHOW */);
+            Native.SetForegroundWindow(_hwnd);
+        }
+
+        public void Hide()
+        {
+            _visible = false;
+            _draggingVol = false;
+            _draggingBright = false;
+            if (_hwnd != IntPtr.Zero) Native.ShowWindow(_hwnd, Native.SW_HIDE);
+            FreeDib();
+            Native.TrimMemory();
+        }
+
+        public void Refresh()
+        {
+            if (IsVisible) Render(IntPtr.Zero, _settings.TaskbarTopEdge);
+        }
+
+        private void EnsureWindow()
+        {
+            if (_hwnd != IntPtr.Zero) return;
+            _wndProc = WndProc;
+            IntPtr hInst = Native.GetModuleHandleW(null);
+            var wc = new Native.WNDCLASSEXW
+            {
+                cbSize = (uint)Marshal.SizeOf(typeof(Native.WNDCLASSEXW)),
+                lpfnWndProc = _wndProc,
+                hInstance = hInst,
+                hCursor = Native.LoadCursorW(IntPtr.Zero, new IntPtr(Native.IDC_HAND)),
+                lpszClassName = ClsName
+            };
+            Native.RegisterClassExW(ref wc);
+            _hwnd = Native.CreateWindowExW(
+                Native.WS_EX_LAYERED | Native.WS_EX_TOPMOST | Native.WS_EX_TOOLWINDOW,
+                ClsName, "Avora Quick Settings", Native.WS_POPUP,
+                0, 0, 360, 320, IntPtr.Zero, IntPtr.Zero, hInst, IntPtr.Zero);
+            _fontTitle = new Font("Segoe UI", 9.6f, FontStyle.Bold, GraphicsUnit.Point);
+            _fontBody = new Font("Segoe UI", 8.6f, FontStyle.Bold, GraphicsUnit.Point);
+            _fontSmall = new Font("Segoe UI", 7.6f, FontStyle.Regular, GraphicsUnit.Point);
+        }
+
+        private void EnsureDib(int w, int h)
+        {
+            if (_dibBmp != IntPtr.Zero && _dibW == w && _dibH == h) return;
+            FreeDib();
+            IntPtr sdc = Native.GetDC(IntPtr.Zero);
+            _memDc = Native.CreateCompatibleDC(sdc);
+            var bi = new Native.BITMAPINFO();
+            bi.bmiHeader.biSize = (uint)Marshal.SizeOf(typeof(Native.BITMAPINFOHEADER));
+            bi.bmiHeader.biWidth = w;
+            bi.bmiHeader.biHeight = -h;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            bi.bmiHeader.biCompression = Native.BI_RGB;
+            _dibBmp = Native.CreateDIBSection(_memDc, ref bi, Native.DIB_RGB_COLORS, out _dibBits, IntPtr.Zero, 0);
+            _oldBmp = Native.SelectObject(_memDc, _dibBmp);
+            Native.ReleaseDC(IntPtr.Zero, sdc);
+            _dibW = w; _dibH = h;
+        }
+
+        private void FreeDib()
+        {
+            if (_oldBmp != IntPtr.Zero && _memDc != IntPtr.Zero) Native.SelectObject(_memDc, _oldBmp);
+            if (_dibBmp != IntPtr.Zero) Native.DeleteObject(_dibBmp);
+            if (_memDc != IntPtr.Zero) Native.DeleteDC(_memDc);
+            _oldBmp = IntPtr.Zero; _dibBmp = IntPtr.Zero; _memDc = IntPtr.Zero; _dibBits = IntPtr.Zero;
+            _dibW = 0; _dibH = 0;
+        }
+
+        private void Render(IntPtr dockHwnd, bool topEdge)
+        {
+            float dpi = Native.GetPrimaryDpiScale();
+            const float W = 380f, H = 286f, Pad = 14f;
+            int pxW = (int)Math.Ceiling((W + Pad * 2f) * dpi);
+            int pxH = (int)Math.Ceiling((H + Pad * 2f) * dpi);
+            EnsureDib(pxW, pxH);
+            _hits.Clear();
+
+            Color bg, cardBg, border, accent, textPri, textDim;
+            float outerR, shadowOff;
+            bool glassRim, mono;
+            SwitcherWindowUtils.ResolvePalette(_settings, out bg, out cardBg, out border, out accent, out textPri, out textDim, out outerR, out shadowOff, out glassRim, out mono);
+
+            bool wifi;
+            bool netUp = Native.IsNetworkConnected(out wifi);
+            int btConn = 0;
+            try { var bts = Native.QueryBluetoothDevices(); for (int i = 0; i < bts.Count; i++) if (bts[i].Connected) btConn++; } catch { }
+            bool micMuted = CoreAudioHelper.IsMicMuted();
+            bool volMuted;
+            float volScalar = CoreAudioHelper.GetOutputVolume(out volMuted);
+            int volPct = (int)Math.Round(volScalar * 100f);
+            bool brightSup;
+            int bPct = Native.GetBrightnessPercent(out brightSup);
+            if (brightSup) _brightCache = bPct; else bPct = _brightCache;
+
+            Native.SYSTEM_POWER_STATUS sps;
+            bool hasBatt = false, onAc = true; int battPct = 100;
+            if (Native.GetSystemPowerStatus(out sps))
+            {
+                hasBatt = sps.BatteryFlag != 128 && sps.BatteryLifePercent <= 100;
+                if (hasBatt) battPct = sps.BatteryLifePercent;
+                onAc = sps.ACLineStatus == 1;
+            }
+
+            using (var bmp = new Bitmap(pxW, pxH, pxW * 4, PixelFormat.Format32bppPArgb, _dibBits))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                g.ScaleTransform(dpi, dpi);
+
+                var plate = new RectangleF(Pad, Pad, W, H);
+                for (int s = 3; s >= 1; s--)
+                {
+                    var sr = new RectangleF(plate.X - s * 2f, plate.Y + s * 2.5f, plate.Width + s * 4f, plate.Height + s * 2f);
+                    using (var sp = IslandRenderers.RoundedPath(sr, 20f))
+                    using (var sb = new SolidBrush(Color.FromArgb(24 + (3 - s) * 14, 0, 0, 0)))
+                        g.FillPath(sb, sp);
+                }
+                using (var pp = IslandRenderers.RoundedPath(plate, 18f))
+                {
+                    using (var pb = new SolidBrush(Color.FromArgb(246, bg)))
+                        g.FillPath(pb, pp);
+                    using (var pen = new Pen(Color.FromArgb(64, 255, 255, 255), 1.0f))
+                        g.DrawPath(pen, pp);
+                }
+
+                // Header
+                using (var tb = new SolidBrush(textPri))
+                    g.DrawString("Quick Settings", _fontTitle, tb, plate.X + 16f, plate.Y + 13f);
+                if (hasBatt)
+                {
+                    string batTxt = string.Format("{0}%{1}", battPct, onAc ? " AC" : "");
+                    using (var db = new SolidBrush(textDim))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Far })
+                        g.DrawString(batTxt, _fontSmall, db, new RectangleF(plate.Right - 96f, plate.Y + 15f, 80f, 16f), sf);
+                }
+
+                // 2x3 Action Tiles
+                string[] ids = { "qs:wifi", "qs:bt", "qs:mic", "qs:wina", "qs:winn", "qs:restore" };
+                string[] titles = {
+                    "Wi-Fi",
+                    "Bluetooth",
+                    micMuted ? "Mic Muted" : "Mic Live",
+                    "Win+A",
+                    "Win+N",
+                    "Taskbar"
+                };
+                string[] subs = {
+                    netUp ? (wifi ? "Connected" : "Ethernet") : "Offline",
+                    btConn > 0 ? string.Format("{0} paired", btConn) : "Devices",
+                    micMuted ? "Unmute" : "Mute",
+                    "Quick Panel",
+                    "Alerts",
+                    "Restore Win"
+                };
+                bool[] active = { netUp, btConn > 0, !micMuted, false, false, false };
+
+                float tileW = (W - 32f - 16f) / 3f;
+                float tileH = 54f;
+                for (int i = 0; i < 6; i++)
+                {
+                    int col = i % 3;
+                    int row = i / 3;
+                    var tr = new RectangleF(plate.X + 16f + col * (tileW + 8f), plate.Y + 42f + row * (tileH + 8f), tileW, tileH);
+                    _hits.Add(new HitRegion(tr, ids[i]));
+                    bool hov = (_hoverIdx == i);
+                    Color fill = active[i] ? Color.FromArgb(hov ? 68 : 48, accent) : Color.FromArgb(hov ? 255 : 230, cardBg);
+                    using (var tp = IslandRenderers.RoundedPath(tr, 12f))
+                    using (var tb = new SolidBrush(fill))
+                    using (var pen = new Pen(active[i] ? Color.FromArgb(145, accent) : border, 1f))
+                    { g.FillPath(tb, tp); g.DrawPath(pen, tp); }
+
+                    using (var tb = new SolidBrush(textPri))
+                    using (var db = new SolidBrush(textDim))
+                    using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                    {
+                        g.DrawString(titles[i], _fontBody, tb, new RectangleF(tr.X + 9f, tr.Y + 10f, tr.Width - 18f, 17f), sf);
+                        g.DrawString(subs[i], _fontSmall, db, new RectangleF(tr.X + 9f, tr.Y + 28f, tr.Width - 18f, 16f), sf);
+                    }
+                }
+
+                // Volume Slider
+                float sy1 = plate.Y + 170f;
+                var muteBtn = new RectangleF(plate.X + 16f, sy1 + 2f, 46f, 24f);
+                _hits.Add(new HitRegion(muteBtn, "qs:mute"));
+                using (var mp = IslandRenderers.RoundedPath(muteBtn, 8f))
+                using (var mb = new SolidBrush(volMuted ? Color.FromArgb(160, 239, 68, 68) : cardBg))
+                    g.FillPath(mb, mp);
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                using (var tb = new SolidBrush(textPri))
+                    g.DrawString(volMuted ? "Muted" : "Vol", _fontSmall, tb, muteBtn, sf);
+
+                _volTrack = new RectangleF(plate.X + 70f, sy1 + 8f, W - 130f, 12f);
+                _hits.Add(new HitRegion(new RectangleF(_volTrack.X - 6f, sy1, _volTrack.Width + 12f, 28f), "qs:vol"));
+                DrawSliderBar(g, _volTrack, volScalar, accent, cardBg);
+                using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                using (var tb = new SolidBrush(textPri))
+                    g.DrawString(volPct + "%", _fontSmall, tb, new RectangleF(plate.Right - 56f, sy1 + 2f, 40f, 24f), sf);
+
+                // Brightness Slider
+                float sy2 = plate.Y + 214f;
+                using (var tb = new SolidBrush(textDim))
+                    g.DrawString("Bright", _fontSmall, tb, plate.X + 18f, sy2 + 6f);
+                _brightTrack = new RectangleF(plate.X + 70f, sy2 + 8f, W - 130f, 12f);
+                _hits.Add(new HitRegion(new RectangleF(_brightTrack.X - 6f, sy2, _brightTrack.Width + 12f, 28f), "qs:bright"));
+                DrawSliderBar(g, _brightTrack, bPct / 100f, accent, cardBg);
+                using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                using (var tb = new SolidBrush(textPri))
+                    g.DrawString(bPct + "%", _fontSmall, tb, new RectangleF(plate.Right - 56f, sy2 + 2f, 40f, 24f), sf);
+
+                // Footer note
+                using (var db = new SolidBrush(Color.FromArgb(140, textDim)))
+                    g.DrawString("Click Wi-Fi or Bluetooth to pick networks/devices", _fontSmall, db, plate.X + 16f, plate.Bottom - 24f);
+            }
+
+            // Position anchored right above (or below) the custom taskbar
+            Native.RECT wa = Native.GetTargetWorkArea(false);
+            int winX = wa.Right - pxW - (int)(8 * dpi);
+            int winY = topEdge ? (wa.Top + (int)(56 * dpi)) : (Native.GetSystemMetrics(Native.SM_CYSCREEN) - (int)(66 * dpi) - pxH);
+            if (dockHwnd != IntPtr.Zero)
+            {
+                Native.RECT dr;
+                if (Native.GetWindowRect(dockHwnd, out dr))
+                {
+                    winX = Math.Max(wa.Left + 8, Math.Min(wa.Right - pxW - 8, dr.Right - pxW + (int)(Pad * dpi)));
+                    winY = topEdge ? (dr.Bottom + 4) : (dr.Top - pxH + (int)(6 * dpi));
+                }
+            }
+
+            IntPtr sdc = Native.GetDC(IntPtr.Zero);
+            var dst = new Native.POINT { X = winX, Y = winY };
+            var sz = new Native.SIZE { cx = pxW, cy = pxH };
+            var src = new Native.POINT { X = 0, Y = 0 };
+            var bl = new Native.BLENDFUNCTION { BlendOp = Native.AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = Native.AC_SRC_ALPHA };
+            Native.UpdateLayeredWindow(_hwnd, sdc, ref dst, ref sz, _memDc, ref src, 0, ref bl, Native.ULW_ALPHA);
+            Native.ReleaseDC(IntPtr.Zero, sdc);
+        }
+
+        private static void DrawSliderBar(Graphics g, RectangleF r, float frac, Color accent, Color trackBg)
+        {
+            frac = Math.Max(0f, Math.Min(1f, frac));
+            using (var tp = IslandRenderers.RoundedPath(r, r.Height * 0.5f))
+            using (var tb = new SolidBrush(Color.FromArgb(190, trackBg)))
+                g.FillPath(tb, tp);
+            float fw = Math.Max(r.Height, r.Width * frac);
+            var fr = new RectangleF(r.X, r.Y, fw, r.Height);
+            using (var fp = IslandRenderers.RoundedPath(fr, r.Height * 0.5f))
+            using (var fb = new SolidBrush(accent))
+                g.FillPath(fb, fp);
+        }
+
+        private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+        {
+            switch (msg)
+            {
+                case Native.WM_ACTIVATE:
+                    if ((wParam.ToInt64() & 0xFFFF) == Native.WA_INACTIVE) Hide();
+                    return IntPtr.Zero;
+                case Native.WM_KEYDOWN:
+                    if (wParam.ToInt32() == Native.VK_ESCAPE) { Hide(); return IntPtr.Zero; }
+                    break;
+                case Native.WM_LBUTTONDOWN:
+                    {
+                        float dpi = Native.GetPrimaryDpiScale();
+                        float x = (short)(lParam.ToInt64() & 0xFFFF) / dpi;
+                        float y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) / dpi;
+                        if (Math.Abs(y - (_volTrack.Y + 6f)) < 16f && x >= _volTrack.X - 6f && x <= _volTrack.Right + 6f)
+                        {
+                            _draggingVol = true;
+                            CoreAudioHelper.SetOutputVolume((x - _volTrack.X) / Math.Max(1f, _volTrack.Width));
+                            Render(IntPtr.Zero, _settings.TaskbarTopEdge);
+                            return IntPtr.Zero;
+                        }
+                        if (Math.Abs(y - (_brightTrack.Y + 6f)) < 16f && x >= _brightTrack.X - 6f && x <= _brightTrack.Right + 6f)
+                        {
+                            _draggingBright = true;
+                            int pct = (int)Math.Round(Math.Max(10f, Math.Min(100f, ((x - _brightTrack.X) / Math.Max(1f, _brightTrack.Width)) * 100f)));
+                            _brightCache = pct;
+                            Native.SetBrightnessPercent(pct);
+                            Render(IntPtr.Zero, _settings.TaskbarTopEdge);
+                            return IntPtr.Zero;
+                        }
+                        return IntPtr.Zero;
+                    }
+                case Native.WM_MOUSEMOVE:
+                    {
+                        float dpi = Native.GetPrimaryDpiScale();
+                        float x = (short)(lParam.ToInt64() & 0xFFFF) / dpi;
+                        float y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) / dpi;
+                        if (_draggingVol)
+                        {
+                            CoreAudioHelper.SetOutputVolume((x - _volTrack.X) / Math.Max(1f, _volTrack.Width));
+                            Render(IntPtr.Zero, _settings.TaskbarTopEdge);
+                            return IntPtr.Zero;
+                        }
+                        if (_draggingBright)
+                        {
+                            int pct = (int)Math.Round(Math.Max(10f, Math.Min(100f, ((x - _brightTrack.X) / Math.Max(1f, _brightTrack.Width)) * 100f)));
+                            _brightCache = pct;
+                            Native.SetBrightnessPercent(pct);
+                            Render(IntPtr.Zero, _settings.TaskbarTopEdge);
+                            return IntPtr.Zero;
+                        }
+                        int hov = -1;
+                        for (int i = 0; i < 6 && i < _hits.Count; i++)
+                            if (_hits[i].Rect.Contains(x, y)) { hov = i; break; }
+                        if (hov != _hoverIdx) { _hoverIdx = hov; Render(IntPtr.Zero, _settings.TaskbarTopEdge); }
+                        return IntPtr.Zero;
+                    }
+                case Native.WM_LBUTTONUP:
+                    {
+                        if (_draggingVol || _draggingBright) { _draggingVol = false; _draggingBright = false; return IntPtr.Zero; }
+                        float dpi = Native.GetPrimaryDpiScale();
+                        float x = (short)(lParam.ToInt64() & 0xFFFF) / dpi;
+                        float y = (short)((lParam.ToInt64() >> 16) & 0xFFFF) / dpi;
+                        for (int i = 0; i < _hits.Count; i++)
+                        {
+                            if (!_hits[i].Rect.Contains(x, y)) continue;
+                            string id = _hits[i].Id;
+                            if (id == "qs:wifi") { Hide(); try { Process.Start(new ProcessStartInfo("ms-availablenetworks:") { UseShellExecute = true }); } catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } } return IntPtr.Zero; }
+                            if (id == "qs:bt") { Hide(); try { Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); } catch { } return IntPtr.Zero; }
+                            if (id == "qs:mic") { CoreAudioHelper.ToggleMicMute(); Render(IntPtr.Zero, _settings.TaskbarTopEdge); return IntPtr.Zero; }
+                            if (id == "qs:mute") { CoreAudioHelper.ToggleOutputMute(); Render(IntPtr.Zero, _settings.TaskbarTopEdge); return IntPtr.Zero; }
+                            if (id == "qs:wina") { Hide(); Native.SendWinKeyCombo(Native.VK_A); return IntPtr.Zero; }
+                            if (id == "qs:winn") { Hide(); Native.SendWinKeyCombo(Native.VK_N); return IntPtr.Zero; }
+                            if (id == "qs:restore") { Hide(); if (_onRestoreTaskbar != null) _onRestoreTaskbar(); return IntPtr.Zero; }
+                        }
+                        return IntPtr.Zero;
+                    }
+            }
+            return Native.DefWindowProcW(hWnd, msg, wParam, lParam);
+        }
+
+        public void Dispose()
+        {
+            Hide();
+            if (_hwnd != IntPtr.Zero) { Native.DestroyWindow(_hwnd); _hwnd = IntPtr.Zero; }
+            if (_fontTitle != null) { _fontTitle.Dispose(); _fontTitle = null; }
+            if (_fontBody != null) { _fontBody.Dispose(); _fontBody = null; }
+            if (_fontSmall != null) { _fontSmall.Dispose(); _fontSmall = null; }
         }
     }
 }
