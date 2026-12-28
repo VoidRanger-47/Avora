@@ -5,37 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy — Avora</title>
   <meta name="description" content="Avora privacy commitments: local-first, zero ads, zero accounts, zero analytics.">
+  <meta name="theme-color" content="#07090d">
   <link rel="icon" type="image/png" href="./assets/avora-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="./styles.css">
-  <style>
-    .doc-wrap { max-width: 780px; margin: 0 auto; padding: 120px var(--gut) 80px; }
-    .doc-wrap h1 { font-size: clamp(38px, 5vw, 64px); margin-bottom: 14px; }
-    .doc-lead { color: var(--dim); font-size: 18px; margin: 0 0 36px; }
-    .doc-card { background: var(--paper-soft); border-radius: 16px; padding: 26px 28px; margin-bottom: 16px; box-shadow: inset 0 0 0 1px #1b1e1c16; }
-    .doc-card h2 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 10px; }
-    .doc-card p, .doc-card li { color: var(--dim); font-size: 15.5px; line-height: 1.65; }
-    .doc-card ul { margin: 8px 0 0; padding-left: 20px; }
-  </style>
 </head>
 <body>
-  <header class="nav lift">
-    <div class="pill">
-      <a class="logo" href="./index.html" aria-label="Avora home">
-        <img src="./assets/avora-logo.png" width="24" height="24" alt="" decoding="async">
-        <span>avora<i class="dot-red" aria-hidden="true"></i></span>
+  <div class="aura" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./index.html" aria-label="Avora home">
+        <img src="./assets/avora-logo.png" width="26" height="26" alt="" decoding="async">
+        <span>Avora<i class="brand-dot" aria-hidden="true"></i></span>
       </a>
-      <nav class="links lab" aria-label="Navigation">
-        <a href="./index.html" style="text-decoration:none">&larr; Back</a>
-        <a class="nav-cta" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer"><span>GitHub</span></a>
-      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-sm btn-ghost" href="./index.html">&larr; Back home</a>
+        <a class="btn btn-sm btn-primary" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
     </div>
   </header>
 
   <main class="doc-wrap">
-    <p class="lab" style="color:var(--dim);margin-bottom:10px">Privacy Policy</p>
+    <span class="eyebrow">Privacy Policy</span>
     <h1>Local-first by design.</h1>
     <p class="doc-lead">Avora has no developer backend, no user accounts, no ads, and no analytics.</p>
 
@@ -60,7 +54,7 @@
 
     <div class="doc-card">
       <h2>System taskbar safety</h2>
-      <p>If you turn on the optional custom taskbar with native taskbar hiding, Avora restores the Windows taskbar automatically when turned off, on exit, on crash, or anytime via <strong>Ctrl+Alt+Shift+T</strong> — everything runs in the single <code>Avora.exe</code> binary.</p>
+      <p>If you turn on the optional custom taskbar with native taskbar hiding, Avora restores the Windows taskbar automatically when turned off, on exit, on crash, or anytime via <strong>Ctrl+Alt+Shift+T</strong> &mdash; everything runs in the single <code>Avora.exe</code> binary.</p>
     </div>
   </main>
 </body>

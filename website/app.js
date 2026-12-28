@@ -1,48 +1,137 @@
 (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // 1) Split headline characters & rolling links
-  function splitChars(el, baseClass = 'w') {
-    const text = el.textContent.trim();
-    el.textContent = '';
-    el.setAttribute('aria-label', text);
-    let idx = 0;
-    const words = text.split(/\s+/);
-    words.forEach((word, wi) => {
-      const wSpan = document.createElement('span');
-      wSpan.className = baseClass;
-      wSpan.setAttribute('aria-hidden', 'true');
-      for (const ch of word) {
-        const c = document.createElement('span');
-        c.className = 'c';
-        c.style.setProperty('--i', idx++);
-        c.textContent = ch;
-        wSpan.appendChild(c);
-      }
-      el.appendChild(wSpan);
-      if (wi < words.length - 1) el.appendChild(document.createTextNode(' '));
-    });
-  }
+  const looks = [
+    {
+      name: 'Material', code: 'Look 01 / 08',
+      desc: 'Soft sage palettes and rounded bento surfaces built for calm all-day focus.',
+      bg: './assets/bg-material.jpg', img: './assets/look-material.png',
+      k1: 'Corners', v1: 'Soft & round', k2: 'Visualizer', v2: 'Wavy line'
+    },
+    {
+      name: 'Arcade', code: 'Look 02 / 08',
+      desc: 'Monospace typography, crisp offset shadows, and segmented pixel meters.',
+      bg: './assets/bg-arcade.jpg', img: './assets/look-arcade.png',
+      k1: 'Best for', v1: 'Playful desks', k2: 'Meters', v2: 'Segmented'
+    },
+    {
+      name: 'Mica Quiet', code: 'Look 03 / 08',
+      desc: 'Muted slate surfaces designed to blend seamlessly next to Windows 11 chrome.',
+      bg: './assets/bg-mica.jpg', img: './assets/look-mica.png',
+      k1: 'Best for', v1: 'Daily work', k2: 'Finish', v2: 'Muted slate'
+    },
+    {
+      name: 'Neo', code: 'Look 04 / 08',
+      desc: 'Bold dark outlines and punchy flat color blocks with electric accents.',
+      bg: './assets/bg-neo.jpg', img: './assets/look-neo.png',
+      k1: 'Best for', v1: 'Bold setups', k2: 'Type', v2: 'Monospace'
+    },
+    {
+      name: 'Monochrome', code: 'Look 05 / 08',
+      desc: 'Pure OLED black, stark white typography, and one sharp signal accent.',
+      bg: './assets/bg-mono.jpg', img: './assets/look-mono.png',
+      k1: 'Best for', v1: 'OLED panels', k2: 'Finish', v2: 'True black'
+    },
+    {
+      name: 'Matte', code: 'Look 06 / 08',
+      desc: 'Deep flat charcoal with calm blue and amber highlights and zero glare.',
+      bg: './assets/bg-matte.jpg', img: './assets/look-matte.png',
+      k1: 'Best for', v1: 'Dark setups', k2: 'Finish', v2: 'Flat matte'
+    },
+    {
+      name: 'Liquid Glass', code: 'Look 07 / 08',
+      desc: 'Translucent frosted capsules with subtle specular sheen over your desktop.',
+      bg: './assets/bg-glass.jpg', img: './assets/look-glass.png',
+      k1: 'Finish', v1: 'Frosted glass', k2: 'Depth', v2: 'Translucent'
+    },
+    {
+      name: 'Minecraft', code: 'Look 08 / 08',
+      desc: 'Overworld night grass-block cap, lime XP accents, and a Daylight Studio mode.',
+      bg: './assets/bg-minecraft.jpg', img: './assets/look-minecraft.png',
+      k1: 'Corners', v1: 'Pixel bevel', k2: 'Visualizer', v2: 'Lime XP bar'
+    }
+  ];
 
-  document.querySelectorAll('.split').forEach((el) => splitChars(el));
-  document.querySelectorAll('.roll').forEach((el) => {
-    const txt = el.textContent;
-    el.textContent = '';
-    el.setAttribute('aria-label', txt);
-    [...txt].forEach((ch, i) => {
-      const c = document.createElement('span');
-      c.className = 'c';
-      c.style.setProperty('--i', i);
-      c.setAttribute('aria-hidden', 'true');
-      c.textContent = ch;
-      el.appendChild(c);
-    });
+  const modules = [
+    {
+      tag: '01 \u00B7 Media Overlay', title: 'Kinetic lyrics',
+      desc: 'Full-screen animated lyrics synced via LRCLIB with a live frequency visualizer tinted automatically to your playing track.',
+      img: './assets/part-kinetic.jpg', alt: 'Avora full-screen Kinetic lyrics overlay with progress scrubber',
+      meta: ['Local cache', 'Live track tint']
+    },
+    {
+      tag: '02 \u00B7 Core Surface', title: 'Dynamic Island & orbs',
+      desc: 'Two flat-material side orbs track the pill edge in lockstep on every frame. Click anywhere outside to retract cleanly without a cluttered close button.',
+      img: './assets/part-island.png', alt: 'Expanded Avora Dynamic Island in Nord Minimal theme with no close button',
+      meta: ['< 20 MB idle RAM', 'Click-outside retract']
+    },
+    {
+      tag: '03 \u00B7 Window Physics', title: 'Fluid Funnel minimize & maximize',
+      desc: 'Hardware V-Sync 144Hz+ S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and empty-shell capture guards.',
+      img: './assets/part-genie.jpg', alt: 'Real desktop window curving through Fluid Funnel minimize',
+      meta: ['144Hz+ V-Sync', 'Cross-DPI borderless']
+    },
+    {
+      tag: '04 \u00B7 Environment', title: 'Air quality & sky',
+      desc: 'Live 24-hour PM2.5 bar chart from Open-Meteo (Indian, US, or European scale) alongside sunrise, sunset, moon phase, and 6-slot forecasts.',
+      img: './assets/part-aqi.png', alt: 'Avora Air Quality tab showing AQI index and 24-hour PM2.5 chart',
+      meta: ['Open-Meteo API', 'US / IN / EU scales']
+    },
+    {
+      tag: '05 \u00B7 Productivity', title: 'Tasks & 25m focus',
+      desc: 'Add tasks straight from your clipboard and launch a distraction-free 25-minute Pomodoro timer directly inside the pill.',
+      img: './assets/part-tasks.png', alt: 'Avora Tasks tab with clipboard import and 25-minute Pomodoro timer',
+      meta: ['Clipboard import', 'Local-only storage']
+    },
+    {
+      tag: '06 \u00B7 Hardware Controls', title: 'Volume & brightness mixer',
+      desc: 'Direct master audio output and hardware DDC/CI monitor brightness sliders without ever opening Windows Settings.',
+      img: './assets/part-mixer.png', alt: 'Avora Mixer tab with Master Output and Display Brightness sliders',
+      meta: ['DDC/CI brightness', 'Quick mute']
+    },
+    {
+      tag: '07 \u00B7 File Shelf', title: 'Zero-copy file tray',
+      desc: 'Drag any file onto the island to keep it within reach. Paths are referenced only — Avora never duplicates or moves your files.',
+      img: './assets/part-files.png', alt: 'Avora File Tray drop zone noting paths are referenced only',
+      meta: ['Zero disk copies', 'Drag in & out']
+    },
+    {
+      tag: '08 \u00B7 Visuals', title: '4K wallpaper studio',
+      desc: 'Generate and apply crisp 3840\u00D72160 PNG wallpapers locally spanning Liquid Glass, Aurora, Cosmos, Minimal, and Botanical series.',
+      img: './assets/part-wallpapers.jpg', alt: 'Avora 4K Wallpaper Studio gallery',
+      meta: ['3840\u00D72160 PNG', '100% offline']
+    },
+    {
+      tag: '09 \u00B7 Special Theme', title: 'Minecraft Overworld & Daylight',
+      desc: 'Voxel-beveled dark Overworld grass-block island and bright Daylight Studio look paired with a creeper-badge hotbar taskbar.',
+      img: './assets/part-minecraft-light.jpg', alt: 'Avora Studio in full unclipped Minecraft Daylight light theme',
+      meta: ['16th taskbar theme', 'Dark + Daylight']
+    }
+  ];
+
+  // Mobile nav drawer
+  const menuBtn = document.getElementById('menu-toggle');
+  const navLinks = document.getElementById('nav-links');
+  menuBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = navLinks.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', String(open));
   });
+  document.addEventListener('click', (e) => {
+    if (navLinks && menuBtn && !navLinks.contains(e.target) && !menuBtn.contains(e.target)) {
+      navLinks.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  navLinks?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
+    navLinks.classList.remove('open');
+    menuBtn?.setAttribute('aria-expanded', 'false');
+  }));
 
-  // 2) Scroll reveal observer
-  const revealTargets = document.querySelectorAll('.split, .fade');
+  // Scroll reveal
+  const reveals = document.querySelectorAll('.reveal');
   if (reduced || !('IntersectionObserver' in window)) {
-    revealTargets.forEach((el) => el.classList.add('in'));
+    reveals.forEach((el) => el.classList.add('in'));
   } else {
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -51,237 +140,115 @@
           io.unobserve(e.target);
         }
       }
-    }, { threshold: 0.04, rootMargin: '0px 0px -16px 0px' });
-    revealTargets.forEach((el) => {
-      if (el.getBoundingClientRect().top < innerHeight) {
-        el.classList.add('in');
-      } else {
-        io.observe(el);
-      }
+    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+    reveals.forEach((el) => {
+      if (el.getBoundingClientRect().top < innerHeight * 0.96) el.classList.add('in');
+      else io.observe(el);
     });
-    // Immediately reveal hero above the fold
-    document.querySelectorAll('.hero .split, .hero .fade').forEach((el) => el.classList.add('in'));
   }
 
-  // 3) Floating pill navbar lift, section jumper & active section label
-  const nav = document.getElementById('nav');
-  const jump = document.getElementById('jump');
-  const jumpBtn = document.getElementById('jump-btn');
-  const jumpName = document.getElementById('jump-name');
-  const heroStage = document.getElementById('hero-stage');
+  // Hero switcher (clean opacity crossfade, zero zoom!)
+  const heroBg = document.getElementById('hero-bg');
+  const heroShot = document.getElementById('hero-shot');
+  const heroTabs = [...document.querySelectorAll('.hero-tab')];
+  let heroIdx = 0;
 
-  function setJumpOpen(open) {
-    jump.classList.toggle('open', open);
-    jumpBtn.setAttribute('aria-expanded', String(open));
-  }
-  jumpBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setJumpOpen(!jump.classList.contains('open'));
-  });
-  document.addEventListener('click', (e) => {
-    if (!jump.contains(e.target)) setJumpOpen(false);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') setJumpOpen(false);
-  });
-  jump.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setJumpOpen(false)));
-
-  let currentLabel = 'Sections';
-  function updateJumpLabel(label) {
-    if (label === currentLabel) return;
-    currentLabel = label;
-    const oldB = jumpName.querySelector('b');
-    if (oldB) oldB.classList.add('out');
+  function setHeroLook(i) {
+    heroIdx = (i + looks.length) % looks.length;
+    const lk = looks[heroIdx];
+    heroShot.style.opacity = '0.25';
     setTimeout(() => {
-      jumpName.innerHTML = '';
-      const b = document.createElement('b');
-      b.textContent = label;
-      jumpName.appendChild(b);
-    }, 130);
-  }
-
-  const sections = [...document.querySelectorAll('section[data-section]')];
-  if ('IntersectionObserver' in window) {
-    const secIo = new IntersectionObserver((entries) => {
-      const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-      if (visible[0]) updateJumpLabel(visible[0].target.dataset.section);
-    }, { threshold: [0.25, 0.55] });
-    sections.forEach((s) => secIo.observe(s));
-  }
-
-  function onScroll() {
-    const y = scrollY;
-    nav.classList.toggle('lift', y > 24);
-    if (!reduced && heroStage) {
-      const p = Math.min(1, Math.max(0, y / (innerHeight * 0.9)));
-      heroStage.style.setProperty('--p', p.toFixed(3));
-    }
-  }
-  addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-
-  // 4) Hero preview reel switcher
-  const reel = document.getElementById('hero-reel');
-  const reelSlides = [...reel.querySelectorAll('.reel-slide')];
-  const reelBtns = [...reel.querySelectorAll('[data-reel]')];
-  let reelIdx = 0;
-  let reelTimer;
-
-  function showReel(i) {
-    reelIdx = (i + reelSlides.length) % reelSlides.length;
-    reelSlides.forEach((s, idx) => s.classList.toggle('on', idx === reelIdx));
-    reelBtns.forEach((b, idx) => {
-      const on = idx === reelIdx;
+      heroShot.src = lk.img;
+      heroShot.alt = `Avora ${lk.name} Studio Look`;
+      heroBg.src = lk.bg;
+      heroShot.style.opacity = '1';
+    }, reduced ? 0 : 120);
+    heroTabs.forEach((b, idx) => {
+      const on = idx === heroIdx;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
   }
-  function startReel() {
-    if (reduced) return;
-    stopReel();
-    reelTimer = setInterval(() => showReel(reelIdx + 1), 5600);
-  }
-  function stopReel() {
-    clearInterval(reelTimer);
-  }
-  reelBtns.forEach((b) => b.addEventListener('click', () => {
-    showReel(Number(b.dataset.reel));
-    startReel();
-  }));
-  reel.addEventListener('mouseenter', stopReel);
-  reel.addEventListener('mouseleave', startReel);
-  startReel();
+  heroTabs.forEach((btn) => btn.addEventListener('click', () => setHeroLook(Number(btn.dataset.look))));
 
-  // 5) 7 Looks horizontal scroll-snap track + drag + progress bar
-  const track = document.getElementById('track');
-  const slides = [...track.querySelectorAll('.slide')];
-  const prog = document.getElementById('prog');
-  const railCount = document.getElementById('rail-count');
-  let lookIdx = 0;
+  // Studio Looks Inspector Grid
+  const lookBg = document.getElementById('look-bg');
+  const lookImg = document.getElementById('look-img');
+  const lookCode = document.getElementById('look-code');
+  const lookTitle = document.getElementById('look-title');
+  const lookDesc = document.getElementById('look-desc');
+  const sk1 = document.getElementById('spec-k1');
+  const sv1 = document.getElementById('spec-v1');
+  const sk2 = document.getElementById('spec-k2');
+  const sv2 = document.getElementById('spec-v2');
+  const lookTiles = [...document.querySelectorAll('.look-tile')];
+  let activeLook = 0;
 
-  function syncLookUi() {
-    const w = track.clientWidth || 1;
-    lookIdx = Math.round(track.scrollLeft / w);
-    lookIdx = Math.max(0, Math.min(slides.length - 1, lookIdx));
-    slides.forEach((s, i) => s.classList.toggle('on', i === lookIdx));
-    const pct = ((lookIdx + 1) / slides.length) * 100;
-    prog.style.width = `${pct}%`;
-    railCount.textContent = `${String(lookIdx + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+  function setInspectorLook(i) {
+    activeLook = (i + looks.length) % looks.length;
+    const lk = looks[activeLook];
+    lookBg.src = lk.bg;
+    lookImg.src = lk.img;
+    lookImg.alt = `${lk.name} studio look preview`;
+    lookCode.textContent = lk.code;
+    lookTitle.textContent = lk.name;
+    lookDesc.textContent = lk.desc;
+    sk1.textContent = lk.k1;
+    sv1.textContent = lk.v1;
+    sk2.textContent = lk.k2;
+    sv2.textContent = lk.v2;
+    lookTiles.forEach((t, idx) => t.classList.toggle('on', idx === activeLook));
   }
-  function goLook(delta) {
-    const next = Math.max(0, Math.min(slides.length - 1, lookIdx + delta));
-    track.scrollTo({ left: next * track.clientWidth, behavior: reduced ? 'auto' : 'smooth' });
+  lookTiles.forEach((t) => t.addEventListener('click', () => setInspectorLook(Number(t.dataset.selectLook))));
+  document.getElementById('look-prev')?.addEventListener('click', () => setInspectorLook(activeLook - 1));
+  document.getElementById('look-next')?.addEventListener('click', () => setInspectorLook(activeLook + 1));
+
+  // Interactive Module Explorer
+  const modTabs = [...document.querySelectorAll('.mod-tab')];
+  const modImg = document.getElementById('mod-img');
+  const modTag = document.getElementById('mod-tag');
+  const modTitle = document.getElementById('mod-title');
+  const modDesc = document.getElementById('mod-desc');
+  const modMeta = document.getElementById('mod-meta');
+
+  function setModule(i) {
+    const m = modules[i];
+    if (!m) return;
+    modImg.src = m.img;
+    modImg.alt = m.alt;
+    modTag.textContent = m.tag;
+    modTitle.textContent = m.title;
+    modDesc.textContent = m.desc;
+    modMeta.innerHTML = '';
+    m.meta.forEach((lbl) => {
+      const sp = document.createElement('span');
+      sp.className = 'badge';
+      sp.textContent = lbl;
+      modMeta.appendChild(sp);
+    });
+    modTabs.forEach((b, idx) => {
+      const on = idx === i;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
   }
-  track.addEventListener('scroll', () => requestAnimationFrame(syncLookUi), { passive: true });
-  document.querySelectorAll('[data-go]').forEach((btn) =>
-    btn.addEventListener('click', () => goLook(Number(btn.dataset.go)))
-  );
-  track.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); goLook(1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); goLook(-1); }
-  });
-  // Pointer drag scrolling
-  let dragging = false, startX = 0, startScroll = 0;
-  track.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    startX = e.clientX;
-    startScroll = track.scrollLeft;
-    track.classList.add('drag');
-  });
-  addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    track.scrollLeft = startScroll - (e.clientX - startX);
-  });
-  addEventListener('pointerup', () => {
-    if (!dragging) return;
-    dragging = false;
-    track.classList.remove('drag');
-    const target = Math.round(track.scrollLeft / (track.clientWidth || 1));
-    track.scrollTo({ left: target * track.clientWidth, behavior: reduced ? 'auto' : 'smooth' });
-  });
-  syncLookUi();
+  modTabs.forEach((b) => b.addEventListener('click', () => setModule(Number(b.dataset.mod))));
 
-  // 6) Interactive Parts switcher with auto-advance bar
-  const partsList = document.getElementById('parts-list');
-  const partItems = [...partsList.querySelectorAll('li')];
-  const partViews = [...document.querySelectorAll('.parts-stage .pv')];
-  const partsCap = document.getElementById('parts-cap');
-  let partIdx = 0;
-  let partTimer;
-  let partsPaused = reduced;
-
-  function showPart(i, userClick = false) {
-    partIdx = (i + partItems.length) % partItems.length;
-    partItems.forEach((li, idx) => {
-      const on = idx === partIdx;
-      li.classList.toggle('on', on);
-      li.querySelector('button').setAttribute('aria-pressed', String(on));
-      if (on) {
-        // Restart progress bar CSS animation cleanly
-        const bar = li.querySelector('.pl-bar');
-        if (bar && !partsPaused) {
-          bar.style.animation = 'none';
-          void bar.offsetWidth;
-          bar.style.animation = '';
-        }
-        partsCap.textContent = li.querySelector('.pl-more p').textContent;
+  // Copy clone command buttons
+  function bindCopy(btnId, statusId) {
+    const btn = document.getElementById(btnId);
+    const st = document.getElementById(statusId);
+    btn?.addEventListener('click', async () => {
+      const txt = btn.dataset.copy;
+      try {
+        await navigator.clipboard.writeText(txt);
+        st.textContent = 'Copied: ' + txt;
+      } catch {
+        st.textContent = txt;
       }
+      setTimeout(() => { st.textContent = ''; }, 3200);
     });
-    partViews.forEach((v, idx) => v.classList.toggle('on', idx === partIdx));
-    if (userClick) {
-      partsPaused = true;
-      partsList.classList.add('paused');
-      clearInterval(partTimer);
-    }
   }
-  partItems.forEach((li) => {
-    const btn = li.querySelector('button');
-    btn.addEventListener('click', () => showPart(Number(btn.dataset.i), true));
-  });
-  if (!reduced) {
-    partTimer = setInterval(() => {
-      if (!partsPaused) showPart(partIdx + 1, false);
-    }, 5200);
-  } else {
-    partsList.classList.add('paused');
-  }
-
-  // 7) Shortcuts floating preview image
-  const keylist = document.getElementById('keylist');
-  const peek = document.getElementById('peek');
-  const peekImg = peek.querySelector('img');
-  keylist.querySelectorAll('li[data-pic]').forEach((li) => {
-    li.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse' || innerWidth <= 1024) return;
-      peekImg.src = li.dataset.pic;
-      peek.classList.add('on');
-    });
-    li.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const x = Math.min(innerWidth - 320, e.clientX + 26);
-      const y = Math.max(84, Math.min(innerHeight - 210, e.clientY - 94));
-      peek.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    });
-    li.addEventListener('pointerleave', () => peek.classList.remove('on'));
-  });
-
-  // 8) Copy clone command
-  const copyBtn = document.getElementById('copy-clone');
-  const copyStatus = document.getElementById('copy-status');
-  copyBtn?.addEventListener('click', async () => {
-    const txt = copyBtn.dataset.copy;
-    try {
-      await navigator.clipboard.writeText(txt);
-      copyStatus.textContent = 'Copied to clipboard.';
-    } catch {
-      copyStatus.textContent = txt;
-    }
-    setTimeout(() => { copyStatus.textContent = ''; }, 3000);
-  });
-
-  // 9) Back to top
-  document.getElementById('back-top')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-  });
+  bindCopy('hero-copy-btn', 'hero-copy-status');
+  bindCopy('dl-copy-btn', 'dl-copy-status');
 })();

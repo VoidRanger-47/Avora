@@ -4,525 +4,450 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Avora — Dynamic Island, Custom Taskbar &amp; Studio Looks for Windows</title>
-  <meta name="description" content="Avora brings an ultra-lightweight Dynamic Island, frame-synced companion orbs, 16 custom taskbar themes, 144Hz Fluid Funnel minimize &amp; maximize, full-screen Kinetic lyrics, 8 studio looks, and 8 classic Minimal themes to Windows.">
-  <meta name="theme-color" content="#dedbd0">
+  <meta name="description" content="Avora brings a native Dynamic Island, frame-synced companion orbs, 16 custom taskbar themes, 144Hz Fluid Funnel minimize &amp; maximize, Kinetic lyrics, 8 studio looks, and 8 classic Minimal themes to Windows.">
+  <meta name="theme-color" content="#07090d">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Avora">
-  <meta property="og:title" content="Your Windows desktop, dressed up.">
-  <meta property="og:description" content="Dynamic Island, synced orbs, 16 taskbar themes, Fluid Funnel min/max, Kinetic lyrics, 8 looks &amp; 8 Minimal themes — under 20 MB RAM.">
+  <meta property="og:title" content="Windows, reshaped into focus.">
+  <meta property="og:description" content="Dynamic Island, synced orbs, 16 taskbar themes, 144Hz Fluid Funnel min/max, Kinetic lyrics, 8 studio looks &amp; 8 Minimal themes — under 20 MB RAM.">
   <meta property="og:image" content="./assets/part-studio.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="./assets/avora-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="nav" id="nav">
-    <div class="pill">
-      <a class="logo" href="#top" aria-label="Avora home">
-        <img src="./assets/avora-logo.png" width="24" height="24" alt="" decoding="async">
-        <span>avora<i class="dot-red" aria-hidden="true"></i></span>
+  <div class="aura" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="Avora home">
+        <img src="./assets/avora-logo.png" width="26" height="26" alt="" decoding="async">
+        <span>Avora<i class="brand-dot" aria-hidden="true"></i></span>
       </a>
-      <nav class="links lab" aria-label="Primary">
-        <div class="jump" id="jump">
-          <button class="jump-btn lab" type="button" aria-expanded="false" aria-controls="jump-list" id="jump-btn">
-            <span class="jump-name" id="jump-name"><b>Sections</b></span>
-            <i aria-hidden="true"></i>
-          </button>
-          <ol class="jump-list" id="jump-list">
-            <li><a href="#top"><span>01</span>Start</a></li>
-            <li><a href="#whats-in"><span>02</span>What you get</a></li>
-            <li><a href="#looks"><span>03</span>The eight looks</a></li>
-            <li><a href="#parts"><span>04</span>The parts</a></li>
-            <li><a href="#keys"><span>05</span>Shortcuts</a></li>
-            <li><a href="#studio"><span>06</span>Studio &amp; Lyrics</a></li>
-            <li><a href="#download"><span>07</span>Get Avora</a></li>
-            <li><a href="#support"><span>08</span>Support</a></li>
-          </ol>
-        </div>
-        <a class="nav-cta" href="#download">
-          <svg class="win" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z"/></svg>
-          <span>Get Avora</span>
-        </a>
+
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#looks">Looks</a>
+        <a href="#modules">Modules</a>
+        <a href="#studio">Studio</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="./privacy.html">Privacy</a>
       </nav>
+
+      <div class="nav-actions">
+        <a class="btn btn-sm btn-ghost" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="btn btn-sm btn-primary" href="#download">Download</a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-links">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main>
+  <main id="top">
     <!-- 01 HERO -->
-    <section class="hero" id="top" data-section="Start">
-      <div class="stage hero-stage" id="hero-stage">
-        <div class="hero-head">
-          <h1 class="split">Your Windows desktop, dressed up.</h1>
-          <div class="hero-side">
-            <p class="fade">Avora replaces visual clutter with a native Dynamic Island, frame-synced companion orbs, 16 custom taskbar themes, 144Hz Fluid Funnel minimize &amp; maximize, and full-screen Kinetic lyrics. Eight looks, eight classic Minimal themes. Under 20 MB RAM.</p>
-            <div class="hero-meta lab fade" style="--d:1">
-              <span><b>&lt; 20 MB</b> idle island</span>
-              <span><b>144Hz+</b> V-Sync motion</span>
-              <span><b>Free</b> open source</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="hero-reel" id="hero-reel" role="region" aria-label="Avora live look showcase">
-          <div class="reel-slide on" data-bg="./assets/bg-aurora.jpg">
-            <img class="reel-bg" src="./assets/bg-aurora.jpg" alt="" fetchpriority="high" decoding="async">
-            <div class="reel-frame reel-desktop">
-              <img class="reel-island-top" src="./assets/part-compact.png" alt="Avora compact Dynamic Island pill flanked symmetrically by synced companion orbs" fetchpriority="high" decoding="async">
-              <img class="reel-card" src="./assets/look-material.png" alt="Avora Material Studio Look Bento Dashboard" decoding="async">
-            </div>
-          </div>
-          <div class="reel-slide" data-bg="./assets/bg-arcade.jpg">
-            <img class="reel-bg" src="./assets/bg-arcade.jpg" alt="" loading="lazy" decoding="async">
-            <div class="reel-frame"><img class="reel-card" src="./assets/look-arcade.png" alt="Avora Arcade Look with chunky pixel-styled cards and segmented meters" loading="lazy" decoding="async"></div>
-          </div>
-          <div class="reel-slide" data-bg="./assets/bg-glass.jpg">
-            <img class="reel-bg" src="./assets/bg-glass.jpg" alt="" loading="lazy" decoding="async">
-            <div class="reel-frame"><img class="reel-card" src="./assets/look-glass.png" alt="Avora Liquid Glass Look with translucent frosted panels" loading="lazy" decoding="async"></div>
-          </div>
-          <div class="reel-slide" data-bg="./assets/bg-mono.jpg">
-            <img class="reel-bg" src="./assets/bg-mono.jpg" alt="" loading="lazy" decoding="async">
-            <div class="reel-frame"><img class="reel-card" src="./assets/look-mono.png" alt="Avora Monochrome Look in OLED black, white, and signal red" loading="lazy" decoding="async"></div>
-          </div>
-          <div class="reel-slide" data-bg="./assets/bg-neo.jpg">
-            <img class="reel-bg" src="./assets/bg-neo.jpg" alt="" loading="lazy" decoding="async">
-            <div class="reel-frame"><img class="reel-card" src="./assets/look-neo.png" alt="Avora Neo Look with bold outlines and electric accents" loading="lazy" decoding="async"></div>
-          </div>
-          <div class="reel-slide" data-bg="./assets/bg-minecraft.jpg">
-            <img class="reel-bg" src="./assets/bg-minecraft.jpg" alt="" loading="lazy" decoding="async">
-            <div class="reel-frame"><img class="reel-card" src="./assets/look-minecraft.png" alt="Avora Minecraft Look with pixel grass-block cap and lime XP controls" loading="lazy" decoding="async"></div>
-          </div>
-          <div class="reel-slide" data-bg="./assets/bg-silk.jpg">
-            <img class="reel-bg" src="./assets/bg-silk.jpg" alt="" loading="lazy" decoding="async">
-            <div class="reel-frame reel-full"><img src="./assets/part-kinetic.jpg" alt="Avora full-screen Kinetic lyrics view with live visualizer" loading="lazy" decoding="async"></div>
-          </div>
-
-          <div class="reel-bar lab" role="tablist" aria-label="Choose hero preview">
-            <button type="button" role="tab" aria-selected="true" class="on" data-reel="0">Material</button>
-            <button type="button" role="tab" aria-selected="false" data-reel="1">Arcade</button>
-            <button type="button" role="tab" aria-selected="false" data-reel="2">Liquid Glass</button>
-            <button type="button" role="tab" aria-selected="false" data-reel="3">Monochrome</button>
-            <button type="button" role="tab" aria-selected="false" data-reel="4">Neo</button>
-            <button type="button" role="tab" aria-selected="false" data-reel="5">Minecraft</button>
-            <button type="button" role="tab" aria-selected="false" data-reel="6">Kinetic</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 02 WHAT YOU GET -->
-    <section class="menu" id="whats-in" data-section="What you get">
-      <div class="menu-head">
-        <p class="lab">What you get</p>
-        <h2 class="split">A whole new desk on top of Windows.</h2>
-      </div>
-      <p class="note fade">
-        <b>*</b>
-        Only want the island? Turn the custom taskbar off anytime. Close, press <strong>Ctrl+Alt+Shift+T</strong>, or uninstall — your original Windows taskbar always comes right back.
-      </p>
-      <div class="menu-cols">
-        <div class="col">
-          <h3 class="lab">(Core parts) <span class="ct">09</span></h3>
-          <ul>
-            <li class="fade">Dynamic island</li>
-            <li class="fade">Synced side orbs</li>
-            <li class="fade">16 taskbar themes</li>
-            <li class="fade">8 minimal themes</li>
-            <li class="fade">Fluid Funnel min &amp; max</li>
-            <li class="fade">Kinetic lyrics</li>
-            <li class="fade">Bento dashboard</li>
-            <li class="fade">4K wallpapers</li>
-            <li class="fade">Settings studio</li>
-          </ul>
-        </div>
-        <div class="col">
-          <h3 class="lab">(Studio looks) <span class="ct">08</span></h3>
-          <ul>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-material.png" alt="" loading="lazy">Material</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-arcade.png" alt="" loading="lazy">Arcade</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-mica.png" alt="" loading="lazy">Mica Quiet</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-neo.png" alt="" loading="lazy">Neo</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-mono.png" alt="" loading="lazy">Monochrome</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-matte.png" alt="" loading="lazy">Matte</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-glass.png" alt="" loading="lazy">Liquid Glass</li>
-            <li class="fade"><img class="chip-thumb" src="./assets/look-minecraft.png" alt="" loading="lazy">Minecraft</li>
-          </ul>
-        </div>
-        <div class="col">
-          <h3 class="lab">(Island tabs) <span class="ct">15</span></h3>
-          <ul>
-            <li class="fade">Dashboard</li>
-            <li class="fade">Media &amp; spectrum</li>
-            <li class="fade">Live synced lyrics</li>
-            <li class="fade">Vitals sparklines</li>
-            <li class="fade">Weather forecast</li>
-            <li class="fade">Sky &amp; moon phase</li>
-            <li class="fade">24h Air quality</li>
-            <li class="fade">Calendar</li>
-            <li class="fade">Tasks &amp; 25m focus</li>
-            <li class="fade">Volume &amp; brightness</li>
-            <li class="fade">Taskbar switcher</li>
-            <li class="fade">File tray</li>
-            <li class="fade">Clipboard history</li>
-            <li class="fade">Bluetooth</li>
-            <li class="fade">Transfers</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- 03 THE EIGHT LOOKS CAROUSEL -->
-    <section class="looks" id="looks" data-section="The eight looks">
-      <div class="stage looks-stage">
-        <h2 class="sr">The eight studio looks</h2>
-        <div class="track" id="track" tabindex="0" aria-label="Avora studio looks, scroll sideways or use arrow keys">
-          <article class="slide on" style="--tint:#1b2018">
-            <img class="slide-bg" src="./assets/bg-material.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-material.png" alt="Material look: soft rounded sage-tinted dashboard" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>001</b></p>
-              <div class="slide-name"><h3>Material</h3><p>Soft sage palettes and rounded bento surfaces that feel calm all day.</p></div>
-              <dl class="lab"><div><dt>Corners</dt><dd>Soft &amp; round</dd></div><div><dt>Visualizer</dt><dd>Wavy line</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#131822">
-            <img class="slide-bg" src="./assets/bg-arcade.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-arcade.png" alt="Arcade look: chunky boxes, neon pink and cyan accents, segmented meters" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>002</b></p>
-              <div class="slide-name"><h3>Arcade</h3><p>Monospace type, crisp offset shadows, and segmented pixel meters.</p></div>
-              <dl class="lab"><div><dt>Best for</dt><dd>Playful desks</dd></div><div><dt>Meters</dt><dd>Segmented</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#202124">
-            <img class="slide-bg" src="./assets/bg-mica.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-mica.png" alt="Mica Quiet look: understated neutral slate cards and calm accents" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>003</b></p>
-              <div class="slide-name"><h3>Mica Quiet</h3><p>Rounded, restrained, and effortlessly native next to modern Windows.</p></div>
-              <dl class="lab"><div><dt>Best for</dt><dd>Daily work</dd></div><div><dt>Finish</dt><dd>Muted slate</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#161622">
-            <img class="slide-bg" src="./assets/bg-neo.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-neo.png" alt="Neo look: bold dark outlines, electric blue, lilac, and yellow tiles" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>004</b></p>
-              <div class="slide-name"><h3>Neo</h3><p>Thick outlines and punchy flat colour blocks. Confident on purpose.</p></div>
-              <dl class="lab"><div><dt>Best for</dt><dd>Bold setups</dd></div><div><dt>Type</dt><dd>Monospace</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#09090b">
-            <img class="slide-bg" src="./assets/bg-mono.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-mono.png" alt="Monochrome look: stark black, crisp white, and one signal red accent" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>005</b></p>
-              <div class="slide-name"><h3>Monochrome</h3><p>Pure OLED black, stark white, and a single signal-red accent.</p></div>
-              <dl class="lab"><div><dt>Best for</dt><dd>OLED panels</dd></div><div><dt>Accent</dt><dd>Signal red</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#18191d">
-            <img class="slide-bg" src="./assets/bg-matte.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-matte.png" alt="Matte look: dark flat charcoal with calm blue and amber highlights" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>006</b></p>
-              <div class="slide-name"><h3>Matte</h3><p>Deep flat charcoal with calm highlights and zero visual glare.</p></div>
-              <dl class="lab"><div><dt>Best for</dt><dd>Dark walls</dd></div><div><dt>Finish</dt><dd>Flat matte</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#1e2636">
-            <img class="slide-bg" src="./assets/bg-glass.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-glass.png" alt="Liquid Glass look: translucent frosted panels catching desktop light" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>007</b></p>
-              <div class="slide-name"><h3>Liquid Glass</h3><p>Translucent frosted panels with subtle diagonal Fresnel sheen.</p></div>
-              <dl class="lab"><div><dt>Finish</dt><dd>Frosted glass</dd></div><div><dt>Depth</dt><dd>Translucent</dd></div></dl>
-            </div>
-          </article>
-
-          <article class="slide" style="--tint:#111a14">
-            <img class="slide-bg" src="./assets/bg-minecraft.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="slide-shot" src="./assets/look-minecraft.png" alt="Minecraft look: grass-block cap, beveled voxel borders, and lime XP controls" loading="lazy" decoding="async">
-            <div class="slide-foot">
-              <p class="lab">look<br><b>008</b></p>
-              <div class="slide-name"><h3>Minecraft</h3><p>Overworld night grass-block cap, lime XP accents, and a Daylight Studio mode.</p></div>
-              <dl class="lab"><div><dt>Corners</dt><dd>Pixel bevel</dd></div><div><dt>Visualizer</dt><dd>Lime XP bar</dd></div></dl>
-            </div>
-          </article>
-        </div>
-
-        <div class="rail lab">
-          <button type="button" data-go="-1" aria-label="Previous look"><span aria-hidden="true">&larr;</span> Prev</button>
-          <span class="line"><i id="prog"></i></span>
-          <span class="rail-count" id="rail-count">01 / 08</span>
-          <button type="button" data-go="1" aria-label="Next look">Next <span aria-hidden="true">&rarr;</span></button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 04 THE PARTS SWITCHER -->
-    <section class="parts" id="parts" data-section="The parts">
-      <div class="parts-head">
-        <p class="lab">The parts</p>
-        <h2 class="split">The stuff you'll use every day.</h2>
-        <p class="fade">Every single capture below is Avora running live on a real Windows desktop.</p>
-      </div>
-
-      <div class="parts-view fade">
-        <ol class="parts-list" id="parts-list">
-          <li class="on">
-            <button type="button" aria-pressed="true" data-i="0"><span class="lab">01</span><b>Kinetic lyrics</b></button>
-            <div class="pl-more"><p>Full-screen animated lyrics and a live visualizer tinted dynamically to your playing track.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="1"><span class="lab">02</span><b>Dynamic island &amp; orbs</b></button>
-            <div class="pl-more"><p>Two flat-material side orbs track the pill edge in lockstep at every frame. Click outside to retract cleanly — no cluttered close button.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="2"><span class="lab">03</span><b>Fluid Funnel minimize</b></button>
-            <div class="pl-more"><p>144Hz+ V-Sync S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and empty-shell capture guards.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="3"><span class="lab">04</span><b>Air quality &amp; sky</b></button>
-            <div class="pl-more"><p>Live 24-hour PM2.5 bar chart from Open-Meteo alongside sunrise, moon phase, and 6-slot forecasts.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="4"><span class="lab">05</span><b>Tasks &amp; focus timer</b></button>
-            <div class="pl-more"><p>Add tasks straight from your clipboard and kick off a distraction-free 25-minute Pomodoro.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="5"><span class="lab">06</span><b>Volume &amp; brightness</b></button>
-            <div class="pl-more"><p>Direct master audio and hardware DDC/CI monitor brightness sliders without opening Settings.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="6"><span class="lab">07</span><b>Zero-copy file tray</b></button>
-            <div class="pl-more"><p>Drag files onto the island to park shortcuts within reach. Paths are referenced only — nothing is copied.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="7"><span class="lab">08</span><b>4K wallpaper studio</b></button>
-            <div class="pl-more"><p>Curated 3840&times;2160 wallpapers spanning liquid glass, aurora, cosmos, botanical, and OLED minimal.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-          <li>
-            <button type="button" aria-pressed="false" data-i="8"><span class="lab">09</span><b>Minecraft &amp; Daylight</b></button>
-            <div class="pl-more"><p>Overworld night grass-block island and crisp Daylight Studio paired with a creeper-badge hotbar taskbar.</p></div>
-            <i class="pl-bar"></i>
-          </li>
-        </ol>
-
-        <div class="parts-stage">
-          <div class="pv on">
-            <img class="pv-bg" src="./assets/bg-silk.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img full" src="./assets/part-kinetic.jpg" alt="Avora full-screen Kinetic lyrics view with bold outlined typography and playback scrubber" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-aurora.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img cut" src="./assets/part-island.png" alt="Avora expanded Dynamic Island flanked symmetrically by synced left and right companion orbs" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-neo.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img full" src="./assets/part-genie.jpg" alt="A real desktop window curving through the 144Hz Fluid Funnel minimize warp straight into its dock icon" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-amber.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img cut" src="./assets/part-aqi.png" alt="Avora Air Quality tab showing AQI index 117 and 24-hour PM2.5 bar chart" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-topo.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img cut" src="./assets/part-tasks.png" alt="Avora Tasks tab with clipboard task import and 25-minute focus timer" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-material.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img cut" src="./assets/part-mixer.png" alt="Avora Mixer tab with Master Output and Display Brightness sliders" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-matte.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img cut" src="./assets/part-files.png" alt="Avora File Tray drop zone noting paths are referenced only" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-glass.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img full" src="./assets/part-wallpapers.jpg" alt="Avora Wallpaper Studio gallery showing curated 4K PNG wallpapers" loading="lazy" decoding="async">
-          </div>
-          <div class="pv">
-            <img class="pv-bg" src="./assets/bg-minecraft.jpg" alt="" aria-hidden="true" loading="lazy">
-            <img class="pv-img full" src="./assets/part-minecraft-light.jpg" alt="Avora Studio in Minecraft Daylight mode with grass-block compact Dynamic Island" loading="lazy" decoding="async">
-          </div>
-        </div>
-        <p class="parts-cap" id="parts-cap">Full-screen animated lyrics and a live visualizer tinted dynamically to your playing track.</p>
-      </div>
-    </section>
-
-    <!-- 05 PERFORMANCE STRIP -->
-    <section class="specs" aria-label="Performance highlights">
-      <div class="specs-grid">
-        <div class="spec fade">
-          <p class="spec-n">&lt;20<span>MB</span></p>
-          <p class="lab">Native island RAM</p>
-          <p class="spec-d">Compiled native Win32 shell with automatic working-set trimming.</p>
-        </div>
-        <div class="spec fade" style="--d:1">
-          <p class="spec-n">144<span>Hz+</span></p>
-          <p class="lab">V-Sync Fluid Funnel</p>
-          <p class="spec-d">Parallel fixed-point scanline warp locked directly to monitor refresh.</p>
-        </div>
-        <div class="spec fade" style="--d:2">
-          <p class="spec-n">0<span>%</span></p>
-          <p class="lab">Idle animation CPU</p>
-          <p class="spec-d">Timers stop completely when settled; zero polling waste.</p>
-        </div>
-        <div class="spec fade" style="--d:3">
-          <p class="spec-n">16</p>
-          <p class="lab">Taskbar themes</p>
-          <p class="spec-d">Includes Minecraft Hotbar with instant native taskbar restore safety.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 06 SHORTCUTS -->
-    <section class="keys" id="keys" data-section="Shortcuts">
-      <div class="keys-head">
-        <p class="lab">Shortcuts &amp; gestures</p>
-        <h2 class="split">Everything is one click or hotkey away.</h2>
-      </div>
-      <ul class="keylist" id="keylist">
-        <li class="lab key-top" aria-hidden="true"><span>Action</span><span>What it does</span></li>
-        <li class="fade" data-pic="./assets/part-compact.png"><kbd>Click pill</kbd><span>Expand the island; click anywhere outside to retract</span></li>
-        <li class="fade" data-pic="./assets/part-island.png"><kbd>Scroll</kbd><span>Cycle island tabs or side-orb live gauges</span></li>
-        <li class="fade" data-pic="./assets/part-compact.png"><kbd>Ctrl + Alt + D</kbd><span>Hide or show the island instantly</span></li>
-        <li class="fade" data-pic="./assets/part-mixer.png"><kbd>Ctrl + Alt + M</kbd><span>Toggle system microphone mute</span></li>
-        <li class="fade" data-pic="./assets/part-genie.jpg"><kbd>Ctrl + Alt + Shift + T</kbd><span>Emergency restore native Windows taskbar</span></li>
-        <li class="fade" data-pic="./assets/part-studio.jpg"><kbd>Ctrl + K</kbd><span>Open Avora Studio command palette</span></li>
-        <li class="fade" data-pic="./assets/part-files.png"><kbd>Drag &amp; drop</kbd><span>Park files inside the zero-copy File Tray</span></li>
-        <li class="fade" data-pic="./assets/look-mono.png"><kbd>Right-click</kbd><span>Switch 8 minimal themes, 8 looks, clock characters &amp; 16 taskbars</span></li>
-      </ul>
-      <div class="peek" id="peek" aria-hidden="true"><img src="./assets/part-compact.png" alt=""></div>
-    </section>
-
-    <!-- 07 KINETIC & STUDIO SPOTLIGHTS -->
-    <section class="spotlight" id="studio" data-section="Studio &amp; Lyrics">
-      <div class="stage spot-stage">
-        <div class="spot-text">
-          <p class="lab">(Kinetic mode)</p>
-          <h2 class="split">Kinetic lyrics, full screen.</h2>
-          <p class="fade">Big animated typography, live spectrum bars, and a subtle ambient halo tinted automatically to your song. One click from the island to enter or exit.</p>
-        </div>
-        <figure class="spot-shot fade"><img src="./assets/part-kinetic.jpg" alt="Avora full-screen Kinetic lyrics showcase" loading="lazy" decoding="async"></figure>
-      </div>
-    </section>
-
-    <section class="spotlight">
-      <div class="stage spot-stage reverse">
-        <div class="spot-text">
-          <p class="lab">(Avora studio)</p>
-          <h2 class="split">One place for every setting.</h2>
-          <p class="fade">Preview looks live, tweak orb gauge thickness, toggle custom taskbar themes, pick 4K wallpapers, and restore defaults anytime — all locally, with zero accounts.</p>
-        </div>
-        <figure class="spot-shot fade"><img src="./assets/part-studio.jpg" alt="Avora Studio home screen with live desktop preview and style switcher" loading="lazy" decoding="async"></figure>
-      </div>
-    </section>
-
-    <!-- 08 DOWNLOAD / GET AVORA -->
-    <section class="download" id="download" data-section="Get Avora">
-      <div class="dl-head">
-        <p class="lab">Get Avora</p>
-        <h2 class="split">Ready in a minute.</h2>
-      </div>
-      <ol class="steps">
-        <li class="fade"><span class="lab">(01)</span><h3>Clone or download</h3><p>Grab the latest Avora release or build from source on GitHub.</p></li>
-        <li class="fade" style="--d:1"><span class="lab">(02)</span><h3>Pick a look</h3><p>Eight Studio Looks — including Minecraft — plus eight classic Minimal AvoraIsland themes, ready out of the box.</p></li>
-        <li class="fade" style="--d:2"><span class="lab">(03)</span><h3>Make it yours</h3><p>Keep only the modules you want. Restore Windows defaults anytime.</p></li>
-      </ol>
-
-      <div class="ticket fade">
-        <figure class="ticket-pic">
-          <img src="./assets/avora-logo.png" width="150" height="150" alt="Avora logo" loading="lazy" decoding="async">
-          <span class="lab ticket-badge">v1.0 • Free &amp; Open</span>
-        </figure>
-        <div class="ticket-text">
-          <p class="big">Get Avora.</p>
-          <p class="ticket-sub">Windows 10 &amp; 11 (x64) &middot; No ads &middot; No tracking &middot; Local-first</p>
-          <div class="ticket-actions">
-            <a class="btn-primary" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">
-              <span>View on GitHub</span>
-              <span aria-hidden="true">&rarr;</span>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-copy reveal in">
+          <span class="badge badge-accent"><i class="badge-dot" aria-hidden="true"></i> v1.0 &middot; Open Source &middot; Windows 10 &amp; 11</span>
+          <h1>Windows, reshaped into focus.</h1>
+          <p class="lead">An ultra-lightweight Dynamic Island, frame-synced companion orbs, 16 custom taskbar themes, 144Hz Fluid Funnel minimize &amp; maximize, and full-screen Kinetic lyrics — engineered in one native binary under 20 MB idle RAM.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">
+              View on GitHub <span aria-hidden="true">&rarr;</span>
             </a>
-            <button class="btn-copy lab" type="button" id="copy-clone" data-copy="git clone https://github.com/VoidRanger-47/Avora.git">
-              Copy clone command
+            <button class="btn btn-secondary" type="button" id="hero-copy-btn" data-copy="git clone https://github.com/VoidRanger-47/Avora.git">
+              Copy git clone
+            </button>
+            <a class="btn btn-ghost" href="#looks">Explore 8 Looks</a>
+          </div>
+          <p class="copy-feedback" id="hero-copy-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="hero-stage reveal in" style="--d:1">
+          <img class="hero-bg" id="hero-bg" src="./assets/bg-material.jpg" alt="" aria-hidden="true">
+          <div class="hero-canvas">
+            <img class="hero-compact" src="./assets/part-compact.png" width="448" height="64" alt="Avora compact Dynamic Island pill with frame-synced left and right companion orbs" fetchpriority="high" decoding="async">
+            <div class="hero-shot-wrap">
+              <img class="hero-shot" id="hero-shot" src="./assets/look-material.png" alt="Avora Material Studio Look Bento Dashboard" fetchpriority="high" decoding="async">
+            </div>
+          </div>
+
+          <div class="hero-switcher" role="tablist" aria-label="Preview Studio Looks">
+            <button type="button" role="tab" aria-selected="true" class="hero-tab on" data-look="0" style="--sw:#86efac"><i></i>Material</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="1" style="--sw:#f472b6"><i></i>Arcade</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="2" style="--sw:#93c5fd"><i></i>Mica Quiet</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="3" style="--sw:#fbbf24"><i></i>Neo</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="4" style="--sw:#ef4444"><i></i>Monochrome</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="5" style="--sw:#94a3b8"><i></i>Matte</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="6" style="--sw:#67e8f9"><i></i>Liquid Glass</button>
+            <button type="button" role="tab" aria-selected="false" class="hero-tab" data-look="7" style="--sw:#4ade80"><i></i>Minecraft</button>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric reveal in" style="--d:1">
+            <strong>&lt;20<span>MB</span></strong>
+            <p>Idle island RAM</p>
+          </div>
+          <div class="metric reveal in" style="--d:2">
+            <strong>144<span>Hz+</span></strong>
+            <p>V-Sync Fluid Funnel</p>
+          </div>
+          <div class="metric reveal in" style="--d:3">
+            <strong>0<span>%</span></strong>
+            <p>Idle animation CPU</p>
+          </div>
+          <div class="metric reveal in" style="--d:4">
+            <strong>16</strong>
+            <p>Taskbar themes</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 BENTO FEATURES -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Capabilities</span>
+          <h2>Everything your desktop was missing.</h2>
+          <p>Modular by default. Run only the Dynamic Island, pair it with a custom taskbar, or transform your full workspace — all reversible in one click.</p>
+        </div>
+
+        <div class="bento">
+          <article class="b-card span-4 reveal">
+            <div>
+              <h3>Dynamic Island &amp; 15 live tabs</h3>
+              <p>Frame-synced side orbs hug every expand and collapse frame. Click outside to retract cleanly — no cluttered close button in the header.</p>
+            </div>
+            <div class="tab-chips" aria-label="15 Dynamic Island tabs">
+              <span>Dashboard</span><span>Media</span><span>Lyrics</span><span>Vitals</span><span>Weather</span>
+              <span>Sky</span><span>Air quality</span><span>Calendar</span><span>Tasks</span><span>Mixer</span>
+              <span>Taskbar</span><span>File tray</span><span>Clipboard</span><span>Bluetooth</span><span>Transfers</span>
+            </div>
+            <div class="b-media">
+              <img src="./assets/part-island.png" alt="Expanded Avora Dynamic Island in classic Nord Minimal theme with no close button" loading="lazy" decoding="async">
+            </div>
+          </article>
+
+          <article class="b-card span-2 half-md reveal" style="--d:1">
+            <div>
+              <h3>16 custom taskbar themes</h3>
+              <p>Re-skin your dock with DockLike, Liquid Glass, Ros&eacute; Pine, or the creeper-badge Minecraft Hotbar. Hide the native taskbar only while active.</p>
+            </div>
+            <div class="safety-box">
+              <kbd>Ctrl + Alt + Shift + T</kbd>
+              <small>Emergency restore brings back the native Windows taskbar instantaneously — also automatic on exit, crash, or uninstall.</small>
+            </div>
+          </article>
+
+          <article class="b-card span-3 half-md reveal">
+            <div>
+              <h3>Fluid Funnel minimize &amp; maximize</h3>
+              <p>Hardware V-Sync S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and empty-shell capture guards.</p>
+            </div>
+            <div class="b-media flush">
+              <img src="./assets/part-genie.jpg" alt="Real desktop window warping smoothly into its dock position via Avora Fluid Funnel" loading="lazy" decoding="async">
+            </div>
+          </article>
+
+          <article class="b-card span-3 half-md reveal" style="--d:1">
+            <div>
+              <h3>Full-screen Kinetic lyrics</h3>
+              <p>Synchronized bold typography, live spectrum bars, and a subtle ambient halo tinted dynamically to your active track.</p>
+            </div>
+            <div class="b-media flush">
+              <img src="./assets/part-kinetic.jpg" width="1440" height="810" alt="Avora full-screen Kinetic lyrics overlay with progress scrubber">
+            </div>
+          </article>
+
+          <article class="b-card span-2 half-md reveal">
+            <div>
+              <h3>8 classic Minimal themes</h3>
+              <p>Prefer calm flat surfaces? Switch classic AvoraIsland palettes anytime from Studio or the right-click menu.</p>
+            </div>
+            <div class="swatch-grid">
+              <span class="swatch"><i style="background:#111317"></i>Obsidian</span>
+              <span class="swatch"><i style="background:#272a30"></i>Graphite</span>
+              <span class="swatch"><i style="background:#334155"></i>Slate</span>
+              <span class="swatch"><i style="background:#4c566a"></i>Nord</span>
+              <span class="swatch"><i style="background:#1f3b2e"></i>Evergreen</span>
+              <span class="swatch"><i style="background:#3d2b24"></i>Espresso</span>
+              <span class="swatch"><i style="background:#3b2640"></i>Plum</span>
+              <span class="swatch"><i style="background:#eef0ec"></i>Porcelain</span>
+            </div>
+          </article>
+
+          <article class="b-card span-4 reveal" style="--d:1">
+            <div>
+              <h3>Minecraft Overworld &amp; Daylight</h3>
+              <p>Pixel-beveled voxel island capped with grass blocks, lime XP bars, a creeper-badge hotbar taskbar, and a bright Daylight Studio companion mode.</p>
+            </div>
+            <div class="b-media flush">
+              <img src="./assets/part-minecraft-light.jpg" alt="Avora Studio running in full unclipped Minecraft Daylight light theme" loading="lazy" decoding="async">
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 STUDIO LOOKS INSPECTOR -->
+    <section class="section" id="looks">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">8 Studio Looks</span>
+          <h2>Switch your entire desk aesthetic in one click.</h2>
+          <p>Select any look below to inspect the live unclipped capture. Every style carries its own corners, typography, palette, and audio visualizer.</p>
+        </div>
+
+        <div class="looks-layout reveal">
+          <div class="look-stage" id="look-stage">
+            <img class="look-stage-bg" id="look-bg" src="./assets/bg-material.jpg" alt="" aria-hidden="true">
+            <div class="look-stage-img-wrap">
+              <img class="look-stage-img" id="look-img" src="./assets/look-material.png" alt="Material studio look preview" decoding="async">
+            </div>
+            <div class="look-stage-foot">
+              <div>
+                <span class="eyebrow" id="look-code">Look 01 / 08</span>
+                <h3 id="look-title">Material</h3>
+                <p id="look-desc">Soft sage palettes and rounded bento surfaces built for calm all-day focus.</p>
+              </div>
+              <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+                <dl class="look-specs" id="look-specs">
+                  <div class="look-spec"><dt id="spec-k1">Corners</dt><dd id="spec-v1">Soft &amp; round</dd></div>
+                  <div class="look-spec"><dt id="spec-k2">Visualizer</dt><dd id="spec-v2">Wavy line</dd></div>
+                </dl>
+                <div class="look-nav-btns">
+                  <button class="icon-btn" type="button" id="look-prev" aria-label="Previous look">&larr;</button>
+                  <button class="icon-btn" type="button" id="look-next" aria-label="Next look">&rarr;</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="look-grid" id="look-grid" role="list" aria-label="Choose a Studio Look">
+            <button type="button" class="look-tile on" data-select-look="0">
+              <div class="look-tile-thumb"><img src="./assets/look-material.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Material</b><span>01</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="1">
+              <div class="look-tile-thumb"><img src="./assets/look-arcade.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Arcade</b><span>02</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="2">
+              <div class="look-tile-thumb"><img src="./assets/look-mica.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Mica Quiet</b><span>03</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="3">
+              <div class="look-tile-thumb"><img src="./assets/look-neo.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Neo</b><span>04</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="4">
+              <div class="look-tile-thumb"><img src="./assets/look-mono.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Monochrome</b><span>05</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="5">
+              <div class="look-tile-thumb"><img src="./assets/look-matte.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Matte</b><span>06</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="6">
+              <div class="look-tile-thumb"><img src="./assets/look-glass.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Liquid Glass</b><span>07</span></div>
+            </button>
+            <button type="button" class="look-tile" data-select-look="7">
+              <div class="look-tile-thumb"><img src="./assets/look-minecraft.png" alt="" loading="lazy"></div>
+              <div class="look-tile-meta"><b>Minecraft</b><span>08</span></div>
             </button>
           </div>
-          <p class="copy-status lab" id="copy-status" role="status" aria-live="polite"></p>
         </div>
       </div>
     </section>
 
-    <!-- 09 PRIVACY-FIRST VOLUNTARY SUPPORT -->
-    <section class="support" id="support" data-section="Support">
-      <div class="stage support-stage">
-        <div class="support-head">
-          <p class="lab">(Voluntary support)</p>
-          <h2 class="split">Keep future tools free.</h2>
-          <p class="fade">Avora is built independently with zero paywalls, ads, or locked features. If it upgrades your desk, any optional tip goes straight toward building more free tools like this — via secure external HTTPS platforms showing only the creator handle <strong>VoidRanger-47</strong>.</p>
+    <!-- 04 INTERACTIVE MODULE EXPLORER -->
+    <section class="section" id="modules">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Module Explorer</span>
+          <h2>Real Windows captures, zero mockups.</h2>
+          <p>Jump between every core island tab and desktop utility — framed cleanly without zooming or cropping off UI details.</p>
         </div>
-        <div class="support-cards">
-          <a class="s-card fade" href="https://github.com/sponsors/VoidRanger-47" target="_blank" rel="noopener noreferrer">
-            <span class="lab">Recommended</span>
-            <h3>GitHub Sponsors</h3>
-            <p>Hosted by GitHub &amp; Stripe. Zero personal data shared inside Avora.</p>
-            <span class="s-arrow" aria-hidden="true">Open Sponsors &rarr;</span>
+
+        <div class="mod-tabs reveal" id="mod-tabs" role="tablist" aria-label="Avora modules">
+          <button type="button" role="tab" aria-selected="true" class="mod-tab on" data-mod="0">Kinetic Lyrics</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="1">Dynamic Island</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="2">Fluid Funnel</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="3">Air Quality</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="4">Tasks &amp; Focus</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="5">Mixer &amp; Brightness</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="6">File Tray</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="7">4K Wallpapers</button>
+          <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="8">Minecraft Daylight</button>
+        </div>
+
+        <div class="mod-panel reveal">
+          <div class="mod-screen">
+            <img id="mod-img" src="./assets/part-kinetic.jpg" alt="Avora full-screen Kinetic lyrics view with bold outlined typography" decoding="async">
+          </div>
+          <div class="mod-info">
+            <span class="eyebrow" id="mod-tag">01 &middot; Media Overlay</span>
+            <h3 id="mod-title">Kinetic lyrics</h3>
+            <p id="mod-desc">Full-screen animated lyrics synced via LRCLIB with a live frequency visualizer tinted automatically to your playing track.</p>
+            <div class="mod-meta" id="mod-meta">
+              <span class="badge">Local cache</span>
+              <span class="badge">Live track tint</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 AVORA STUDIO SHOWCASE -->
+    <section class="section" id="studio">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Avora Studio</span>
+          <h2>One calm dashboard for every tweak.</h2>
+          <p>Everything ships inside the single <code>Avora.exe</code> application — no background updaters, accounts, or browser popups.</p>
+        </div>
+
+        <div class="studio-stack">
+          <div class="studio-row reveal">
+            <div class="frame">
+              <div class="frame-bar"><span class="frame-dots"><i></i><i></i><i></i></span>Avora Studio &mdash; Home</div>
+              <img class="frame-img" src="./assets/part-studio.jpg" alt="Avora Studio home screen with live desktop preview and style switcher" loading="lazy" decoding="async">
+            </div>
+            <div class="studio-copy">
+              <span class="eyebrow">Live Preview Stage</span>
+              <h3>Tune every pixel without guessing.</h3>
+              <p>Inspect typography, corner radius, orb ring thickness, accent color, and taskbar geometry before committing changes to your desktop.</p>
+              <ul class="studio-list">
+                <li>Toggle left/right companion orbs individually</li>
+                <li>Customize icon placement &amp; ring gauge thickness</li>
+                <li>Switch between 8 Studio Looks &amp; 8 Minimal themes</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="studio-row flip reveal">
+            <div class="frame">
+              <div class="frame-bar"><span class="frame-dots"><i></i><i></i><i></i></span>Avora Studio &mdash; 4K Wallpapers</div>
+              <img class="frame-img" src="./assets/part-wallpapers.jpg" alt="Avora 4K Wallpaper Studio gallery with curated PNG wallpapers" loading="lazy" decoding="async">
+            </div>
+            <div class="studio-copy">
+              <span class="eyebrow">3840 &times; 2160 Library</span>
+              <h3>Curated 4K wallpapers built in.</h3>
+              <p>Generate and apply crisp procedural 4K PNGs across Liquid Glass, Aurora, Cosmos, Minimal, and Botanical collections — all offline and local-first.</p>
+              <ul class="studio-list">
+                <li>One-click Apply 4K or add to rotation playlists</li>
+                <li>Zero external image CDNs or trackers</li>
+                <li>Light &amp; dark pairs matching your active look</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 SHORTCUTS MATRIX -->
+    <section class="section" id="shortcuts">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Shortcuts &amp; Gestures</span>
+          <h2>Fast from the mouse or keyboard.</h2>
+        </div>
+
+        <div class="keys-grid reveal">
+          <div class="key-group">
+            <h3>Dynamic Island</h3>
+            <div class="key-rows">
+              <div class="key-row"><span>Expand island; click outside to retract</span><kbd>Click pill</kbd></div>
+              <div class="key-row"><span>Cycle 15 tabs or side-orb gauges</span><kbd>Scroll</kbd></div>
+              <div class="key-row"><span>Park paths in the zero-copy File Tray</span><kbd>Drag &amp; drop</kbd></div>
+              <div class="key-row"><span>8 Minimal themes, 8 Looks &amp; 16 taskbars</span><kbd>Right-click</kbd></div>
+            </div>
+          </div>
+
+          <div class="key-group">
+            <h3>System &amp; Studio</h3>
+            <div class="key-rows">
+              <div class="key-row"><span>Hide or show the island instantly</span><kbd>Ctrl + Alt + D</kbd></div>
+              <div class="key-row"><span>Toggle system microphone mute</span><kbd>Ctrl + Alt + M</kbd></div>
+              <div class="key-row"><span>Restore native Windows taskbar</span><kbd>Ctrl + Alt + Shift + T</kbd></div>
+              <div class="key-row"><span>Open Avora Studio command palette</span><kbd>Ctrl + K</kbd></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 DOWNLOAD & SUPPORT -->
+    <section class="section" id="download">
+      <div class="container">
+        <div class="dl-panel reveal">
+          <div>
+            <span class="eyebrow">Free &amp; Open Source</span>
+            <h2>Get Avora on your PC in a minute.</h2>
+            <p class="dl-sub">Windows 10 &amp; 11 (x64) &middot; Single <code>Avora.exe</code> binary &middot; Zero ads &middot; Zero accounts &middot; 100% local-first.</p>
+            <div class="dl-actions">
+              <a class="btn btn-primary" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">
+                Download on GitHub <span aria-hidden="true">&rarr;</span>
+              </a>
+              <button class="btn btn-secondary" type="button" id="dl-copy-btn" data-copy="git clone https://github.com/VoidRanger-47/Avora.git">
+                Copy clone command
+              </button>
+            </div>
+            <p class="copy-feedback" id="dl-copy-status" role="status" aria-live="polite" style="margin-top:10px"></p>
+          </div>
+
+          <div class="dl-steps">
+            <div class="dl-step"><span>1</span><div><h3>Clone or download</h3><p>Grab the latest release or build from source on GitHub.</p></div></div>
+            <div class="dl-step"><span>2</span><div><h3>Pick a look or theme</h3><p>8 Studio Looks (incl. Minecraft) plus 8 classic Minimal themes.</p></div></div>
+            <div class="dl-step"><span>3</span><div><h3>Make it yours</h3><p>Enable only the modules you want. Restore defaults anytime.</p></div></div>
+          </div>
+        </div>
+
+        <div class="support-grid reveal" id="support">
+          <a class="support-card" href="https://github.com/sponsors/VoidRanger-47" target="_blank" rel="noopener noreferrer">
+            <small>Recommended</small>
+            <b>GitHub Sponsors &rarr;</b>
+            <span>Optional support hosted via GitHub &amp; Stripe under VoidRanger-47.</span>
           </a>
-          <a class="s-card fade" style="--d:1" href="https://ko-fi.com/voidranger47" target="_blank" rel="noopener noreferrer">
-            <span class="lab">One-time tip</span>
-            <h3>Ko-fi</h3>
-            <p>Quick voluntary contribution via public creator alias only.</p>
-            <span class="s-arrow" aria-hidden="true">Open Ko-fi &rarr;</span>
+          <a class="support-card" href="https://ko-fi.com/voidranger47" target="_blank" rel="noopener noreferrer">
+            <small>One-time tip</small>
+            <b>Ko-fi &rarr;</b>
+            <span>Voluntary tip via public creator alias only — zero data inside Avora.</span>
           </a>
-          <a class="s-card fade" style="--d:2" href="https://buymeacoffee.com/voidranger47" target="_blank" rel="noopener noreferrer">
-            <span class="lab">Stripe Checkout</span>
-            <h3>Buy Me a Coffee</h3>
-            <p>Simple external checkout. Every feature stays unlocked either way.</p>
-            <span class="s-arrow" aria-hidden="true">Open Page &rarr;</span>
+          <a class="support-card" href="https://buymeacoffee.com/voidranger47" target="_blank" rel="noopener noreferrer">
+            <small>External checkout</small>
+            <b>Buy Me a Coffee &rarr;</b>
+            <span>Every feature stays 100% free and unlocked either way.</span>
           </a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="foot">
-    <div class="stage foot-stage">
-      <div class="foot-top">
-        <nav class="foot-links" aria-label="Footer">
-          <a class="roll" href="#whats-in">Features</a>
-          <a class="roll" href="#looks">8 Looks</a>
-          <a class="roll" href="#download">Download</a>
-          <a class="roll" href="#support">Support</a>
-          <a class="roll" href="./privacy.html">Privacy</a>
-          <a class="roll" href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">GitHub</a>
-        </nav>
-        <a class="foot-up" href="#top" id="back-top" aria-label="Back to top">
-          <span class="roll" aria-hidden="true">Back to top</span>
-          <i aria-hidden="true">&uarr;</i>
-        </a>
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#top"><img src="./assets/avora-logo.png" width="22" height="22" alt=""><span>Avora<i class="brand-dot" aria-hidden="true"></i></span></a>
+        <p>Built independently by VoidRanger-47 &middot; Local-first, zero tracking.</p>
       </div>
-      <div class="foot-base lab">
-        <p>Built independently by VoidRanger-47.</p>
-        <p>Zero ads &middot; Zero accounts &middot; 100% local-first</p>
-      </div>
-      <p class="mark" aria-hidden="true">avora<span class="mark-dot">.</span></p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#features">Features</a>
+        <a href="#looks">8 Looks</a>
+        <a href="#modules">Modules</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="./privacy.html">Privacy</a>
+        <a href="https://github.com/VoidRanger-47/Avora" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#top">Top &uarr;</a>
+      </nav>
     </div>
   </footer>
 
