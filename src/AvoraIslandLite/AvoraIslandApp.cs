@@ -966,6 +966,8 @@ namespace AvoraIslandLite
                     using (var path = IslandRenderers.RoundedPath(pillRect, radius))
                     {
                         g.SetClip(path);
+                        if (spec.Look == DrapeoLook.Minecraft)
+                            DrapeoRenderers.DrawMinecraftGrassCap(g, pillRect, _expandT >= 0.45f);
                         PopulateCtx(pal, activeAccent, spec);
                         if (_expandT < 0.45f) IslandRenderers.DrawCompact(g, pillRect, _ctx);
                         else IslandRenderers.DrawExpanded(g, pillRect, _ctx);
@@ -1157,7 +1159,7 @@ namespace AvoraIslandLite
             IntPtr menu = Native.CreatePopupMenu();
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.PinExpanded ? Native.MF_CHECKED : 0), new UIntPtr(CMD_PIN), "Pin expanded");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_KINETIC), "Kinetic lyrics (full screen)");
-            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Custom Taskbar (15 themes)");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableStyledTaskbar ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TASKBAR_TOG), "Custom Taskbar (16 themes)");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_QUICK_SETTINGS), "Quick Settings (Wi-Fi, Bluetooth, Win+A)");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_GENIE_DEMO), "Preview Fluid Funnel minimize");
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableAltTabAnim ? Native.MF_CHECKED : 0), new UIntPtr(CMD_ALTTAB_TOG), "Animated Alt+Tab switcher");
@@ -1170,7 +1172,7 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)tbMenu.ToInt64()), "Taskbar theme");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
 
-            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Minimal (Off)", "Material (Sage)", "Arcade (Pixel)", "Mica Quiet", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass" }, (int)_settings.Look);
+            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Minimal (Off)", "Material (Sage)", "Arcade (Pixel)", "Mica Quiet", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass", "Minecraft (Voxel)" }, (int)_settings.Look);
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)lookMenu.ToInt64()), "Studio look");
 
             IntPtr themeMenu = BuildEnumMenu(CMD_THEME_BASE, new[] { "Obsidian", "Graphite", "Slate", "Nord", "Evergreen", "Espresso", "Plum", "Porcelain" }, (int)_settings.Theme);
@@ -1271,8 +1273,8 @@ namespace AvoraIslandLite
             else if (cmd == CMD_DESKTOP_TOG) { _settings.EnableDesktopAnim = !_settings.EnableDesktopAnim; if (_switcherHook != null) _switcherHook.Sync(); }
             else if (cmd == CMD_ALTTAB_DEMO) { if (_altTab != null) _altTab.PreviewDemo(); return; }
             else if (cmd == CMD_DESKTOP_DEMO) { if (_desktopSwitcher != null) _desktopSwitcher.PreviewDemo(); return; }
-            else if (cmd >= CMD_TB_BASE && cmd < CMD_TB_BASE + 15) { _settings.TaskbarTheme = (TaskbarThemeId)(cmd - CMD_TB_BASE); _settings.EnableStyledTaskbar = true; _taskbar.ApplyVisibility(); }
-            else if (cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 8) { _settings.Look = (DrapeoLook)(cmd - CMD_LOOK_BASE); _tab = _settings.Look == DrapeoLook.None ? _tab : IslandTab.Dash; }
+            else if (cmd >= CMD_TB_BASE && cmd < CMD_TB_BASE + 16) { _settings.TaskbarTheme = (TaskbarThemeId)(cmd - CMD_TB_BASE); _settings.EnableStyledTaskbar = true; _taskbar.ApplyVisibility(); }
+            else if (cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 9) { _settings.Look = (DrapeoLook)(cmd - CMD_LOOK_BASE); _tab = _settings.Look == DrapeoLook.None ? _tab : IslandTab.Dash; }
             else if (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8) { _settings.Look = DrapeoLook.None; _settings.Theme = (IslandThemeId)(cmd - CMD_THEME_BASE); }
             else if (cmd >= CMD_MATERIAL_BASE && cmd < CMD_MATERIAL_BASE + 3) _settings.Material = (BackdropMaterial)(cmd - CMD_MATERIAL_BASE);
             else if (cmd >= CMD_CHAR_BASE && cmd < CMD_CHAR_BASE + 5) _settings.Character = (ClockCharacter)(cmd - CMD_CHAR_BASE);

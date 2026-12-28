@@ -11,6 +11,69 @@ namespace AvoraIslandLite
 {
     internal static class DrapeoRenderers
     {
+        public static void DrawMinecraftGrassCap(Graphics g, RectangleF r, bool expanded)
+        {
+            // Pixel-blocky grass top rim (+ hanging grass drips over dark soil strip when expanded)
+            float blk = 6f;
+            int cols = (int)Math.Ceiling(r.Width / blk);
+            Color[] grass = { Color.FromArgb(255, 94, 168, 58), Color.FromArgb(255, 118, 198, 68), Color.FromArgb(255, 74, 140, 43) };
+            Color[] dirt = { Color.FromArgb(255, 108, 74, 46), Color.FromArgb(255, 86, 58, 36) };
+            if (!expanded)
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    float bx = r.X + c * blk;
+                    float bw = Math.Min(blk, r.Right - bx);
+                    using (var gb = new SolidBrush(grass[(c * 7) % grass.Length]))
+                        g.FillRectangle(gb, bx, r.Y, bw, 4f);
+                }
+                return;
+            }
+            using (var dirtBg = new SolidBrush(Color.FromArgb(255, 72, 48, 32)))
+                g.FillRectangle(dirtBg, r.X, r.Y, r.Width, 9f);
+            for (int c = 0; c < cols; c++)
+            {
+                float bx = r.X + c * blk;
+                float bw = Math.Min(blk, r.Right - bx);
+                using (var gb = new SolidBrush(grass[(c * 7) % grass.Length]))
+                    g.FillRectangle(gb, bx, r.Y, bw, 4.5f);
+                if (c % 3 == 0 || c % 5 == 0)
+                {
+                    float dripH = (c % 2 == 0) ? 7.5f : 6f;
+                    using (var gb = new SolidBrush(grass[(c + 1) % grass.Length]))
+                        g.FillRectangle(gb, bx, r.Y + 4f, bw, dripH - 4f);
+                }
+                else
+                {
+                    using (var db = new SolidBrush(dirt[c % 2]))
+                        g.FillRectangle(db, bx, r.Y + 4.5f, bw, 4.5f);
+                }
+            }
+        }
+
+        public static void DrawMinecraftBevelCard(Graphics g, RectangleF r, Color fill, Color outerBorder, float borderW)
+        {
+            // Authentic 3D Minecraft inventory-slot / stone-block bevel
+            using (var br = new SolidBrush(fill))
+                g.FillRectangle(br, r.X, r.Y, r.Width, r.Height);
+            float inset = Math.Max(1.5f, borderW * 0.75f);
+            using (var hi = new Pen(Color.FromArgb(68, 255, 255, 255), 1.5f))
+            {
+                g.DrawLine(hi, r.X + inset, r.Y + inset, r.Right - inset, r.Y + inset);
+                g.DrawLine(hi, r.X + inset, r.Y + inset, r.X + inset, r.Bottom - inset);
+            }
+            using (var sh = new Pen(Color.FromArgb(135, 0, 0, 0), 1.5f))
+            {
+                g.DrawLine(sh, r.X + inset, r.Bottom - inset, r.Right - inset, r.Bottom - inset);
+                g.DrawLine(sh, r.Right - inset, r.Y + inset, r.Right - inset, r.Bottom - inset);
+            }
+            if (borderW > 0.1f)
+            {
+                using (var pen = new Pen(outerBorder, borderW))
+                    g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
+            }
+        }
+
         public static void DrawSurfaceCard(Graphics g, RectangleF r, float radius, Color fill, Color border, float borderW, float hardShadow, bool glassRim, bool isGlass)
         {
             if (hardShadow > 0f)
@@ -19,6 +82,11 @@ namespace AvoraIslandLite
                 using (var sp = IslandRenderers.RoundedPath(sr, radius))
                 using (var sb = new SolidBrush(Color.FromArgb(235, 4, 5, 8)))
                     g.FillPath(sb, sp);
+            }
+            if (radius <= 0.5f && hardShadow > 0f && !glassRim && !isGlass)
+            {
+                DrawMinecraftBevelCard(g, r, fill, border, borderW);
+                return;
             }
 
             using (var p = IslandRenderers.RoundedPath(r, radius))
@@ -108,6 +176,35 @@ namespace AvoraIslandLite
                     using (var br = new SolidBrush(Color.FromArgb(95, muted))) g.FillPolygon(br, polyRest.ToArray());
                 using (var div = new Pen(Color.FromArgb(215, 255, 255, 255), 1.0f))
                     g.DrawLine(div, splitX, r.Y + 2f, splitX, r.Bottom - 1f);
+                return;
+            }
+
+            if (look == DrapeoLook.Minecraft)
+            {
+                // Iconic Minecraft XP bar: dark stone trough + segmented bright lime XP orbs/ticks
+                using (var bg = new SolidBrush(Color.FromArgb(255, 16, 20, 14)))
+                    g.FillRectangle(bg, r.X, midY - 5f, r.Width, 10f);
+                using (var bd = new Pen(Color.FromArgb(255, 10, 12, 9), 1.5f))
+                    g.DrawRectangle(bd, r.X, midY - 5f, r.Width, 10f);
+                int segs = 20;
+                float sw = (r.Width - 4f) / segs;
+                int filled = (int)Math.Round(pct * segs);
+                for (int i = 0; i < segs; i++)
+                {
+                    float sx = r.X + 2f + i * sw;
+                    if (i < filled)
+                    {
+                        using (var br = new SolidBrush(i % 2 == 0 ? Color.FromArgb(255, 126, 232, 86) : Color.FromArgb(255, 94, 168, 58)))
+                            g.FillRectangle(br, sx, midY - 3f, Math.Max(1.5f, sw - 1.2f), 6f);
+                        using (var hi = new SolidBrush(Color.FromArgb(145, 224, 255, 160)))
+                            g.FillRectangle(hi, sx, midY - 3f, Math.Max(1.5f, sw - 1.2f), 2f);
+                    }
+                    else
+                    {
+                        using (var br = new SolidBrush(Color.FromArgb(255, 36, 44, 32)))
+                            g.FillRectangle(br, sx, midY - 3f, Math.Max(1.5f, sw - 1.2f), 6f);
+                    }
+                }
                 return;
             }
 

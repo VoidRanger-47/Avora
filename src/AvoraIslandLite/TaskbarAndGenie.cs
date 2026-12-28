@@ -24,6 +24,7 @@ namespace AvoraIslandLite
         public bool GlassRim;
         public bool XpLunaStyle;
         public bool VistaAeroStyle;
+        public bool MinecraftHotbarStyle;
         public float Radius;
         public float FloatMargin;
         public float BorderW;
@@ -112,7 +113,11 @@ namespace AvoraIslandLite
                 new TaskbarThemeSpec { Id = TaskbarThemeId.WindowGlass, Name = "WindowGlass", ShortNote = "Smoky glass island",
                     FullWidth = false, GlassRim = true, Radius = 18f, FloatMargin = 8f, BorderW = 1.1f,
                     BarTop = A(142, 0x1B212F), BarBot = A(164, 0x10141D), ItemBg = A(48, 0xFFFFFF), Border = A(132, 0xBFD7FF),
-                    Accent = A(255, 0x86C5FF), TextColor = A(255, 0xF8FAFC), Indicator = RunningIndicatorStyle.Pill }
+                    Accent = A(255, 0x86C5FF), TextColor = A(255, 0xF8FAFC), Indicator = RunningIndicatorStyle.Pill },
+                new TaskbarThemeSpec { Id = TaskbarThemeId.Minecraft, Name = "Minecraft", ShortNote = "Blocky hotbar + XP",
+                    FullWidth = false, MinecraftHotbarStyle = true, Radius = 0f, FloatMargin = 8f, BorderW = 2.0f,
+                    BarTop = A(248, 0x2F322D), BarBot = A(252, 0x1E201C), ItemBg = A(255, 0x4E514A), Border = A(255, 0x0B0C0A),
+                    Accent = A(255, 0x7EE856), TextColor = A(255, 0xF4F6EE), Indicator = RunningIndicatorStyle.Underline }
             };
         }
     }
@@ -2633,7 +2638,7 @@ namespace AvoraIslandLite
             for (int i = 0; i < TaskbarThemeSpec.All.Length; i++)
                 Native.AppendMenuW(thMenu, Native.MF_STRING | (_settings.TaskbarTheme == (TaskbarThemeId)i ? Native.MF_CHECKED : 0),
                     new UIntPtr(1000u + (uint)i), TaskbarThemeSpec.All[i].Name + " — " + TaskbarThemeSpec.All[i].ShortNote);
-            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)thMenu.ToInt64()), "Taskbar Styler theme (15)");
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)thMenu.ToInt64()), "Taskbar Styler theme (16)");
 
             IntPtr gMenu = Native.CreatePopupMenu();
             Native.AppendMenuW(gMenu, Native.MF_STRING | (_settings.MinimizeMode == MinimizeAnimMode.Genie ? Native.MF_CHECKED : 0), new UIntPtr(1100), "Fluid Funnel");
@@ -2655,7 +2660,7 @@ namespace AvoraIslandLite
             uint cmd = Native.TrackPopupMenuEx(menu, Native.TPM_RIGHTBUTTON | Native.TPM_RETURNCMD | Native.TPM_NONOTIFY, pt.X, pt.Y, _hwnd, IntPtr.Zero);
             Native.DestroyMenu(menu);
 
-            if (cmd >= 1000 && cmd < 1015) _settings.TaskbarTheme = (TaskbarThemeId)(cmd - 1000);
+            if (cmd >= 1000 && cmd < 1016) _settings.TaskbarTheme = (TaskbarThemeId)(cmd - 1000);
             else if (cmd == 1100) _settings.MinimizeMode = MinimizeAnimMode.Genie;
             else if (cmd == 1101) _settings.MinimizeMode = MinimizeAnimMode.Scale;
             else if (cmd == 1102) _settings.MinimizeMode = MinimizeAnimMode.Off;
@@ -2803,6 +2808,13 @@ namespace AvoraIslandLite
 
         private static void DrawBarPlate(Graphics g, RectangleF r, TaskbarThemeSpec spec)
         {
+            if (spec.MinecraftHotbarStyle)
+            {
+                DrapeoRenderers.DrawMinecraftBevelCard(g, r, spec.BarTop, spec.Border, spec.BorderW);
+                using (var grass = new SolidBrush(Color.FromArgb(255, 94, 168, 58)))
+                    g.FillRectangle(grass, r.X + 2f, r.Y + 2f, r.Width - 4f, 3f);
+                return;
+            }
             using (var p = IslandRenderers.RoundedPath(r, spec.Radius))
             {
                 using (var bg = new LinearGradientBrush(r, spec.BarTop, spec.BarBot, LinearGradientMode.Vertical))
@@ -2843,7 +2855,23 @@ namespace AvoraIslandLite
             Color c = spec.VistaAeroStyle ? Color.FromArgb(255, 92, 200, 255) : spec.Accent;
             using (var br = new SolidBrush(c))
             {
-                if (spec.VistaAeroStyle)
+                if (spec.MinecraftHotbarStyle)
+                {
+                    // Iconic 2x2 creeper-inspired green block Start icon
+                    using (var block = new SolidBrush(Color.FromArgb(255, 94, 168, 58)))
+                        g.FillRectangle(block, cx - 9f, cy - 9f, 18f, 18f);
+                    using (var bPen = new Pen(Color.FromArgb(255, 16, 28, 12), 1.5f))
+                        g.DrawRectangle(bPen, cx - 9f, cy - 9f, 18f, 18f);
+                    using (var dark = new SolidBrush(Color.FromArgb(255, 18, 28, 14)))
+                    {
+                        g.FillRectangle(dark, cx - 6f, cy - 5f, 4f, 4f);
+                        g.FillRectangle(dark, cx + 2f, cy - 5f, 4f, 4f);
+                        g.FillRectangle(dark, cx - 2f, cy - 1f, 4f, 4f);
+                        g.FillRectangle(dark, cx - 4f, cy + 2f, 2f, 4f);
+                        g.FillRectangle(dark, cx + 2f, cy + 2f, 2f, 4f);
+                    }
+                }
+                else if (spec.VistaAeroStyle)
                 {
                     g.FillEllipse(br, cx - 10f, cy - 10f, 20f, 20f);
                     using (var hi = new SolidBrush(Color.FromArgb(140, 255, 255, 255)))
@@ -2877,7 +2905,20 @@ namespace AvoraIslandLite
                     else if (dist == 1) { scale = 1.18f; liftY = 4f; }
                 }
 
-                if (spec.BubbleItems)
+                if (spec.MinecraftHotbarStyle)
+                {
+                    var slotBox = new RectangleF(slot.X + 2f, barY + 4f, slot.Width - 4f, barH - 8f);
+                    using (var well = new SolidBrush(Color.FromArgb(235, 36, 38, 34)))
+                        g.FillRectangle(well, slotBox);
+                    using (var inHi = new Pen(Color.FromArgb(95, 0, 0, 0), 1.4f))
+                    {
+                        g.DrawLine(inHi, slotBox.X, slotBox.Y, slotBox.Right, slotBox.Y);
+                        g.DrawLine(inHi, slotBox.X, slotBox.Y, slotBox.X, slotBox.Bottom);
+                    }
+                    using (var selPen = new Pen(app.IsActive ? Color.FromArgb(255, 255, 255, 255) : (i == _hoverIdx ? Color.FromArgb(190, 126, 232, 86) : Color.FromArgb(180, 122, 126, 118)), app.IsActive ? 2.4f : 1.3f))
+                        g.DrawRectangle(selPen, slotBox.X, slotBox.Y, slotBox.Width, slotBox.Height);
+                }
+                else if (spec.BubbleItems)
                 {
                     var bb = new RectangleF(slot.X + 2f, barY + 4f - liftY * 0.4f, slot.Width - 4f, barH - 8f);
                     DrawBubble(g, bb, spec);

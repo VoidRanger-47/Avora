@@ -228,6 +228,8 @@ internal static class ShellThemePalette
                 return new("Matte", false, Hex(0x202227), Hex(0x17181C), Hex(0x25272C), Hex(0x7FA6FF), Hex(0xECEEF2), Hex(0x808694), opacity, scale, false);
             if (lookId.Equals("LiquidGlass", StringComparison.OrdinalIgnoreCase))
                 return new("Liquid Glass", false, Hex(0x222634), Hex(0x161924), Hex(0x383E52), Hex(0xFFFFFF), Hex(0xFFFFFF), Hex(0xBAC2D8), opacity, scale, true);
+            if (lookId.Equals("Minecraft", StringComparison.OrdinalIgnoreCase))
+                return new("Minecraft", false, Hex(0x242822), Hex(0x181A17), Hex(0x2D302B), Hex(0x5EA83A), Hex(0xF4F6EE), Hex(0x8D9481), opacity, scale, false, Hex(0x0B0C0A), 1.8);
         }
 
         // Exact 8 Windhawk Dynamic Island flat-material palettes (verbatim from src/AvoraIslandLite/ThemesAndState.cs)
@@ -320,6 +322,7 @@ internal static class ShellThemePalette
         if (id.Contains("nothing", StringComparison.OrdinalIgnoreCase) ||
             id.Equals("obsidian-linear", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Nothing;
         if (id.Contains("arcade", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Arcade;
+        if (id.Contains("minecraft", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Minecraft;
         if (id.Contains("material", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Material;
         if (id.Contains("neo", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Neo;
         if (id.Contains("win11", StringComparison.OrdinalIgnoreCase)) return ShellStylePreset.Windows11;
@@ -334,6 +337,7 @@ internal static class ShellThemePalette
         ShellStylePreset.Nothing => "look-nothing-dark",
         ShellStylePreset.Neo => "look-neo-dark",
         ShellStylePreset.Arcade => "look-arcade-dark",
+        ShellStylePreset.Minecraft => preferLight ? "look-minecraft-light" : "look-minecraft-dark",
         ShellStylePreset.Material => preferLight ? "look-material-light" : "look-material-dark",
         ShellStylePreset.Windows11 => "look-win11-dark",
         _ => preferLight ? "daylight-paper" : "obsidian-linear"
@@ -425,6 +429,36 @@ internal static class ShellThemePalette
                 muted: Color.FromArgb(255, 148, 163, 184),
                 borderThickness: 2.0,
                 radius: 6),
+
+            ShellStylePreset.Minecraft when isLight => Build(
+                isLight: true,
+                style: style,
+                surface: Color.FromArgb(248, 242, 239, 230),
+                card: Color.FromArgb(255, 250, 248, 242),
+                pillIdle: Color.FromArgb(30, 62, 126, 36),
+                border: Color.FromArgb(200, 154, 143, 122),
+                accent: Color.FromArgb(255, 62, 126, 36),
+                secondaryAccent: Color.FromArgb(255, 27, 142, 153),
+                primary: Color.FromArgb(255, 27, 31, 24),
+                secondary: Color.FromArgb(255, 68, 76, 60),
+                muted: Color.FromArgb(255, 110, 116, 100),
+                borderThickness: 2.0,
+                radius: 2),
+
+            ShellStylePreset.Minecraft => Build(
+                isLight: false,
+                style: style,
+                surface: Color.FromArgb(252, 29, 31, 28),
+                card: Color.FromArgb(255, 45, 48, 43),
+                pillIdle: Color.FromArgb(255, 58, 62, 56),
+                border: Color.FromArgb(255, 74, 78, 71),
+                accent: Color.FromArgb(255, 94, 168, 58),
+                secondaryAccent: Color.FromArgb(255, 76, 226, 224),
+                primary: Color.FromArgb(255, 244, 246, 238),
+                secondary: Color.FromArgb(255, 198, 204, 185),
+                muted: Color.FromArgb(255, 141, 148, 129),
+                borderThickness: 2.0,
+                radius: 2),
 
             ShellStylePreset.Material when isLight => Build(
                 isLight: true,

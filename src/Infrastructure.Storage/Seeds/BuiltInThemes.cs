@@ -652,6 +652,104 @@ public static class BuiltInThemes
                     FitMode = "Fill"
                 },
                 Widgets = new WidgetLayoutSettings { PresetName = "Material Meadow", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-minecraft-dark",
+                Name = "Minecraft Overworld",
+                Description = "Blocky Overworld night palette with deepslate stone (#1D1F1C), grass green (#5EA83A), XP lime (#7EE856), diamond cyan (#4CE2E0), and sharp pixel bevels.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#292B28",
+                    Secondary = "#3B3E39",
+                    Accent = "#5EA83A",
+                    Background = "#141812",
+                    Surface = "#1D1F1C",
+                    Text = "#F4F6EE"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 2,
+                    BorderThickness = 2,
+                    BorderColor = "#4A4E47",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.99, TaskbarOpacity = 0.98, BlurIntensity = 0.0 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 8, Opacity = 0.46 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Cascadia Mono",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 13.5,
+                    HeadingScale = 1.28
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#132036",
+                    SecondaryColor = "#5EA83A",
+                    AccentGlowColor = "#4CE2E0",
+                    FitMode = "Fill"
+                },
+                IconPack = new PackReference { PackId = "studio-glyph", Name = "Block Glyph", StyleHint = "Voxel" },
+                CursorPack = new PackReference { PackId = "precision-dark", Name = "Precision Dark", StyleHint = "Dark" },
+                Widgets = new WidgetLayoutSettings { PresetName = "Minecraft Hotbar", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.98, CornerRadius = 2 }
+            },
+            new ThemeManifest
+            {
+                Id = "look-minecraft-light",
+                Name = "Minecraft Daylight",
+                Description = "Bright Overworld birch & sky palette (#E6EFE0) with crisp grass green (#3E7E24), sandstone panels, diamond cyan highlights, and blocky geometry.",
+                Author = "Built-in Look Style",
+                Version = "1.0.0",
+                Category = "Look Style",
+                IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Light,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+                Colors = new ThemeColorPalette
+                {
+                    Primary = "#DCD6C8",
+                    Secondary = "#C7BFA9",
+                    Accent = "#3E7E24",
+                    Background = "#E6EFE0",
+                    Surface = "#F2EFE6",
+                    Text = "#1B1F18"
+                },
+                WindowAppearance = new WindowAppearanceSettings
+                {
+                    CornerRadius = 2,
+                    BorderThickness = 2,
+                    BorderColor = "#9A8F7A",
+                    BackdropStyle = BackdropStyle.Solid,
+                    Transparency = new TransparencySettings { WindowOpacity = 0.99, TaskbarOpacity = 0.96, BlurIntensity = 0.0 },
+                    Shadows = new ShadowSettings { Enabled = true, Elevation = 6, Opacity = 0.22 }
+                },
+                Typography = new TypographySettings
+                {
+                    FontFamily = "Cascadia Mono",
+                    MonoFontFamily = "Cascadia Mono",
+                    BaseFontSize = 13.5,
+                    HeadingScale = 1.28
+                },
+                Wallpaper = new WallpaperSettings
+                {
+                    Kind = WallpaperKind.Gradient,
+                    PrimaryColor = "#75B6F2",
+                    SecondaryColor = "#5EA83A",
+                    AccentGlowColor = "#FFE066",
+                    FitMode = "Fill"
+                },
+                IconPack = new PackReference { PackId = "fluent-default", Name = "Block Light", StyleHint = "Voxel" },
+                CursorPack = new PackReference { PackId = "windows-default", Name = "Windows Default", StyleHint = "Light" },
+                Widgets = new WidgetLayoutSettings { PresetName = "Minecraft Daylight", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.98, CornerRadius = 2 }
             }
         ];
     }

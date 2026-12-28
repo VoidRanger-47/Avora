@@ -132,7 +132,8 @@ namespace AvoraIslandLite
         Neo = 4,
         Monochrome = 5,
         Matte = 6,
-        LiquidGlass = 7
+        LiquidGlass = 7,
+        Minecraft = 8
     }
 
     internal enum TaskbarThemeId
@@ -151,7 +152,8 @@ namespace AvoraIslandLite
         CleanSlate = 11,
         Plasma = 12,
         FrostedAcrylic = 13,
-        WindowGlass = 14
+        WindowGlass = 14,
+        Minecraft = 15
     }
 
     internal enum MinimizeAnimMode
@@ -284,6 +286,15 @@ namespace AvoraIslandLite
                         OuterBg = C(0x222634), CardBg = C(0x383E52), Border = C(0xFFFFFF),
                         Accent = C(0xFFFFFF), Accent2 = C(0xA8D8FF), Accent3 = C(0xFF9EB4), Accent4 = C(0xB4F0CC),
                         TextPrimary = C(0xFFFFFF), TextSecondary = C(0xE6E9F2), TextMuted = C(0xBAC2D8), Alpha = 152
+                    };
+                case DrapeoLook.Minecraft:
+                    return new DrapeoStyleSpec {
+                        Look = look, Name = "Minecraft",
+                        OuterRadius = 2f, CardRadius = 0f, BorderWidth = 2.0f, ShadowOffset = 2f,
+                        UseMono = true, UseSegmentedMeters = true, GlassRim = false,
+                        OuterBg = C(0x1D1F1C), CardBg = C(0x2D302B), Border = C(0x0B0C0A),
+                        Accent = C(0x5EA83A), Accent2 = C(0x4CE2E0), Accent3 = C(0xF5C542), Accent4 = C(0xE0463E),
+                        TextPrimary = C(0xF4F6EE), TextSecondary = C(0xC6CCB9), TextMuted = C(0x8D9481), Alpha = 252
                     };
                 default:
                     return null;

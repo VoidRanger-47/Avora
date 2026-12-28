@@ -1839,6 +1839,7 @@ public sealed partial class DynamicIslandWindow : Window
             ("Monochrome", ShellStylePreset.Nothing),
             ("Material", ShellStylePreset.Material),
             ("Arcade", ShellStylePreset.Arcade),
+            ("Minecraft", ShellStylePreset.Minecraft),
             ("Neo", ShellStylePreset.Neo),
             ("Matte", ShellStylePreset.Matte),
             ("Windows 11", ShellStylePreset.Windows11),

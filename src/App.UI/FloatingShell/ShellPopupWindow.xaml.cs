@@ -1528,11 +1528,13 @@ public sealed partial class ShellPopupWindow : Window
         for (var i = 0; i < 5; i++) presetGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         presetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         presetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        presetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var presets = new (string Name, string BgHex, string AccentHex, ShellStylePreset Style, bool Light)[]
         {
             ("Material", "#1F271A", "#9EE37D", ShellStylePreset.Material, false),
             ("Arcade", "#11151C", "#FF6B9E", ShellStylePreset.Arcade, false),
+            ("Minecraft", "#1D1F1C", "#5EA83A", ShellStylePreset.Minecraft, false),
             ("Windows 11", "#202124", "#60CDFF", ShellStylePreset.Windows11, false),
             ("Neo Lavender", "#181724", "#B8B3FF", ShellStylePreset.Neo, false),
             ("Monochrome", "#0A0A0A", "#D71921", ShellStylePreset.Nothing, false),

@@ -29,6 +29,7 @@ public static class ProceduralWallpaperGenerator
             ShellStylePreset.Neo => "neo-dark",
             ShellStylePreset.Arcade => "arcade-dark",
             ShellStylePreset.Material => isLight ? "material-light" : "material-dark",
+            ShellStylePreset.Minecraft => isLight ? "minecraft-light" : "minecraft-dark",
             ShellStylePreset.Windows11 => "win11-dark",
             _ => isLight ? "ivory-botanical" : "forest-amber"
         };
@@ -204,6 +205,70 @@ public static class ProceduralWallpaperGenerator
             {
                 var bloom = Math.Max(0, 1.0 - Hypot((nx - 0.5) * 1.2, (ny - 0.52) * 1.4));
                 return LerpRgb(16, 26, 44, 48, 125, 210, Math.Pow(bloom, 1.3));
+            }
+            case ShellStylePreset.Minecraft:
+            {
+                // Pixel-stepped voxel Overworld landscape (64x36 chunky blocks, ny=0 top, ny=1 bottom)
+                var bx = (int)(nx * 64.0);
+                var by = (int)(ny * 36.0);
+                var hash = unchecked((bx * 73856093) ^ (by * 19349663));
+                var jitter = (hash & 0xFF) / 255.0;
+
+                // Stepped voxel terrain height
+                var terrainY = 21 + (int)Math.Round(Math.Sin(bx * 0.14) * 2.3 + Math.Cos(bx * 0.31) * 1.2);
+                var stoneY = terrainY + 4 + ((bx * 7) % 2);
+
+                if (by < terrainY)
+                {
+                    if (isLight)
+                    {
+                        // Bright Overworld sky + square sun + puffy voxel clouds
+                        if (bx >= 48 && bx <= 53 && by >= 4 && by <= 9) return (255, 232, 118);
+                        if (((bx >= 8 && bx <= 17 && by >= 5 && by <= 7) || (bx >= 11 && bx <= 14 && by == 4)) ||
+                            ((bx >= 28 && bx <= 36 && by >= 7 && by <= 9) || (bx >= 30 && bx <= 34 && by == 6)) ||
+                            ((bx >= 54 && bx <= 61 && by >= 11 && by <= 13)))
+                            return (245, 248, 244);
+                        return LerpRgb(106, 174, 242, 184, 224, 252, Math.Clamp(by / 24.0, 0, 1));
+                    }
+                    else
+                    {
+                        // Starlit Overworld night sky + square moon + faint twilight clouds
+                        if (bx >= 48 && bx <= 52 && by >= 4 && by <= 8)
+                            return (jitter > 0.65) ? ((byte)222, (byte)228, (byte)242) : ((byte)240, (byte)244, (byte)255);
+                        if ((hash & 0x1F) == 0 && by < 16)
+                            return (220, 232, 255);
+                        if ((bx >= 10 && bx <= 20 && by >= 7 && by <= 8) || (bx >= 33 && bx <= 41 && by >= 10 && by <= 11))
+                            return (36, 48, 72);
+                        return LerpRgb(12, 18, 34, 26, 42, 68, Math.Clamp(by / 22.0, 0, 1));
+                    }
+                }
+
+                // Grass top layer (bright emerald/lime stepped pixels)
+                if (by == terrainY || (by == terrainY + 1 && (bx * 13 % 3 == 0)))
+                {
+                    if (isLight)
+                        return LerpRgb(78, 152, 48, 118, 198, 68, jitter);
+                    return LerpRgb(52, 108, 36, 94, 168, 58, jitter);
+                }
+
+                // Dirt stratum
+                if (by < stoneY)
+                {
+                    if (isLight)
+                        return LerpRgb(118, 82, 52, 152, 108, 68, jitter);
+                    return LerpRgb(72, 48, 32, 108, 74, 46, jitter);
+                }
+
+                // Deep stone + glowing ore veins (diamond cyan, emerald green, gold, redstone)
+                var ore = Math.Abs(hash) % 97;
+                if (by >= stoneY + 2 && ore == 0) return (76, 226, 224);   // Diamond ore
+                if (by >= stoneY + 3 && ore == 1) return (94, 214, 98);    // Emerald ore
+                if (by >= stoneY + 2 && ore == 2) return (245, 197, 66);   // Gold ore
+                if (by >= stoneY + 4 && ore == 3) return (224, 70, 62);    // Redstone ore
+
+                if (isLight)
+                    return LerpRgb(106, 110, 104, 146, 150, 142, jitter);
+                return LerpRgb(42, 45, 42, 68, 72, 66, jitter);
             }
             default:
             {

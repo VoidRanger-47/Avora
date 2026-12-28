@@ -38,7 +38,8 @@ public enum ShellStylePreset
     Neo,
     Nothing,
     Arcade,
-    Material
+    Material,
+    Minecraft
 }
 
 /// <summary>

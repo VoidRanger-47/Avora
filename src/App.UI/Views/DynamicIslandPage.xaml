@@ -148,7 +148,7 @@
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                         <ComboBox
                             x:Name="TaskbarThemeCombo"
-                            Header="Taskbar Theme (15 Presets)"
+                            Header="Taskbar Theme (16 Presets)"
                             HorizontalAlignment="Stretch"
                             SelectionChanged="LiteTaskbarCombo_SelectionChanged">
                             <ComboBoxItem Content="DockLike" />
@@ -166,6 +166,7 @@
                             <ComboBoxItem Content="Plasma" />
                             <ComboBoxItem Content="FrostedAcrylic" />
                             <ComboBoxItem Content="WindowGlass" />
+                            <ComboBoxItem Content="Minecraft" />
                         </ComboBox>
 
                         <ComboBox
@@ -193,6 +194,7 @@
                             <ComboBoxItem Content="Monochrome" />
                             <ComboBoxItem Content="Matte" />
                             <ComboBoxItem Content="LiquidGlass" />
+                            <ComboBoxItem Content="Minecraft" />
                         </ComboBox>
                     </Grid>
                 </StackPanel>
@@ -299,6 +301,20 @@
                                     <Ellipse Width="8" Height="8" Fill="#A55704" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <TextBlock Text="Forest Amber" FontSize="11" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="4" HorizontalAlignment="Stretch" Tag="Minecraft" Click="LookStylePreset_Click" Padding="10,8" CornerRadius="9">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Border Width="54" Height="28" CornerRadius="2" Background="#6E4A2B" BorderBrush="#0B0C0A" BorderThickness="1.8">
+                                    <StackPanel VerticalAlignment="Top">
+                                        <Border Height="8" Background="#5EA83A" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" Margin="0,3,0,0">
+                                            <Border Width="5" Height="5" Background="#7EE856" />
+                                            <Border Width="5" Height="5" Background="#4CE2E0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Minecraft" FontSize="11" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
                     </Grid>
