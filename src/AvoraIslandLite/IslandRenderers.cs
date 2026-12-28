@@ -682,8 +682,8 @@ namespace AvoraIslandLite
                 tx += tw + 2.5f;
             }
 
-            // Collapse (–) + Close/Quit (×) pixel-centered vector buttons
-            var colRect = new RectangleF(r.Right - padX - 52f, headerY, 24f, 23f);
+            // Collapse (–) pixel-centered vector button (close/quit button removed; use right-click Exit)
+            var colRect = new RectangleF(r.Right - padX - 24f, headerY, 24f, 23f);
             using (var cp = RoundedPath(colRect, 11.5f))
             using (var cb = new SolidBrush(pal.CardBg))
                 g.FillPath(cb, cp);
@@ -694,19 +694,6 @@ namespace AvoraIslandLite
                 g.DrawLine(cpen, ccx - 4.5f, ccy, ccx + 4.5f, ccy);
             }
             ctx.Hits.Add(new HitRegion(colRect, "collapse"));
-
-            var quitRect = new RectangleF(r.Right - padX - 24f, headerY, 24f, 23f);
-            using (var qp = RoundedPath(quitRect, 11.5f))
-            using (var qb = new SolidBrush(Color.FromArgb(pal.IsLight ? 38 : 54, 225, 64, 56)))
-                g.FillPath(qb, qp);
-            using (var qpen = new Pen(pal.IsLight ? Color.FromArgb(255, 190, 36, 32) : Color.FromArgb(255, 255, 108, 102), 1.55f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-            {
-                float qcx = quitRect.X + quitRect.Width * 0.5f;
-                float qcy = quitRect.Y + quitRect.Height * 0.5f;
-                g.DrawLine(qpen, qcx - 3.6f, qcy - 3.6f, qcx + 3.6f, qcy + 3.6f);
-                g.DrawLine(qpen, qcx + 3.6f, qcy - 3.6f, qcx - 3.6f, qcy + 3.6f);
-            }
-            ctx.Hits.Add(new HitRegion(quitRect, "quit"));
 
             var body = new RectangleF(r.X + padX, headerY + 32f, r.Width - padX * 2f, r.Height - 56f);
             switch (ctx.Tab)

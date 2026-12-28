@@ -705,6 +705,7 @@ public sealed partial class DynamicIslandPage : Page
         var tbTheme = "MacOS";
         var minMode = "Genie";
         var drapeoLook = "None";
+        var minimalTheme = "Obsidian";
 
         try
         {
@@ -727,6 +728,7 @@ public sealed partial class DynamicIslandPage : Page
                         case "tb_theme": tbTheme = v; break;
                         case "genie_mode": minMode = v; break;
                         case "look": drapeoLook = v; break;
+                        case "theme": minimalTheme = v; break;
                     }
                 }
             }
@@ -741,7 +743,21 @@ public sealed partial class DynamicIslandPage : Page
         BuiltInEngineToggle.IsOn = embeddedEngine;
         SelectComboByContent(TaskbarThemeCombo, tbTheme);
         SelectComboByContent(MinimizeAnimCombo, minMode);
-        SelectComboByContent(DrapeoLookCombo, drapeoLook);
+        SelectComboByTagOrContent(DrapeoLookCombo, drapeoLook);
+        SelectComboByContent(MinimalThemeCombo, minimalTheme);
+    }
+
+    private static void SelectComboByTagOrContent(ComboBox combo, string target)
+    {
+        foreach (var item in combo.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, target, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.Content as string, target, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
     }
 
     private void SaveAndPushLiteTaskbarSettings(bool launchIfMissing)
@@ -773,7 +789,9 @@ public sealed partial class DynamicIslandPage : Page
             dict["embedded_island"] = BuiltInEngineToggle.IsOn ? "1" : "0";
             if (TaskbarThemeCombo.SelectedItem is ComboBoxItem { Content: string th }) dict["tb_theme"] = th;
             if (MinimizeAnimCombo.SelectedItem is ComboBoxItem { Content: string mm }) dict["genie_mode"] = mm;
-            if (DrapeoLookCombo.SelectedItem is ComboBoxItem { Content: string lk }) dict["look"] = lk;
+            if (DrapeoLookCombo.SelectedItem is ComboBoxItem lookItem)
+                dict["look"] = lookItem.Tag as string ?? lookItem.Content as string ?? "None";
+            if (MinimalThemeCombo.SelectedItem is ComboBoxItem { Content: string mt }) dict["theme"] = mt;
 
             Directory.CreateDirectory(Path.GetDirectoryName(LiteSettingsPath)!);
             var sb = new System.Text.StringBuilder();
@@ -831,6 +849,17 @@ public sealed partial class DynamicIslandPage : Page
     {
         if (!IsLoaded || _isBinding) return;
         SaveAndPushLiteTaskbarSettings(CustomTaskbarToggle.IsOn);
+    }
+
+    private void MinimalThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        _isBinding = true;
+        try { SelectComboByTagOrContent(DrapeoLookCombo, "None"); }
+        finally { _isBinding = false; }
+        SaveAndPushLiteTaskbarSettings(false);
+        if (MinimalThemeCombo.SelectedItem is ComboBoxItem { Content: string mt })
+            StatusFooterText.Text = $"Applied Minimal AvoraIsland theme: {mt}.";
     }
 
     private async void PreviewGenie_Click(object sender, RoutedEventArgs e)

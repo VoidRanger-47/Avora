@@ -145,7 +145,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
                         <ComboBox
                             x:Name="TaskbarThemeCombo"
                             Header="Taskbar Theme (16 Presets)"
@@ -186,15 +186,31 @@
                             Header="Island Studio Look"
                             HorizontalAlignment="Stretch"
                             SelectionChanged="LiteTaskbarCombo_SelectionChanged">
-                            <ComboBoxItem Content="None" />
-                            <ComboBoxItem Content="Material" />
-                            <ComboBoxItem Content="Arcade" />
-                            <ComboBoxItem Content="Windows11" />
-                            <ComboBoxItem Content="Neo" />
-                            <ComboBoxItem Content="Monochrome" />
-                            <ComboBoxItem Content="Matte" />
-                            <ComboBoxItem Content="LiquidGlass" />
-                            <ComboBoxItem Content="Minecraft" />
+                            <ComboBoxItem Content="Minimal" Tag="None" />
+                            <ComboBoxItem Content="Material" Tag="Material" />
+                            <ComboBoxItem Content="Arcade" Tag="Arcade" />
+                            <ComboBoxItem Content="Windows11" Tag="Windows11" />
+                            <ComboBoxItem Content="Neo" Tag="Neo" />
+                            <ComboBoxItem Content="Monochrome" Tag="Monochrome" />
+                            <ComboBoxItem Content="Matte" Tag="Matte" />
+                            <ComboBoxItem Content="LiquidGlass" Tag="LiquidGlass" />
+                            <ComboBoxItem Content="Minecraft" Tag="Minecraft" />
+                        </ComboBox>
+
+                        <ComboBox
+                            x:Name="MinimalThemeCombo"
+                            Grid.Column="3"
+                            Header="Minimal Theme (AvoraIsland)"
+                            HorizontalAlignment="Stretch"
+                            SelectionChanged="MinimalThemeCombo_SelectionChanged">
+                            <ComboBoxItem Content="Obsidian" />
+                            <ComboBoxItem Content="Graphite" />
+                            <ComboBoxItem Content="Slate" />
+                            <ComboBoxItem Content="Nord" />
+                            <ComboBoxItem Content="Evergreen" />
+                            <ComboBoxItem Content="Espresso" />
+                            <ComboBoxItem Content="Plum" />
+                            <ComboBoxItem Content="Porcelain" />
                         </ComboBox>
                     </Grid>
                 </StackPanel>

@@ -66,6 +66,7 @@ namespace AvoraIslandLite
         private const string WindowClassName = "AvoraIslandLiteWnd";
         private static readonly IntPtr TIMER_ANIM = new IntPtr(1);
         private static readonly IntPtr TIMER_SLOW = new IntPtr(2);
+        private static readonly IntPtr TIMER_OUTSIDE_CLICK = new IntPtr(3);
         private const int HOTKEY_TOGGLE = 0xA401;
         private const int HOTKEY_MIC = 0xA402;
         private const int HOTKEY_RESTORE_TB = 0xA403;
@@ -146,6 +147,8 @@ namespace AvoraIslandLite
 
         // Spring physics state
         private bool _expanded, _hovering, _trackingLeave, _animRunning, _animPeriodActive;
+        private bool _outsideTimerActive, _prevAnyMouseDown, _inContextMenu;
+        private long _expandedAtQpc;
         private IntPtr _leftOrbHwnd, _rightOrbHwnd;
         private long _nextOrbProbeQpc;
         private int _lastLeftOrbX = int.MinValue, _lastLeftOrbY = int.MinValue;
@@ -435,10 +438,75 @@ namespace AvoraIslandLite
             if (!_expanded) Native.TrimMemory();
         }
 
+        private static bool IsAnyMouseButtonDown()
+        {
+            return (Native.GetAsyncKeyState(Native.VK_LBUTTON) & 0x8000) != 0 ||
+                   (Native.GetAsyncKeyState(Native.VK_RBUTTON) & 0x8000) != 0;
+        }
+
+        private void SetOutsideClickTimer(bool enable)
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            if (enable && !_outsideTimerActive)
+            {
+                _prevAnyMouseDown = IsAnyMouseButtonDown();
+                Native.SetTimer(_hwnd, TIMER_OUTSIDE_CLICK, 50, IntPtr.Zero);
+                _outsideTimerActive = true;
+            }
+            else if (!enable && _outsideTimerActive)
+            {
+                Native.KillTimer(_hwnd, TIMER_OUTSIDE_CLICK);
+                _outsideTimerActive = false;
+            }
+        }
+
+        private void OnOutsideClickTick()
+        {
+            if (!_expanded) { SetOutsideClickTimer(false); return; }
+            if (_settings.PinExpanded || _inContextMenu)
+            {
+                _prevAnyMouseDown = IsAnyMouseButtonDown();
+                return;
+            }
+            long now;
+            Native.QueryPerformanceCounter(out now);
+            bool down = IsAnyMouseButtonDown();
+            if (down && !_prevAnyMouseDown && (now - _expandedAtQpc) >= (_qpcFreq * 180 / 1000))
+            {
+                Native.POINT pt;
+                Native.RECT wr;
+                if (Native.GetCursorPos(out pt) && Native.GetWindowRect(_hwnd, out wr))
+                {
+                    float sc = EffScale();
+                    int pad = (int)Math.Round(ShadowPad * sc);
+                    int visL = wr.Left + pad;
+                    int visR = wr.Right - pad;
+                    int visT = wr.Top + (int)Math.Round((ShadowPad - 2f) * sc);
+                    int visB = wr.Bottom - pad;
+                    if (pt.X < visL || pt.X > visR || pt.Y < visT || pt.Y > visB)
+                    {
+                        SetExpanded(false);
+                        _prevAnyMouseDown = down;
+                        return;
+                    }
+                }
+            }
+            _prevAnyMouseDown = down;
+        }
+
         private void SetExpanded(bool expand)
         {
             if (_expanded == expand) return;
             _expanded = expand;
+            if (expand)
+            {
+                Native.QueryPerformanceCounter(out _expandedAtQpc);
+                SetOutsideClickTimer(true);
+            }
+            else
+            {
+                SetOutsideClickTimer(false);
+            }
             // Start the spring animation & orb sync IMMEDIATELY (0ms latency!)
             StartAnim();
             OnAnimTick();
@@ -469,6 +537,7 @@ namespace AvoraIslandLite
                 case Native.WM_TIMER:
                     if (wParam == TIMER_ANIM) OnAnimTick();
                     else if (wParam == TIMER_SLOW) OnSlowTick();
+                    else if (wParam == TIMER_OUTSIDE_CLICK) OnOutsideClickTick();
                     return IntPtr.Zero;
 
                 case Native.WM_MOUSEMOVE:
@@ -576,6 +645,11 @@ namespace AvoraIslandLite
                     {
                         var fresh = IslandSettings.Load();
                         _settings.Look = fresh.Look;
+                        _settings.Theme = fresh.Theme;
+                        _settings.Material = fresh.Material;
+                        _settings.Position = fresh.Position;
+                        _settings.OpacityPercent = fresh.OpacityPercent;
+                        _settings.ScalePercent = fresh.ScalePercent;
                         _settings.EnableStyledTaskbar = fresh.EnableStyledTaskbar;
                         _settings.HideRealTaskbar = fresh.HideRealTaskbar;
                         _settings.DockHoverZoom = fresh.DockHoverZoom;
@@ -604,6 +678,7 @@ namespace AvoraIslandLite
                     Native.UnregisterHotKey(hWnd, HOTKEY_RESTORE_TB);
                     Native.KillTimer(hWnd, TIMER_ANIM);
                     Native.KillTimer(hWnd, TIMER_SLOW);
+                    SetOutsideClickTimer(false);
                     CleanupResources();
                     Native.PostQuitMessage(0);
                     return IntPtr.Zero;
@@ -722,7 +797,6 @@ namespace AvoraIslandLite
                     return;
                 }
                 if (h.Id == "collapse") { SetExpanded(false); return; }
-                if (h.Id == "quit") { Native.DestroyWindow(_hwnd); return; }
                 if (h.Id == "file:clear") { _settings.FileTray.Clear(); _settings.Save(); RenderFrame(); return; }
                 if (h.Id == "clip:clear") { _clips.Clear(); RenderFrame(); return; }
                 if (h.Id.StartsWith("file:open:"))
@@ -1172,11 +1246,11 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)tbMenu.ToInt64()), "Taskbar theme");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
 
-            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Minimal (Off)", "Material (Sage)", "Arcade (Pixel)", "Mica Quiet", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass", "Minecraft (Voxel)" }, (int)_settings.Look);
+            IntPtr lookMenu = BuildEnumMenu(CMD_LOOK_BASE, new[] { "Minimal (Classic Themes)", "Material (Sage)", "Arcade (Pixel)", "Mica Quiet", "Neo (Outlined)", "Monochrome (OLED Red)", "Matte (Flat)", "Liquid Glass", "Minecraft (Voxel)" }, (int)_settings.Look);
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)lookMenu.ToInt64()), "Studio look");
 
             IntPtr themeMenu = BuildEnumMenu(CMD_THEME_BASE, new[] { "Obsidian", "Graphite", "Slate", "Nord", "Evergreen", "Espresso", "Plum", "Porcelain" }, (int)_settings.Theme);
-            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)themeMenu.ToInt64()), "Minimal theme");
+            Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)themeMenu.ToInt64()), "Minimal theme (AvoraIsland)");
 
             IntPtr matMenu = BuildEnumMenu(CMD_MATERIAL_BASE, new[] { "Solid (Flat)", "Translucent", "Acrylic (Frosted)" }, (int)_settings.Material);
             Native.AppendMenuW(menu, Native.MF_POPUP, new UIntPtr((ulong)matMenu.ToInt64()), "Backdrop material");
@@ -1245,7 +1319,17 @@ namespace AvoraIslandLite
             Native.POINT pt;
             Native.GetCursorPos(out pt);
             Native.SetForegroundWindow(_hwnd);
-            uint cmd = Native.TrackPopupMenuEx(menu, Native.TPM_RIGHTBUTTON | Native.TPM_RETURNCMD | Native.TPM_NONOTIFY, pt.X, pt.Y, _hwnd, IntPtr.Zero);
+            uint cmd;
+            _inContextMenu = true;
+            try
+            {
+                cmd = Native.TrackPopupMenuEx(menu, Native.TPM_RIGHTBUTTON | Native.TPM_RETURNCMD | Native.TPM_NONOTIFY, pt.X, pt.Y, _hwnd, IntPtr.Zero);
+            }
+            finally
+            {
+                _inContextMenu = false;
+                _prevAnyMouseDown = IsAnyMouseButtonDown();
+            }
             Native.DestroyMenu(menu);
 
             if (cmd == CMD_PIN) { _settings.PinExpanded = !_settings.PinExpanded; SetExpanded(_settings.PinExpanded); }
@@ -1322,6 +1406,7 @@ namespace AvoraIslandLite
 
         private void CleanupResources()
         {
+            SetOutsideClickTimer(false);
             if (_animPeriodActive) { Native.timeEndPeriod(1); _animPeriodActive = false; }
             _kinetic.Close();
             if (_switcherHook != null) { _switcherHook.Stop(); _switcherHook = null; }

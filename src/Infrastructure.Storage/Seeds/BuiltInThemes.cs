@@ -748,8 +748,89 @@ public static class BuiltInThemes
                     FitMode = "Fill"
                 },
                 IconPack = new PackReference { PackId = "fluent-default", Name = "Block Light", StyleHint = "Voxel" },
-                CursorPack = new PackReference { PackId = "windows-default", Name = "Windows Default", StyleHint = "Light" },
+                CursorPack = new PackReference { PackId = "windows-default", Name = "Block Light", StyleHint = "Voxel" },
                 Widgets = new WidgetLayoutSettings { PresetName = "Minecraft Daylight", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.98, CornerRadius = 2 }
+            },
+            // Classic AvoraIsland Minimal themes (matched 1:1 with AvoraIslandLite ThemePalette)
+            new ThemeManifest
+            {
+                Id = "island-obsidian", Name = "Obsidian",
+                Description = "Classic AvoraIsland deep obsidian flat-material theme with coral accent (#FF6B5E).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#141418", Secondary = "#1E1E25", Accent = "#FF6B5E", Background = "#09090C", Surface = "#141418", Text = "#F5F5F7" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#2A2A34", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.1 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 16, Opacity = 0.4 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Obsidian", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-graphite", Name = "Graphite",
+                Description = "Classic AvoraIsland neutral graphite theme with soft sky blue accent (#8AB4F8).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#222326", Secondary = "#2C2F36", Accent = "#8AB4F8", Background = "#16171A", Surface = "#222326", Text = "#F3F4F6" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#34373F", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.36 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Graphite", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-slate", Name = "Slate",
+                Description = "Classic AvoraIsland cool slate navy theme with electric blue accent (#60A5FA).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#1D2532", Secondary = "#273243", Accent = "#60A5FA", Background = "#121822", Surface = "#1D2532", Text = "#EEF4FF" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#324156", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.36 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Slate", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-nord", Name = "Nord",
+                Description = "Classic AvoraIsland Arctic Nord palette with frost cyan accent (#88C0D0).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#2E3440", Secondary = "#3B4252", Accent = "#88C0D0", Background = "#232831", Surface = "#2E3440", Text = "#ECEFF4" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#434C5E", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.34 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Nord", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-evergreen", Name = "Evergreen",
+                Description = "Classic AvoraIsland deep forest green theme with emerald mint accent (#52C992).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#15261F", Secondary = "#1E342B", Accent = "#52C992", Background = "#0E1915", Surface = "#15261F", Text = "#ECF7F1" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#2A463A", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.36 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Evergreen", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-espresso", Name = "Espresso",
+                Description = "Classic AvoraIsland warm roasted espresso brown theme with amber accent (#E29E63).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#261E19", Secondary = "#332822", Accent = "#E29E63", Background = "#18120F", Surface = "#261E19", Text = "#F7EFE7" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#42342C", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.38 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Espresso", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-plum", Name = "Plum",
+                Description = "Classic AvoraIsland muted velvet plum theme with soft lilac accent (#C896F2).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Dark, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#251C2B", Secondary = "#32263B", Accent = "#C896F2", Background = "#18111D", Surface = "#251C2B", Text = "#F5EFF9" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#41314D", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 14, Opacity = 0.38 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Plum", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
+            },
+            new ThemeManifest
+            {
+                Id = "island-porcelain", Name = "Porcelain",
+                Description = "Classic AvoraIsland bright light porcelain theme with crisp cobalt blue accent (#0A66D9).",
+                Author = "AvoraIsland Classic", Version = "1.0.0", Category = "Minimal", IsBuiltIn = true,
+                PreferredMode = ThemeModePreference.Light, CreatedUtc = now, ModifiedUtc = now,
+                Colors = new ThemeColorPalette { Primary = "#F7F7FA", Secondary = "#E0E0EA", Accent = "#0A66D9", Background = "#ECECF2", Surface = "#F7F7FA", Text = "#141519" },
+                WindowAppearance = new WindowAppearanceSettings { CornerRadius = 18, BorderThickness = 1, BorderColor = "#D0D0DC", BackdropStyle = BackdropStyle.Solid, Transparency = new TransparencySettings { WindowOpacity = 0.96, TaskbarOpacity = 0.94, BlurIntensity = 0.15 }, Shadows = new ShadowSettings { Enabled = true, Elevation = 12, Opacity = 0.16 } },
+                Widgets = new WidgetLayoutSettings { PresetName = "Porcelain", ShowClockWidget = true, ShowSystemWidget = true, Opacity = 0.96, CornerRadius = 18 }
             }
         ];
     }
