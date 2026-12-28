@@ -44,7 +44,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\src\AvoraIslandLite\bin\AvoraIsland.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Avora"; Filename: "{app}\Avora.exe"
@@ -52,22 +51,3 @@ Name: "{autodesktop}\Avora"; Filename: "{app}\Avora.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Avora.exe"; Description: "Launch Avora"; Flags: nowait postinstall skipifsilent
-
-[UninstallRun]
-Filename: "{app}\AvoraIsland.exe"; Parameters: "--restore-taskbar"; Flags: runhidden skipifdoesntexist; RunOnceId: "RestoreTaskbar"
-Filename: "{app}\AvoraIsland.exe"; Parameters: "--quit"; Flags: runhidden skipifdoesntexist; RunOnceId: "QuitIsland"
-
-[Code]
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  ResultCode: Integer;
-begin
-  if CurUninstallStep = usUninstall then
-  begin
-    if FileExists(ExpandConstant('{app}\AvoraIsland.exe')) then
-    begin
-      Exec(ExpandConstant('{app}\AvoraIsland.exe'), '--restore-taskbar', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      Exec(ExpandConstant('{app}\AvoraIsland.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    end;
-  end;
-end;

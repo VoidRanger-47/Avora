@@ -277,7 +277,7 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         VisibilityChanged?.Invoke(this, _isIslandVisible);
     }
 
-    private bool _useBuiltInIslandEngine;
+    private bool _useBuiltInIslandEngine = true;
     private Thread? _inProcIslandThread;
 
     public bool UseBuiltInIslandEngine => _useBuiltInIslandEngine;
