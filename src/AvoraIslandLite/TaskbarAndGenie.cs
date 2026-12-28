@@ -141,11 +141,13 @@ namespace AvoraIslandLite
             public int W;
             public int H;
             public Rectangle Rect;
+            public long CapturedQpc;
+            public bool IsStale;
         }
 
         private const string ClsName = "AvoraGenieWnd";
         private static readonly IntPtr TIMER_PRECAPTURE = new IntPtr(10);
-        private const int MaxCachedSnaps = 4;
+        private const int MaxCachedSnaps = 16;
 
         private static readonly float[] CurveLut = BuildCurveLut();
         private static int _savedMinAnimate = -1;
@@ -168,9 +170,11 @@ namespace AvoraIslandLite
 
         private Native.WinEventDelegate _hookDelegate;
         private Native.WinEventDelegate _fgHookDelegate;
+        private Native.WinEventDelegate _locHookDelegate;
         private Native.WndProc _wndProcKeepAlive;
         private IntPtr _hHook;
         private IntPtr _hFgHook;
+        private IntPtr _hLocHook;
         private IntPtr _hwndOverlay;
         private bool _running;
         private bool _inLoop;
@@ -199,9 +203,11 @@ namespace AvoraIslandLite
         private bool _pinnedReady;
 
         private Rectangle _startRect;
+        private Rectangle _endRect;
         private Point _targetPt;
         private bool _targetAbove;
         private bool _isRestore;
+        private bool _isZoomMorph;
         private long _qpcFreq, _startQpc;
         private int _durationMs = 500;
         private int _tempDurationOverride;
@@ -212,21 +218,31 @@ namespace AvoraIslandLite
         private Action _pendingCallback;
         private bool _callbackFired;
         private float _callbackThreshold = 0.88f;
-        private IntPtr _suppressHookHwnd;
-        private long _suppressHookUntilQpc;
+        private readonly Dictionary<IntPtr, long> _suppressMinUntil = new Dictionary<IntPtr, long>();
+        private readonly Dictionary<IntPtr, long> _suppressResUntil = new Dictionary<IntPtr, long>();
+        private readonly Dictionary<IntPtr, long> _suppressLocUntil = new Dictionary<IntPtr, long>();
 
         private readonly Dictionary<IntPtr, CachedWinSnap> _snaps = new Dictionary<IntPtr, CachedWinSnap>();
         private readonly List<IntPtr> _snapOrder = new List<IntPtr>();
+        private readonly Dictionary<IntPtr, bool> _zoomState = new Dictionary<IntPtr, bool>();
+        private readonly Dictionary<IntPtr, Rectangle> _lastBounds = new Dictionary<IntPtr, Rectangle>();
+        private readonly Dictionary<IntPtr, Rectangle> _normalRects = new Dictionary<IntPtr, Rectangle>();
+        private readonly List<IntPtr> _bgCandidates = new List<IntPtr>();
+        private int _bgCursor;
         private IntPtr _lastFgSnapped;
         private long _lastHoverSnapQpc;
+        private long _lastBgSnapQpc;
+        private long _lastBgEnumQpc;
         private bool _preCaptureActive;
 
         // Next pending restart payload (avoids recursive message-pump calls if minimizing rapidly!)
         private int[] _nextSrc;
         private int _nextSrcW, _nextSrcH;
         private Rectangle _nextWinRect;
+        private Rectangle _nextEndRect;
         private Point _nextTargetPt;
         private bool _nextIsRestore;
+        private bool _nextIsZoomMorph;
         private int _nextDurOverride;
         private Action _nextCallback;
         private float _nextCbThreshold;
@@ -403,8 +419,107 @@ namespace AvoraIslandLite
         private void OnForegroundEvent(IntPtr hHook, uint evType, IntPtr hwnd, int idObj, int idChild, uint thr, uint time)
         {
             if (_mode == MinimizeAnimMode.Off || idObj != 0 || hwnd == IntPtr.Zero || hwnd == _hwndOverlay) return;
-            if (IsCapturableAppWindow(hwnd))
+            if (!IsCapturableAppWindow(hwnd)) return;
+            SuppressWindowDwmTransition(hwnd);
+            RecordWindowState(hwnd);
+            if (!_running && !_inLoop && !HasFreshSnap(hwnd, 1500))
+                TrySnapWindow(hwnd, 960, true);
+        }
+
+        private void OnLocationChangeEvent(IntPtr hHook, uint evType, IntPtr hwnd, int idObj, int idChild, uint thr, uint time)
+        {
+            if (_mode == MinimizeAnimMode.Off || idObj != 0 || idChild != 0 || hwnd == IntPtr.Zero || hwnd == _hwndOverlay) return;
+            if (_running || _inLoop) return;
+            if (IsEventSuppressed(_suppressLocUntil, hwnd)) return;
+            if (Native.IsIconic(hwnd) || !IsCapturableAppWindow(hwnd)) return;
+
+            bool nowZoom = Native.IsZoomed(hwnd);
+            Rectangle newRect;
+            if (!TryGetVisualBounds(hwnd, out newRect)) return;
+
+            bool prevZoom;
+            if (!_zoomState.TryGetValue(hwnd, out prevZoom))
+            {
+                _zoomState[hwnd] = nowZoom;
+                _lastBounds[hwnd] = newRect;
+                if (!nowZoom) _normalRects[hwnd] = newRect;
+                return;
+            }
+
+            if (nowZoom == prevZoom)
+            {
+                _lastBounds[hwnd] = newRect;
+                if (!nowZoom) _normalRects[hwnd] = newRect;
+                return;
+            }
+
+            // Genuine Maximize (false -> true) or Unmaximize / Restore-Down (true -> false) transition!
+            Rectangle oldRect;
+            if (!_lastBounds.TryGetValue(hwnd, out oldRect) ||
+                (Math.Abs(oldRect.Width - newRect.Width) <= 40 && Math.Abs(oldRect.Height - newRect.Height) <= 40))
+            {
+                if (nowZoom)
+                {
+                    if (!_normalRects.TryGetValue(hwnd, out oldRect))
+                    {
+                        var wp = new Native.WINDOWPLACEMENT();
+                        wp.length = (uint)Marshal.SizeOf(typeof(Native.WINDOWPLACEMENT));
+                        if (Native.GetWindowPlacement(hwnd, ref wp))
+                        {
+                            var nr = wp.rcNormalPosition;
+                            oldRect = new Rectangle(nr.Left, nr.Top, nr.Right - nr.Left, nr.Bottom - nr.Top);
+                        }
+                    }
+                }
+            }
+
+            _zoomState[hwnd] = nowZoom;
+            _lastBounds[hwnd] = newRect;
+            if (!nowZoom) _normalRects[hwnd] = newRect;
+
+            if (oldRect.Width < 120 || oldRect.Height < 80) return;
+            if (Math.Abs(oldRect.Width - newRect.Width) <= 40 && Math.Abs(oldRect.Height - newRect.Height) <= 40) return;
+
+            try
+            {
                 SuppressWindowDwmTransition(hwnd);
+                SuppressEvent(_suppressLocUntil, hwnd, 450);
+
+                // Hide immediately so destination frame doesn't flash 1 frame before morphing,
+                // then wait 1 V-Sync so child controls finish re-layout/repaint at the new size!
+                HideWindowFully(hwnd);
+                Native.DwmFlush();
+                int sw = 0, sh = 0;
+                int[] px = CaptureWindowPixels(hwnd, newRect.Left, newRect.Top, newRect.Width, newRect.Height, 1080, false, out sw, out sh);
+                if (px != null)
+                {
+                    CachePixels(hwnd, px, sw, sh, newRect);
+                }
+                else
+                {
+                    CachedWinSnap cached;
+                    if (_snaps.TryGetValue(hwnd, out cached) && cached != null && cached.Pixels != null)
+                    {
+                        px = cached.Pixels; sw = cached.W; sh = cached.H;
+                    }
+                }
+
+                if (px == null)
+                {
+                    RestoreWindowFully(hwnd);
+                    return;
+                }
+
+                IntPtr morphHwnd = hwnd;
+                Point centerPt = new Point(newRect.Left + newRect.Width / 2, newRect.Top + newRect.Height / 2);
+                QueueOrPlay(
+                    px, sw, sh, oldRect, newRect, centerPt, false, true, 220,
+                    delegate { RestoreWindowFully(morphHwnd); }, 0.88f, null);
+            }
+            catch
+            {
+                RestoreWindowFully(hwnd);
+            }
         }
 
         public void Start(MinimizeAnimMode mode, int durationMs, Func<IntPtr, Point> targetLocator)
@@ -415,7 +530,11 @@ namespace AvoraIslandLite
             Native.QueryPerformanceFrequency(out _qpcFreq);
             EnsureWindow();
             ApplySystemMinimizeSuppression(mode != MinimizeAnimMode.Off);
-            if (mode != MinimizeAnimMode.Off) SuppressAllOpenWindows();
+            if (mode != MinimizeAnimMode.Off)
+            {
+                SuppressAllOpenWindows();
+                WarmInitialSnapshots();
+            }
             SetPreCaptureTimer(mode != MinimizeAnimMode.Off);
             if (_hHook == IntPtr.Zero)
             {
@@ -439,6 +558,17 @@ namespace AvoraIslandLite
                     0, 0,
                     Native.WINEVENT_OUTOFCONTEXT | Native.WINEVENT_SKIPOWNPROCESS);
             }
+            if (_hLocHook == IntPtr.Zero)
+            {
+                _locHookDelegate = OnLocationChangeEvent;
+                _hLocHook = Native.SetWinEventHook(
+                    Native.EVENT_OBJECT_LOCATIONCHANGE,
+                    Native.EVENT_OBJECT_LOCATIONCHANGE,
+                    IntPtr.Zero,
+                    _locHookDelegate,
+                    0, 0,
+                    Native.WINEVENT_OUTOFCONTEXT | Native.WINEVENT_SKIPOWNPROCESS);
+            }
         }
 
         public void UpdateSettings(MinimizeAnimMode mode, int durationMs)
@@ -446,7 +576,11 @@ namespace AvoraIslandLite
             _mode = mode;
             _durationMs = durationMs;
             ApplySystemMinimizeSuppression(mode != MinimizeAnimMode.Off);
-            if (mode != MinimizeAnimMode.Off) SuppressAllOpenWindows();
+            if (mode != MinimizeAnimMode.Off)
+            {
+                SuppressAllOpenWindows();
+                WarmInitialSnapshots();
+            }
             SetPreCaptureTimer(mode != MinimizeAnimMode.Off);
         }
 
@@ -465,11 +599,9 @@ namespace AvoraIslandLite
             }
         }
 
-        private static bool IsCapturableAppWindow(IntPtr hwnd)
+        private static bool IsExternalAppWindow(IntPtr hwnd)
         {
-            if (hwnd == IntPtr.Zero || !Native.IsWindowVisible(hwnd) || Native.IsIconic(hwnd)) return false;
-            // CRITICAL: In single-EXE mode, Avora's own WinUI 3 windows (MainWindow, TopLeftBarWindow,
-            // TopRightBarWindow) have class WinUIDesktopWin32WindowClass — never mutate them from this thread!
+            if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd)) return false;
             if (Native.IsOwnProcessWindow(hwnd)) return false;
             int ex = Native.GetWindowLongW(hwnd, Native.GWL_EXSTYLE);
             if ((ex & (int)Native.WS_EX_TOOLWINDOW) != 0 && (ex & (int)Native.WS_EX_APPWINDOW) == 0) return false;
@@ -482,46 +614,157 @@ namespace AvoraIslandLite
             return true;
         }
 
+        private static bool IsCapturableAppWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero || !Native.IsWindowVisible(hwnd) || Native.IsIconic(hwnd)) return false;
+            // CRITICAL: In single-EXE mode, Avora's own WinUI 3 windows (MainWindow, TopLeftBarWindow,
+            // TopRightBarWindow) have class WinUIDesktopWin32WindowClass — never mutate them from this thread!
+            if (!IsExternalAppWindow(hwnd)) return false;
+            int cloaked = 0;
+            if (Native.DwmGetWindowAttribute(hwnd, Native.DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return false;
+            return true;
+        }
+
+        private void RecordWindowState(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero || Native.IsIconic(hwnd) || !IsCapturableAppWindow(hwnd)) return;
+            Rectangle rc;
+            if (!TryGetVisualBounds(hwnd, out rc)) return;
+            bool z = Native.IsZoomed(hwnd);
+            _zoomState[hwnd] = z;
+            _lastBounds[hwnd] = rc;
+            if (!z) _normalRects[hwnd] = rc;
+        }
+
+        private bool HasFreshSnap(IntPtr hwnd, int maxAgeMs)
+        {
+            CachedWinSnap s;
+            if (!_snaps.TryGetValue(hwnd, out s) || s == null || s.Pixels == null || s.IsStale) return false;
+            long now;
+            Native.QueryPerformanceCounter(out now);
+            return (now - s.CapturedQpc) <= (_qpcFreq * maxAgeMs / 1000);
+        }
+
+        private bool TrySnapWindow(IntPtr hwnd, int maxW, bool allowScreenFallback)
+        {
+            Rectangle rc;
+            if (!TryGetVisualBounds(hwnd, out rc)) return false;
+            int sw, sh;
+            int[] px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, maxW, allowScreenFallback, out sw, out sh);
+            if (px == null) return false;
+            CachedWinSnap existing;
+            if (_snaps.TryGetValue(hwnd, out existing) && existing != null && existing.Pixels != null &&
+                !HasValidInteriorPixels(px, sw, sh) && HasValidInteriorPixels(existing.Pixels, existing.W, existing.H))
+                return false;
+            CachePixels(hwnd, px, sw, sh, rc);
+            return true;
+        }
+
+        private void WarmInitialSnapshots()
+        {
+            try
+            {
+                _bgCandidates.Clear();
+                Native.EnumWindows(delegate (IntPtr h, IntPtr l)
+                {
+                    if (IsCapturableAppWindow(h))
+                    {
+                        SuppressWindowDwmTransition(h);
+                        RecordWindowState(h);
+                        _bgCandidates.Add(h);
+                    }
+                    return true;
+                }, IntPtr.Zero);
+                _bgCursor = 0;
+                // Pre-snap up to 4 top-level windows immediately so even immediate minimize works at 0ms!
+                int snapped = 0;
+                for (int i = 0; i < _bgCandidates.Count && snapped < 4; i++)
+                {
+                    if (TrySnapWindow(_bgCandidates[i], 960, false))
+                        snapped++;
+                }
+            }
+            catch { }
+        }
+
         private void TickPreCapture()
         {
             if (_running || _inLoop || _mode == MinimizeAnimMode.Off) return;
+            long now;
+            Native.QueryPerformanceCounter(out now);
+
             IntPtr fg = Native.GetForegroundWindow();
-            if (!IsCapturableAppWindow(fg)) return;
-
-            // Preemptively disable Windows' own DWM minimize/restore zoom animation on active apps
-            // so only Avora's Fluid Funnel warp plays (restored cleanly on exit / Off mode).
-            SuppressWindowDwmTransition(fg);
-
-            Rectangle rc;
-            if (!TryGetVisualBounds(fg, out rc)) return;
-
-            bool needSnap = (fg != _lastFgSnapped);
-            if (!needSnap)
+            if (IsCapturableAppWindow(fg))
             {
-                // Pre-capture right as the cursor enters the top-right titlebar caption-button zone
-                // so clicking '_' ALWAYS animates an up-to-the-millisecond screenshot!
-                Native.POINT pt;
-                if (Native.GetCursorPos(out pt) &&
-                    pt.X >= rc.Right - 220 && pt.X <= rc.Right + 16 &&
-                    pt.Y >= rc.Top - 8 && pt.Y <= rc.Top + 64)
+                SuppressWindowDwmTransition(fg);
+                if (!IsEventSuppressed(_suppressLocUntil, fg))
+                    RecordWindowState(fg);
+
+                Rectangle rc;
+                if (TryGetVisualBounds(fg, out rc))
                 {
-                    long now;
-                    Native.QueryPerformanceCounter(out now);
-                    if (now - _lastHoverSnapQpc >= (_qpcFreq * 450 / 1000))
+                    bool needSnap = (fg != _lastFgSnapped) || !HasFreshSnap(fg, 4000);
+                    if (!needSnap)
                     {
-                        _lastHoverSnapQpc = now;
-                        needSnap = true;
+                        Native.POINT pt;
+                        if (Native.GetCursorPos(out pt) &&
+                            pt.X >= rc.Right - 220 && pt.X <= rc.Right + 16 &&
+                            pt.Y >= rc.Top - 8 && pt.Y <= rc.Top + 64)
+                        {
+                            if (now - _lastHoverSnapQpc >= (_qpcFreq * 450 / 1000))
+                            {
+                                _lastHoverSnapQpc = now;
+                                needSnap = true;
+                            }
+                        }
+                    }
+                    if (needSnap)
+                    {
+                        if (TrySnapWindow(fg, 960, true))
+                            _lastFgSnapped = fg;
+                        return; // Keep timer ticks <= 1 capture per 250ms for silky idle CPU!
                     }
                 }
             }
-            if (!needSnap) return;
 
-            // Extract raw int[] ONCE here so minimize start has ZERO LockBits/Clone stall!
-            int sw, sh;
-            int[] px = CaptureWindowPixels(fg, rc.Left, rc.Top, rc.Width, rc.Height, 960, out sw, out sh);
-            if (px == null) return;
-            CachePixels(fg, px, sw, sh, rc);
-            _lastFgSnapped = fg;
+            // Round-robin background window pre-capture so clicking '_' on unfocused windows,
+            // Win+M / Win+D, or taskbar minimize hits a warm snapshot at 0ms!
+            if (_bgCandidates.Count == 0 || (now - _lastBgEnumQpc) >= (_qpcFreq * 2500 / 1000))
+            {
+                _lastBgEnumQpc = now;
+                _bgCandidates.Clear();
+                Native.EnumWindows(delegate (IntPtr h, IntPtr l)
+                {
+                    if (_bgCandidates.Count >= MaxCachedSnaps) return false;
+                    if (IsCapturableAppWindow(h))
+                    {
+                        SuppressWindowDwmTransition(h);
+                        if (!IsEventSuppressed(_suppressLocUntil, h))
+                            RecordWindowState(h);
+                        _bgCandidates.Add(h);
+                    }
+                    return true;
+                }, IntPtr.Zero);
+                if (_bgCursor >= _bgCandidates.Count) _bgCursor = 0;
+            }
+
+            if (_bgCandidates.Count == 0) return;
+
+            // Prioritize any visible window without a snapshot yet (every tick); refresh older ones every 1.2s
+            for (int tries = 0; tries < _bgCandidates.Count; tries++)
+            {
+                int idx = (_bgCursor + tries) % _bgCandidates.Count;
+                IntPtr cand = _bgCandidates[idx];
+                if (!IsCapturableAppWindow(cand)) continue;
+                bool missingOrStale = !HasFreshSnap(cand, 6000);
+                if (!missingOrStale) continue;
+                bool neverSnapped = !_snaps.ContainsKey(cand);
+                if (!neverSnapped && (now - _lastBgSnapQpc) < (_qpcFreq * 1200 / 1000)) continue;
+                _bgCursor = (idx + 1) % _bgCandidates.Count;
+                _lastBgSnapQpc = now;
+                TrySnapWindow(cand, 860, false);
+                break;
+            }
         }
 
         public void Stop()
@@ -532,11 +775,19 @@ namespace AvoraIslandLite
             RestoreSystemMinimizeAnimation();
             if (_hHook != IntPtr.Zero) { Native.UnhookWinEvent(_hHook); _hHook = IntPtr.Zero; }
             if (_hFgHook != IntPtr.Zero) { Native.UnhookWinEvent(_hFgHook); _hFgHook = IntPtr.Zero; }
+            if (_hLocHook != IntPtr.Zero) { Native.UnhookWinEvent(_hLocHook); _hLocHook = IntPtr.Zero; }
             if (_hwndOverlay != IntPtr.Zero) { Native.DestroyWindow(_hwndOverlay); _hwndOverlay = IntPtr.Zero; }
             FreeDib();
             FreePinnedUlw();
             _snaps.Clear();
             _snapOrder.Clear();
+            _zoomState.Clear();
+            _lastBounds.Clear();
+            _normalRects.Clear();
+            _bgCandidates.Clear();
+            _suppressMinUntil.Clear();
+            _suppressResUntil.Clear();
+            _suppressLocUntil.Clear();
             _lastFgSnapped = IntPtr.Zero;
         }
 
@@ -589,7 +840,7 @@ namespace AvoraIslandLite
             int[] px = ExtractPixelsFromBitmap(demo, out sw, out sh);
             demo.Dispose();
             Point tgt = _targetLocator != null ? _targetLocator(IntPtr.Zero) : DefaultTargetForRect(new Rectangle(x, y, w, h));
-            QueueOrPlay(px, sw, sh, new Rectangle(x, y, w, h), tgt, false, 600, null, 1f);
+            QueueOrPlay(px, sw, sh, new Rectangle(x, y, w, h), Rectangle.Empty, tgt, false, false, 600, null, 1f, null);
         }
 
         // Called directly by TaskbarStylerOverlay when clicking an active app icon (zero capture race!)
@@ -601,51 +852,148 @@ namespace AvoraIslandLite
                 return;
             }
             Rectangle rc;
-            if (!TryGetVisualBounds(hwnd, out rc))
+            int sw = 0, sh = 0;
+            int[] px = null;
+            CachedWinSnap cached;
+            bool hasCached = _snaps.TryGetValue(hwnd, out cached) && cached != null && cached.Pixels != null;
+            if (TryGetVisualBounds(hwnd, out rc))
             {
-                if (doMinimizeNow != null) doMinimizeNow();
-                return;
+                px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, true, out sw, out sh);
+                if (px != null)
+                {
+                    if (hasCached && !HasValidInteriorPixels(px, sw, sh) && HasValidInteriorPixels(cached.Pixels, cached.W, cached.H))
+                    {
+                        px = cached.Pixels; sw = cached.W; sh = cached.H;
+                    }
+                    else
+                    {
+                        CachePixels(hwnd, px, sw, sh, rc);
+                    }
+                }
             }
-            int sw, sh;
-            int[] px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, out sw, out sh);
+            else
+            {
+                rc = Rectangle.Empty;
+            }
             if (px == null)
             {
-                if (doMinimizeNow != null) doMinimizeNow();
-                return;
+                if (!hasCached)
+                {
+                    if (doMinimizeNow != null) doMinimizeNow();
+                    return;
+                }
+                px = cached.Pixels;
+                sw = cached.W;
+                sh = cached.H;
+                if (rc.Width < 120 || rc.Height < 80) rc = cached.Rect;
+                if (rc.Width < 120 || rc.Height < 80)
+                {
+                    if (doMinimizeNow != null) doMinimizeNow();
+                    return;
+                }
             }
-            CachePixels(hwnd, px, sw, sh, rc);
+            RecordWindowState(hwnd);
             SuppressWindowDwmTransition(hwnd);
-            SuppressHookFor(hwnd, 650);
+            ClearEventSuppression(_suppressResUntil, hwnd);
+            SuppressEvent(_suppressMinUntil, hwnd, 500);
+            SuppressEvent(_suppressLocUntil, hwnd, 500);
             Point tgt = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(rc);
             // Render opaque Frame 0 FIRST, flush 1 V-Sync, THEN minimize the real window beneath it
             // so the original app never lingers or shrinks alongside the Fluid Funnel warp!
-            QueueOrPlay(px, sw, sh, rc, tgt, false, 0, null, 1f, doMinimizeNow);
+            QueueOrPlay(px, sw, sh, rc, Rectangle.Empty, tgt, false, false, 0, null, 1f, doMinimizeNow);
         }
 
         // Called directly by TaskbarStylerOverlay when clicking a minimized app icon (real window waits for funnel!)
         public bool StartSynchronizedRestore(IntPtr hwnd, Action doRestoreAtEnd)
         {
             if (_mode == MinimizeAnimMode.Off || hwnd == IntPtr.Zero) return false;
+            SuppressWindowDwmTransition(hwnd);
+            ClearEventSuppression(_suppressMinUntil, hwnd);
+            SuppressEvent(_suppressResUntil, hwnd, 950);
+            SuppressEvent(_suppressLocUntil, hwnd, 700);
+
             CachedWinSnap snap;
-            if (!_snaps.TryGetValue(hwnd, out snap) || snap == null || snap.Pixels == null)
-                return false;
-            _snaps.Remove(hwnd);
-            _snapOrder.Remove(hwnd);
-            SuppressHookFor(hwnd, 950);
-            Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(snap.Rect);
-            QueueOrPlay(snap.Pixels, snap.W, snap.H, snap.Rect, src, true, 0, doRestoreAtEnd, 0.88f);
-            return true;
+            if (_snaps.TryGetValue(hwnd, out snap) && snap != null && snap.Pixels != null)
+            {
+                snap.IsStale = true;
+                Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(snap.Rect);
+                QueueOrPlay(snap.Pixels, snap.W, snap.H, snap.Rect, Rectangle.Empty, src, true, false, 0, doRestoreAtEnd, 0.88f, null);
+                return true;
+            }
+
+            // Uncached restore fallback (e.g. window minimized BEFORE Avora launched, or evicted):
+            // Hide immediately, restore silently beneath, capture live pixels, and Genie-zoom up!
+            bool hideExternal = IsExternalAppWindow(hwnd);
+            if (hideExternal) HideWindowFully(hwnd);
+            if (doRestoreAtEnd != null) { try { doRestoreAtEnd(); } catch { } }
+            try
+            {
+                Rectangle dest = Rectangle.Empty;
+                int sw = 0, sh = 0;
+                int[] px = null;
+                for (int attempt = 0; attempt < 4 && px == null; attempt++)
+                {
+                    Native.DwmFlush();
+                    if (Native.IsIconic(hwnd)) continue;
+                    if (TryGetVisualBounds(hwnd, out dest))
+                        px = CaptureWindowPixels(hwnd, dest.Left, dest.Top, dest.Width, dest.Height, 1080, false, out sw, out sh);
+                }
+                if (px == null)
+                {
+                    RestoreWindowFully(hwnd);
+                    return true;
+                }
+                CachePixels(hwnd, px, sw, sh, dest);
+                Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(dest);
+                IntPtr restoreHwnd = hwnd;
+                QueueOrPlay(px, sw, sh, dest, Rectangle.Empty, src, true, false, 0,
+                    delegate { RestoreWindowFully(restoreHwnd); }, 0.90f, null);
+                return true;
+            }
+            catch
+            {
+                RestoreWindowFully(hwnd);
+                return true;
+            }
         }
 
         private void CachePixels(IntPtr hwnd, int[] px, int w, int h, Rectangle rc)
         {
-            _snaps[hwnd] = new CachedWinSnap { Pixels = px, W = w, H = h, Rect = rc };
+            long now;
+            Native.QueryPerformanceCounter(out now);
+            _snaps[hwnd] = new CachedWinSnap { Pixels = px, W = w, H = h, Rect = rc, CapturedQpc = now, IsStale = false };
             _snapOrder.Remove(hwnd);
             _snapOrder.Add(hwnd);
+
+            // First prune destroyed handles
+            for (int i = _snapOrder.Count - 1; i >= 0; i--)
+            {
+                IntPtr wh = _snapOrder[i];
+                if (!Native.IsWindow(wh))
+                {
+                    _snapOrder.RemoveAt(i);
+                    _snaps.Remove(wh);
+                    _zoomState.Remove(wh);
+                    _lastBounds.Remove(wh);
+                    _normalRects.Remove(wh);
+                }
+            }
+
+            // Never evict a currently minimized window while any non-minimized snapshot can be evicted!
             while (_snapOrder.Count > MaxCachedSnaps)
             {
-                IntPtr evict = _snapOrder[0];
-                _snapOrder.RemoveAt(0);
+                int evictIdx = -1;
+                for (int i = 0; i < _snapOrder.Count; i++)
+                {
+                    if (!Native.IsIconic(_snapOrder[i]))
+                    {
+                        evictIdx = i;
+                        break;
+                    }
+                }
+                if (evictIdx < 0) evictIdx = 0;
+                IntPtr evict = _snapOrder[evictIdx];
+                _snapOrder.RemoveAt(evictIdx);
                 _snaps.Remove(evict);
             }
         }
@@ -683,31 +1031,42 @@ namespace AvoraIslandLite
             return true;
         }
 
-        private void SuppressHookFor(IntPtr hwnd, int ms)
+        private void SuppressEvent(Dictionary<IntPtr, long> dict, IntPtr hwnd, int ms)
         {
             long now;
             Native.QueryPerformanceCounter(out now);
-            _suppressHookHwnd = hwnd;
-            _suppressHookUntilQpc = now + (_qpcFreq * ms / 1000);
+            dict[hwnd] = now + (_qpcFreq * ms / 1000);
         }
 
-        private bool IsHookSuppressed(IntPtr hwnd)
+        private static void ClearEventSuppression(Dictionary<IntPtr, long> dict, IntPtr hwnd)
         {
-            if (hwnd != _suppressHookHwnd) return false;
+            dict.Remove(hwnd);
+        }
+
+        private static bool IsEventSuppressed(Dictionary<IntPtr, long> dict, IntPtr hwnd)
+        {
+            long until;
+            if (!dict.TryGetValue(hwnd, out until)) return false;
             long now;
             Native.QueryPerformanceCounter(out now);
-            return now <= _suppressHookUntilQpc;
+            if (now <= until) return true;
+            dict.Remove(hwnd);
+            return false;
         }
 
         private void OnWinEvent(IntPtr hHook, uint evType, IntPtr hwnd, int idObj, int idChild, uint thr, uint time)
         {
             if (_mode == MinimizeAnimMode.Off || idObj != 0 || hwnd == IntPtr.Zero || hwnd == _hwndOverlay) return;
-            if (IsHookSuppressed(hwnd)) return;
             try
             {
                 if (evType == Native.EVENT_SYSTEM_MINIMIZESTART)
                 {
+                    if (IsEventSuppressed(_suppressMinUntil, hwnd)) return;
+                    if (!IsExternalAppWindow(hwnd)) return;
+                    ClearEventSuppression(_suppressResUntil, hwnd);
+                    SuppressEvent(_suppressLocUntil, hwnd, 500);
                     SuppressWindowDwmTransition(hwnd);
+
                     Rectangle rc;
                     int sw = 0, sh = 0;
                     int[] px = null;
@@ -716,8 +1075,9 @@ namespace AvoraIslandLite
 
                     if (!Native.IsIconic(hwnd) && TryGetVisualBounds(hwnd, out rc))
                     {
-                        // Prefer a fresh pre-captured snapshot immediately (0ms!) to beat DWM's minimize transition
-                        if (hasCached && Math.Abs(cached.Rect.Width - rc.Width) <= 8 && Math.Abs(cached.Rect.Height - rc.Height) <= 8)
+                        // Prefer a fresh pre-captured snapshot (0ms!) to beat DWM's minimize transition
+                        if (hasCached && !cached.IsStale && HasFreshSnap(hwnd, 2500) &&
+                            Math.Abs(cached.Rect.Width - rc.Width) <= 8 && Math.Abs(cached.Rect.Height - rc.Height) <= 8)
                         {
                             px = cached.Pixels;
                             sw = cached.W;
@@ -725,13 +1085,42 @@ namespace AvoraIslandLite
                         }
                         else
                         {
-                            px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, out sw, out sh);
-                            if (px != null) CachePixels(hwnd, px, sw, sh, rc);
+                            px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, true, out sw, out sh);
+                            if (px != null)
+                            {
+                                // Never overwrite a good cached snapshot with a transient black-client frame!
+                                if (hasCached && !HasValidInteriorPixels(px, sw, sh) && HasValidInteriorPixels(cached.Pixels, cached.W, cached.H))
+                                {
+                                    px = cached.Pixels; sw = cached.W; sh = cached.H;
+                                }
+                                else
+                                {
+                                    CachePixels(hwnd, px, sw, sh, rc);
+                                }
+                            }
                         }
+                        _lastBounds[hwnd] = rc;
+                        bool z = Native.IsZoomed(hwnd);
+                        _zoomState[hwnd] = z;
+                        if (!z) _normalRects[hwnd] = rc;
                     }
                     else
                     {
+                        // Windows 11 sometimes sets IsIconic=true before firing EVENT_SYSTEM_MINIMIZESTART:
+                        // try reading placement rect + live PrintWindow before falling back to cache!
                         rc = Rectangle.Empty;
+                        var wp = new Native.WINDOWPLACEMENT();
+                        wp.length = (uint)Marshal.SizeOf(typeof(Native.WINDOWPLACEMENT));
+                        if (Native.GetWindowPlacement(hwnd, ref wp))
+                        {
+                            var nr = wp.rcNormalPosition;
+                            rc = new Rectangle(nr.Left, nr.Top, nr.Right - nr.Left, nr.Bottom - nr.Top);
+                        }
+                        if (!hasCached && rc.Width >= 120 && rc.Height >= 80)
+                        {
+                            px = CaptureWindowPixels(hwnd, rc.Left, rc.Top, rc.Width, rc.Height, 1080, false, out sw, out sh);
+                            if (px != null) CachePixels(hwnd, px, sw, sh, rc);
+                        }
                     }
 
                     if (px == null)
@@ -755,27 +1144,72 @@ namespace AvoraIslandLite
                     }
 
                     Point tgt = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(rc);
-                    QueueOrPlay(px, sw, sh, rc, tgt, false, 0, null, 1f);
+                    QueueOrPlay(px, sw, sh, rc, Rectangle.Empty, tgt, false, false, 0, null, 1f, null);
                 }
                 else if (evType == Native.EVENT_SYSTEM_MINIMIZEEND)
                 {
-                    CachedWinSnap cached;
-                    if (!_snaps.TryGetValue(hwnd, out cached) || cached == null || cached.Pixels == null) return;
+                    if (IsEventSuppressed(_suppressResUntil, hwnd)) return;
+                    if (!IsExternalAppWindow(hwnd)) return;
+                    ClearEventSuppression(_suppressMinUntil, hwnd);
+                    SuppressEvent(_suppressLocUntil, hwnd, 700);
                     SuppressWindowDwmTransition(hwnd);
-                    Rectangle dest;
-                    if (!TryGetVisualBounds(hwnd, out dest)) dest = cached.Rect;
-                    _snaps.Remove(hwnd);
-                    _snapOrder.Remove(hwnd);
-                    Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(dest);
-                    bool hideExternal = IsCapturableAppWindow(hwnd);
+
+                    bool hideExternal = IsExternalAppWindow(hwnd);
                     IntPtr restoreHwnd = hwnd;
                     if (hideExternal) HideWindowFully(restoreHwnd);
+
+                    Rectangle dest;
+                    if (!TryGetVisualBounds(hwnd, out dest)) dest = Rectangle.Empty;
+
+                    CachedWinSnap cached;
+                    bool hasCached = _snaps.TryGetValue(hwnd, out cached) && cached != null && cached.Pixels != null;
+                    int[] px = null;
+                    int sw = 0, sh = 0;
+
+                    if (hasCached)
+                    {
+                        px = cached.Pixels;
+                        sw = cached.W;
+                        sh = cached.H;
+                        cached.IsStale = true;
+                        if (dest.Width < 120 || dest.Height < 80) dest = cached.Rect;
+                    }
+                    else
+                    {
+                        // Uncached restore (e.g., window minimized before Avora launched, or evicted):
+                        // wait up to 3 DWM frames and capture the freshly restored window while hidden!
+                        for (int attempt = 0; attempt < 3 && px == null; attempt++)
+                        {
+                            if (dest.Width < 120 || dest.Height < 80)
+                                TryGetVisualBounds(hwnd, out dest);
+                            if (dest.Width >= 120 && dest.Height >= 80)
+                                px = CaptureWindowPixels(hwnd, dest.Left, dest.Top, dest.Width, dest.Height, 1080, false, out sw, out sh);
+                            if (px == null) Native.DwmFlush();
+                        }
+                        if (px != null) CachePixels(hwnd, px, sw, sh, dest);
+                    }
+
+                    if (px == null || dest.Width < 120 || dest.Height < 80)
+                    {
+                        RestoreWindowFully(restoreHwnd);
+                        return;
+                    }
+
+                    _lastBounds[hwnd] = dest;
+                    bool z = Native.IsZoomed(hwnd);
+                    _zoomState[hwnd] = z;
+                    if (!z) _normalRects[hwnd] = dest;
+
+                    Point src = _targetLocator != null ? _targetLocator(hwnd) : DefaultTargetForRect(dest);
                     QueueOrPlay(
-                        cached.Pixels, cached.W, cached.H, dest, src, true, 0,
+                        px, sw, sh, dest, Rectangle.Empty, src, true, false, 0,
                         delegate { RestoreWindowFully(restoreHwnd); }, 0.90f, null);
                 }
             }
-            catch { }
+            catch
+            {
+                RestoreWindowFully(hwnd);
+            }
         }
 
         private static Point DefaultTargetForRect(Rectangle winRect)
@@ -791,44 +1225,338 @@ namespace AvoraIslandLite
             return new Point(wa.Left + (wa.Right - wa.Left) / 2, wa.Bottom - 24);
         }
 
-        private static int[] CaptureWindowPixels(IntPtr hwnd, int x, int y, int w, int h, int maxW, out int outW, out int outH)
+        private static bool HasValidInteriorPixels(int[] buf, int w, int h)
+        {
+            if (buf == null || buf.Length == 0 || w < 32 || h < 32) return false;
+            int nonBlack = 0;
+            for (int sy = 0; sy < 5; sy++)
+            {
+                int py = (h * (25 + sy * 15)) / 100;
+                if (py >= h) py = h - 1;
+                int row = py * w;
+                for (int sx = 0; sx < 5; sx++)
+                {
+                    int px = (w * (15 + sx * 17)) / 100;
+                    if (px >= w) px = w - 1;
+                    int c = buf[row + px];
+                    if ((c & 0x00FFFFFF) != 0) { nonBlack++; if (nonBlack >= 2) return true; }
+                }
+            }
+            return false;
+        }
+
+        private static bool IsPureBlackOrZero(int argb)
+        {
+            return (argb & 0xFF000000) == 0 || (argb & 0x00FFFFFF) == 0;
+        }
+
+        private static unsafe void DetectDrawnAndTrimBorder(Bitmap full, int capW, int capH, int defX, int defY, int defW, int defH, bool isZoomed, out int rx, out int ry, out int rw, out int rh, out bool isBlank, out bool isClientBlack)
+        {
+            rx = defX; ry = defY; rw = defW; rh = defH;
+            isBlank = true;
+            isClientBlack = true;
+            var bd = full.LockBits(new Rectangle(0, 0, capW, capH), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            try
+            {
+                int stride4 = bd.Stride / 4;
+                int* baseP = (int*)bd.Scan0.ToPointer();
+
+                // 1) Detect actual drawn right/bottom extent (handles cross-DPI PrintWindow on 125%/150%/200% displays
+                //    where logical-sized pixels sit in the top-left of a physical-sized bitmap!)
+                int drawnR = -1;
+                int[] probeYs = new int[] { Math.Min(capH - 1, 16), capH / 4, capH / 2, (capH * 3) / 4 };
+                for (int i = 0; i < probeYs.Length; i++)
+                {
+                    int* row = baseP + probeYs[i] * stride4;
+                    for (int x = capW - 1; x > drawnR; x--)
+                    {
+                        if (row[x] != 0) { drawnR = x; break; }
+                    }
+                }
+                int drawnB = -1;
+                int maxProbeX = drawnR >= 100 ? drawnR : capW - 1;
+                int[] probeXs = new int[] { Math.Max(0, maxProbeX / 4), Math.Max(0, maxProbeX / 2), Math.Max(0, (maxProbeX * 3) / 4) };
+                for (int i = 0; i < probeXs.Length; i++)
+                {
+                    int px = probeXs[i];
+                    for (int y = capH - 1; y > drawnB; y--)
+                    {
+                        if (baseP[y * stride4 + px] != 0) { drawnB = y; break; }
+                    }
+                }
+
+                if (drawnR < 32 || drawnB < 32) return;
+                isBlank = false;
+
+                // Use detected logical sub-rect if significantly smaller than capW x capH (cross-DPI)
+                if (drawnR < capW - 24 || drawnB < capH - 24)
+                {
+                    rx = 0; ry = 0;
+                    rw = drawnR + 1;
+                    rh = drawnB + 1;
+                }
+
+                // 2) Trim uniform pure-black / transparent outer Win11 resize border (up to 14px),
+                //    but ONLY if pixels just inside are non-black so OLED #000000 apps are never clipped!
+                int maxTrim = Math.Min(14, Math.Min(rw, rh) / 6);
+                int l = rx, r = rx + rw - 1, t = ry, b = ry + rh - 1;
+
+                // Check interior non-blackness
+                int nonBlackHits = 0;
+                for (int sy = 0; sy < 5; sy++)
+                {
+                    int py = t + ((b - t) * (25 + sy * 15)) / 100;
+                    int* row = baseP + py * stride4;
+                    for (int sx = 0; sx < 5; sx++)
+                    {
+                        int px = l + ((r - l) * (15 + sx * 17)) / 100;
+                        if (!IsPureBlackOrZero(row[px])) nonBlackHits++;
+                    }
+                }
+                isClientBlack = (nonBlackHits < 2);
+
+                if (!isClientBlack && maxTrim > 0)
+                {
+                    // Trim left if col is all pure-black/transparent AND interior col (l + maxTrim) has color
+                    int checkMidR = Math.Min(r, l + maxTrim + 2);
+                    bool leftInnerLit = false;
+                    for (int k = 1; k <= 6; k++)
+                    {
+                        int py = t + ((b - t) * k) / 7;
+                        if (!IsPureBlackOrZero(baseP[py * stride4 + checkMidR])) { leftInnerLit = true; break; }
+                    }
+                    if (leftInnerLit)
+                    {
+                        for (int step = 0; step < maxTrim; step++)
+                        {
+                            bool allBlk = true;
+                            for (int k = 1; k <= 7; k++)
+                            {
+                                int py = t + ((b - t) * k) / 8;
+                                if (!IsPureBlackOrZero(baseP[py * stride4 + l])) { allBlk = false; break; }
+                            }
+                            if (allBlk) l++; else break;
+                        }
+                    }
+
+                    // Trim right
+                    int checkMidL = Math.Max(l, r - maxTrim - 2);
+                    bool rightInnerLit = false;
+                    for (int k = 1; k <= 6; k++)
+                    {
+                        int py = t + ((b - t) * k) / 7;
+                        if (!IsPureBlackOrZero(baseP[py * stride4 + checkMidL])) { rightInnerLit = true; break; }
+                    }
+                    if (rightInnerLit)
+                    {
+                        for (int step = 0; step < maxTrim; step++)
+                        {
+                            bool allBlk = true;
+                            for (int k = 1; k <= 7; k++)
+                            {
+                                int py = t + ((b - t) * k) / 8;
+                                if (!IsPureBlackOrZero(baseP[py * stride4 + r])) { allBlk = false; break; }
+                            }
+                            if (allBlk) r--; else break;
+                        }
+                    }
+
+                    // Trim bottom
+                    int checkMidT = Math.Max(t, b - maxTrim - 2);
+                    bool botInnerLit = false;
+                    for (int k = 1; k <= 6; k++)
+                    {
+                        int px = l + ((r - l) * k) / 7;
+                        if (!IsPureBlackOrZero(baseP[checkMidT * stride4 + px])) { botInnerLit = true; break; }
+                    }
+                    if (botInnerLit)
+                    {
+                        for (int step = 0; step < maxTrim; step++)
+                        {
+                            bool allBlk = true;
+                            for (int k = 1; k <= 7; k++)
+                            {
+                                int px = l + ((r - l) * k) / 8;
+                                if (!IsPureBlackOrZero(baseP[b * stride4 + px])) { allBlk = false; break; }
+                            }
+                            if (allBlk) b--; else break;
+                        }
+                    }
+
+                    // Trim top (only if outer top border is pure black/transparent — typical on maximized Win11 frames!)
+                    int checkMidB = Math.Min(b, t + maxTrim + 2);
+                    bool topInnerLit = false;
+                    for (int k = 1; k <= 6; k++)
+                    {
+                        int px = l + ((r - l) * k) / 7;
+                        if (!IsPureBlackOrZero(baseP[checkMidB * stride4 + px])) { topInnerLit = true; break; }
+                    }
+                    if (topInnerLit && (isZoomed || IsPureBlackOrZero(baseP[t * stride4 + (l + r) / 2])))
+                    {
+                        for (int step = 0; step < maxTrim; step++)
+                        {
+                            bool allBlk = true;
+                            for (int k = 1; k <= 7; k++)
+                            {
+                                int px = l + ((r - l) * k) / 8;
+                                if (!IsPureBlackOrZero(baseP[t * stride4 + px])) { allBlk = false; break; }
+                            }
+                            if (allBlk) t++; else break;
+                        }
+                    }
+                }
+
+                if (r - l + 1 >= 32 && b - t + 1 >= 32)
+                {
+                    rx = l; ry = t; rw = r - l + 1; rh = b - t + 1;
+                }
+            }
+            finally { full.UnlockBits(bd); }
+        }
+
+        private static int[] CaptureWindowPixels(IntPtr hwnd, int x, int y, int w, int h, int maxW, bool allowScreenFallback, out int outW, out int outH)
         {
             outW = 0; outH = 0;
+            if (hwnd == IntPtr.Zero || w < 32 || h < 32 || w > 4096 || h > 2560) return null;
             int cw = Math.Min(w, maxW);
             int ch = Math.Max(1, (int)Math.Round(h * (cw / (double)w)));
-            var full = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
-            bool ok = false;
-            using (var g = Graphics.FromImage(full))
+
+            Native.RECT wr;
+            int capW = w, capH = h, cropX = 0, cropY = 0, cropW = w, cropH = h;
+            bool isZoomed = Native.IsZoomed(hwnd);
+            if (Native.GetWindowRect(hwnd, out wr))
             {
-                IntPtr hdc = g.GetHdc();
-                try { ok = Native.PrintWindow(hwnd, hdc, Native.PW_RENDERFULLCONTENT); }
-                finally { g.ReleaseHdc(hdc); }
+                int rw = wr.Right - wr.Left;
+                int rh = wr.Bottom - wr.Top;
+                if (rw >= 32 && rh >= 32 && rw <= 4200 && rh <= 2700)
+                {
+                    capW = rw;
+                    capH = rh;
+                    int ox = x - wr.Left;
+                    int oy = y - wr.Top;
+                    if (ox >= 0 && ox < capW - 16) cropX = ox;
+                    if (oy >= 0 && oy < capH - 16) cropY = oy;
+                    cropW = Math.Max(16, Math.Min(capW - cropX, w));
+                    cropH = Math.Max(16, Math.Min(capH - cropY, h));
+                }
             }
-            if (!ok)
+
+            var full = new Bitmap(capW, capH, PixelFormat.Format32bppPArgb);
+            int[] blackFallbackPx = null;
+            int blackFallbackW = 0, blackFallbackH = 0;
+            try
             {
+                // Strategy 1: PrintWindow(PW_RENDERFULLCONTENT) — works for DWM/WPF/WinUI/Chromium
+                // Strategy 2: PrintWindow(0) — works for legacy Win32/GDI apps
+                // Strategy 3: GetWindowDC + BitBlt — visible foreground windows only
+                int maxStrat = (allowScreenFallback && !Native.IsIconic(hwnd)) ? 3 : 2;
+                for (int strat = 1; strat <= maxStrat; strat++)
+                {
+                    if (!TryPrintOrBlt(hwnd, full, capW, capH, strat)) continue;
+                    int rx, ry, rw, rh;
+                    bool isBlank, isClientBlack;
+                    DetectDrawnAndTrimBorder(full, capW, capH, cropX, cropY, cropW, cropH, isZoomed, out rx, out ry, out rw, out rh, out isBlank, out isClientBlack);
+                    if (isBlank) continue;
+                    int[] extracted = ScaleCropped(full, rx, ry, rw, rh, cw, ch, out outW, out outH);
+                    if (!isClientBlack) return extracted;
+                    if (blackFallbackPx == null)
+                    {
+                        blackFallbackPx = extracted;
+                        blackFallbackW = outW;
+                        blackFallbackH = outH;
+                    }
+                    outW = 0; outH = 0;
+                }
+
+                // Strategy 4: CopyFromScreen — only when caller allows (visible non-hidden, non-iconic window)
+                if (allowScreenFallback && !Native.IsIconic(hwnd) && x > -16000 && y > -16000)
+                {
+                    try
+                    {
+                        using (var screenBmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
+                        {
+                            using (var g = Graphics.FromImage(screenBmp))
+                                g.CopyFromScreen(x, y, 0, 0, new Size(w, h));
+                            int rx, ry, rw, rh;
+                            bool isBlank, isClientBlack;
+                            DetectDrawnAndTrimBorder(screenBmp, w, h, 0, 0, w, h, isZoomed, out rx, out ry, out rw, out rh, out isBlank, out isClientBlack);
+                            if (!isBlank && !isClientBlack)
+                                return ScaleCropped(screenBmp, rx, ry, rw, rh, cw, ch, out outW, out outH);
+                        }
+                    }
+                    catch { }
+                }
+
+                // Final fallback: genuinely pure-black OLED window
+                if (blackFallbackPx != null)
+                {
+                    outW = blackFallbackW;
+                    outH = blackFallbackH;
+                    return blackFallbackPx;
+                }
+                return null;
+            }
+            finally
+            {
+                full.Dispose();
+            }
+        }
+
+        private static bool TryPrintOrBlt(IntPtr hwnd, Bitmap target, int w, int h, int strategy)
+        {
+            using (var g = Graphics.FromImage(target))
+            {
+                g.Clear(Color.Transparent);
+                IntPtr hdc = g.GetHdc();
                 try
                 {
-                    using (var g = Graphics.FromImage(full))
-                        g.CopyFromScreen(x, y, 0, 0, new Size(w, h));
+                    if (strategy == 1)
+                        return Native.PrintWindow(hwnd, hdc, Native.PW_RENDERFULLCONTENT);
+                    if (strategy == 2)
+                        return Native.PrintWindow(hwnd, hdc, 0);
+                    IntPtr wdc = Native.GetWindowDC(hwnd);
+                    if (wdc == IntPtr.Zero) return false;
+                    try { return Native.BitBlt(hdc, 0, 0, w, h, wdc, 0, 0, Native.SRCCOPY); }
+                    finally { Native.ReleaseDC(hwnd, wdc); }
                 }
-                catch { full.Dispose(); return null; }
+                finally { g.ReleaseHdc(hdc); }
             }
-            if (cw == w && ch == h)
+        }
+
+        private static int[] ScaleCropped(Bitmap full, int cropX, int cropY, int cropW, int cropH, int cw, int ch, out int outW, out int outH)
+        {
+            if (cw == cropW && ch == cropH && cropX == 0 && cropY == 0 && cropW == full.Width && cropH == full.Height)
             {
                 int[] px = ExtractPixelsFromBitmap(full, out outW, out outH);
-                full.Dispose();
+                EnsureOpaqueIfAlphaLost(px, outW, outH);
                 return px;
             }
-            var scaled = new Bitmap(cw, ch, PixelFormat.Format32bppPArgb);
-            using (var gs = Graphics.FromImage(scaled))
+
+            using (var scaled = new Bitmap(cw, ch, PixelFormat.Format32bppPArgb))
             {
-                gs.InterpolationMode = InterpolationMode.Bilinear;
-                gs.DrawImage(full, 0, 0, cw, ch);
+                using (var gs = Graphics.FromImage(scaled))
+                {
+                    gs.InterpolationMode = InterpolationMode.Bilinear;
+                    gs.DrawImage(full, new Rectangle(0, 0, cw, ch), new Rectangle(cropX, cropY, cropW, cropH), GraphicsUnit.Pixel);
+                }
+                int[] spx = ExtractPixelsFromBitmap(scaled, out outW, out outH);
+                EnsureOpaqueIfAlphaLost(spx, outW, outH);
+                return spx;
             }
-            full.Dispose();
-            int[] spx = ExtractPixelsFromBitmap(scaled, out outW, out outH);
-            scaled.Dispose();
-            return spx;
+        }
+
+        private static void EnsureOpaqueIfAlphaLost(int[] buf, int w, int h)
+        {
+            if (buf == null || buf.Length == 0 || w < 8 || h < 8) return;
+            // Guard against legacy Win32 apps whose PrintWindow/BitBlt writes A=0 across opaque pixels
+            int c1 = buf[(h / 2) * w + (w / 2)];
+            int c2 = buf[(h / 3) * w + (w / 3)];
+            int c3 = buf[(h * 2 / 3) * w + (w * 2 / 3)];
+            if (((c1 | c2 | c3) & unchecked((int)0xFF000000)) == 0)
+            {
+                for (int i = 0; i < buf.Length; i++)
+                    buf[i] |= unchecked((int)0xFF000000);
+            }
         }
 
         private static int[] ExtractPixelsFromBitmap(Bitmap snap, out int w, out int h)
@@ -848,16 +1576,6 @@ namespace AvoraIslandLite
                 }
             }
             finally { snap.UnlockBits(bd); }
-
-            // Guard against legacy Win32 apps whose PrintWindow writes A=0 across opaque pixels
-            int c1 = buf[(h / 2) * w + (w / 2)];
-            int c2 = buf[(h / 3) * w + (w / 3)];
-            int c3 = buf[(h * 2 / 3) * w + (w * 2 / 3)];
-            if (((c1 | c2 | c3) & unchecked((int)0xFF000000)) == 0)
-            {
-                for (int i = 0; i < buf.Length; i++)
-                    buf[i] |= unchecked((int)0xFF000000);
-            }
             return buf;
         }
 
@@ -942,20 +1660,27 @@ namespace AvoraIslandLite
             _boxW = 0; _boxH = 0;
         }
 
-        private void QueueOrPlay(int[] src, int sw, int sh, Rectangle winRect, Point targetPt, bool isRestore, int durOverride, Action endCallback, float cbThreshold, Action afterFrame0Shown = null)
+        private void QueueOrPlay(int[] src, int sw, int sh, Rectangle winRect, Rectangle endRect, Point targetPt, bool isRestore, bool isZoomMorph, int durOverride, Action endCallback, float cbThreshold, Action afterFrame0Shown = null)
         {
             if (_inLoop)
             {
-                // Seamless non-recursive restart if a second window minimizes mid-animation!
+                // Seamless non-recursive restart if a second window animates mid-flight!
+                // Never drop a displaced pending callback (could leave a window LWA_ALPHA=0 invisible!)
+                if (_restartRequested && _nextCallback != null)
+                {
+                    var displaced = _nextCallback;
+                    _nextCallback = null;
+                    try { displaced(); } catch { }
+                }
                 _nextSrc = src; _nextSrcW = sw; _nextSrcH = sh;
-                _nextWinRect = winRect; _nextTargetPt = targetPt;
-                _nextIsRestore = isRestore; _nextDurOverride = durOverride;
+                _nextWinRect = winRect; _nextEndRect = endRect; _nextTargetPt = targetPt;
+                _nextIsRestore = isRestore; _nextIsZoomMorph = isZoomMorph; _nextDurOverride = durOverride;
                 _nextCallback = endCallback; _nextCbThreshold = cbThreshold;
                 _restartRequested = true;
                 if (afterFrame0Shown != null) { try { afterFrame0Shown(); } catch { } }
                 return;
             }
-            SetupAnimation(src, sw, sh, winRect, targetPt, isRestore, durOverride, endCallback, cbThreshold);
+            SetupAnimation(src, sw, sh, winRect, endRect, targetPt, isRestore, isZoomMorph, durOverride, endCallback, cbThreshold);
             if (afterFrame0Shown != null)
             {
                 Native.DwmFlush();
@@ -964,7 +1689,7 @@ namespace AvoraIslandLite
             RunVsyncLoop();
         }
 
-        private void SetupAnimation(int[] src, int sw, int sh, Rectangle winRect, Point targetPt, bool isRestore, int durOverride, Action endCallback, float cbThreshold)
+        private void SetupAnimation(int[] src, int sw, int sh, Rectangle winRect, Rectangle endRect, Point targetPt, bool isRestore, bool isZoomMorph, int durOverride, Action endCallback, float cbThreshold)
         {
             EnsureWindow();
             EnsurePinnedUlw();
@@ -973,9 +1698,11 @@ namespace AvoraIslandLite
             _srcW = sw;
             _srcH = sh;
             _startRect = winRect;
+            _endRect = endRect;
             _targetPt = targetPt;
             _targetAbove = targetPt.Y < (winRect.Top + winRect.Height * 0.5f);
             _isRestore = isRestore;
+            _isZoomMorph = isZoomMorph;
             _tempDurationOverride = durOverride;
             _pendingCallback = endCallback;
             _callbackFired = false;
@@ -983,10 +1710,21 @@ namespace AvoraIslandLite
             _stopRequested = false;
 
             const int pad = 16;
-            int minX = Math.Min(winRect.Left, targetPt.X - 48) - pad;
-            int minY = Math.Min(winRect.Top, targetPt.Y - 12) - pad;
-            int maxX = Math.Max(winRect.Right, targetPt.X + 48) + pad;
-            int maxY = Math.Max(winRect.Bottom, targetPt.Y + 12) + pad;
+            int minX, minY, maxX, maxY;
+            if (isZoomMorph)
+            {
+                minX = Math.Min(winRect.Left, endRect.Left) - pad;
+                minY = Math.Min(winRect.Top, endRect.Top) - pad;
+                maxX = Math.Max(winRect.Right, endRect.Right) + pad;
+                maxY = Math.Max(winRect.Bottom, endRect.Bottom) + pad;
+            }
+            else
+            {
+                minX = Math.Min(winRect.Left, targetPt.X - 48) - pad;
+                minY = Math.Min(winRect.Top, targetPt.Y - 12) - pad;
+                maxX = Math.Max(winRect.Right, targetPt.X + 48) + pad;
+                maxY = Math.Max(winRect.Bottom, targetPt.Y + 12) + pad;
+            }
             _boxX = minX;
             _boxY = minY;
             EnsureDib(Math.Min(3840, maxX - minX), Math.Min(2160, maxY - minY));
@@ -1024,7 +1762,7 @@ namespace AvoraIslandLite
                     {
                         _restartRequested = false;
                         FirePendingCallbackIfNeeded();
-                        SetupAnimation(_nextSrc, _nextSrcW, _nextSrcH, _nextWinRect, _nextTargetPt, _nextIsRestore, _nextDurOverride, _nextCallback, _nextCbThreshold);
+                        SetupAnimation(_nextSrc, _nextSrcW, _nextSrcH, _nextWinRect, _nextEndRect, _nextTargetPt, _nextIsRestore, _nextIsZoomMorph, _nextDurOverride, _nextCallback, _nextCbThreshold);
                         _nextSrc = null; _nextCallback = null;
                         Native.DwmFlush();
                         Native.QueryPerformanceCounter(out _startQpc);
@@ -1121,13 +1859,23 @@ namespace AvoraIslandLite
             uint aScale = effT > 0.88f ? (uint)(Math.Max(0.45f, 1f - (effT - 0.88f) / 0.12f * 0.55f) * 256f + 0.5f) : 256u;
 
             float yTop, yBot;
-            bool genie = (_mode != MinimizeAnimMode.Scale);
+            bool genie = (!_isZoomMorph && _mode != MinimizeAnimMode.Scale);
             float formT = 1f;
             float funnelStart = _targetAbove ? winB : winT;
             float funnelSpan = _targetAbove ? Math.Max(20f, winB - ty) : Math.Max(20f, ty - winT);
             float invFunnelSpan = 1f / funnelSpan;
 
-            if (!genie)
+            if (_isZoomMorph)
+            {
+                float p = SmootherStep(rawT);
+                winL = Lerp(_startRect.Left - _boxX, _endRect.Left - _boxX, p);
+                winR = Lerp(_startRect.Right - _boxX, _endRect.Right - _boxX, p);
+                yTop = Lerp(_startRect.Top - _boxY, _endRect.Top - _boxY, p);
+                yBot = Lerp(_startRect.Bottom - _boxY, _endRect.Bottom - _boxY, p);
+                formT = 0f;
+                aScale = 256u;
+            }
+            else if (!genie)
             {
                 float p = SmootherStep(effT);
                 float s = 1f - p * 0.90f;
