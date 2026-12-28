@@ -429,7 +429,7 @@
   .rail button { padding: 6px 10px; border-radius: 8px; transition: background .2s, color .2s; }
   .rail button:hover { background: #ffffff1a; color: #fff; }
   .rail .line { position: relative; height: 2px; background: #ffffff2e; border-radius: 99px; overflow: hidden; }
-  .rail .line i { display: block; height: 100%; background: #f5f2e8; width: 14.28%; transition: width .5s var(--ease); }
+  .rail .line i { display: block; height: 100%; background: #f5f2e8; width: 12.5%; transition: width .5s var(--ease); }
   .rail-count { font-size: 11px; color: #f0ede299; }
 
   /* THE PARTS SWITCHER */
@@ -697,12 +697,12 @@
     .jump-btn { font-size: 10px; }
     .nav-cta { padding: 0 10px; height: 34px; font-size: 10px; gap: 5px; }
     .hero-reel { height: 344px; }
-    .reel-frame { padding: 14px 12px 78px; gap: 10px; }
+    .reel-frame { padding: 14px 12px 86px; gap: 10px; }
     .reel-island-top { width: 90%; border-radius: 10px; }
     .reel-card { max-width: 94%; max-height: 76%; border-radius: 12px; }
     .reel-desktop .reel-card { max-height: 62%; }
-    .reel-bar { display: grid; grid-template-columns: repeat(3, 1fr); left: 10px; right: 10px; bottom: 10px; gap: 5px; }
-    .reel-bar button { padding: 6px 6px; font-size: 9.5px; text-align: center; white-space: nowrap; }
+    .reel-bar { display: flex; flex-wrap: wrap; justify-content: center; left: 10px; right: 10px; bottom: 10px; gap: 5px; }
+    .reel-bar button { padding: 5px 9px; font-size: 9.5px; text-align: center; white-space: nowrap; }
     .mark { font-size: clamp(64px, 23vw, 130px); }
   }
   @media (prefers-reduced-motion: reduce) {
