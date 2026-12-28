@@ -8,10 +8,55 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+#if !AVORA_HOSTED
 using System.Web.Script.Serialization;
+#else
+using System.Text.Json;
+#endif
 
 namespace AvoraIslandLite
 {
+#if AVORA_HOSTED
+    internal sealed class JavaScriptSerializer
+    {
+        public object DeserializeObject(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            using (var doc = JsonDocument.Parse(json))
+            {
+                return ConvertElement(doc.RootElement);
+            }
+        }
+
+        private static object ConvertElement(JsonElement el)
+        {
+            switch (el.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    var d = new Dictionary<string, object>();
+                    foreach (var p in el.EnumerateObject())
+                        d[p.Name] = ConvertElement(p.Value);
+                    return d;
+                case JsonValueKind.Array:
+                    var list = new List<object>();
+                    foreach (var item in el.EnumerateArray())
+                        list.Add(ConvertElement(item));
+                    return list.ToArray();
+                case JsonValueKind.String:
+                    return el.GetString();
+                case JsonValueKind.Number:
+                    if (el.TryGetInt64(out long l)) return l;
+                    return el.GetDouble();
+                case JsonValueKind.True:
+                    return true;
+                case JsonValueKind.False:
+                    return false;
+                default:
+                    return null;
+            }
+        }
+    }
+#endif
     internal enum IslandThemeId
     {
         Obsidian,
@@ -386,6 +431,7 @@ namespace AvoraIslandLite
         public bool EnableAltTabAnim = true;
         public bool EnableDesktopAnim = true;
         public int SwitcherDurationMs = 260;
+        public bool EmbeddedIslandMode = false;
         public List<TaskEntry> Tasks = new List<TaskEntry>();
         public List<string> FileTray = new List<string>();
 
@@ -483,6 +529,7 @@ namespace AvoraIslandLite
                             int sm;
                             if (int.TryParse(v, out sm)) s.SwitcherDurationMs = Math.Max(140, Math.Min(600, sm));
                             break;
+                        case "embedded_island": s.EmbeddedIslandMode = v == "1"; break;
                         case "task":
                             if (v.Length > 2 && s.Tasks.Count < 16)
                                 s.Tasks.Add(new TaskEntry { Done = v.StartsWith("1|"), Text = v.Substring(2) });
@@ -545,6 +592,7 @@ namespace AvoraIslandLite
                 sb.AppendLine("alttab_anim=" + (EnableAltTabAnim ? "1" : "0"));
                 sb.AppendLine("desktop_anim=" + (EnableDesktopAnim ? "1" : "0"));
                 sb.AppendLine("switcher_ms=" + SwitcherDurationMs);
+                sb.AppendLine("embedded_island=" + (EmbeddedIslandMode ? "1" : "0"));
                 foreach (var tk in Tasks) sb.AppendLine("task=" + (tk.Done ? "1|" : "0|") + tk.Text);
                 foreach (var f in FileTray) sb.AppendLine("file=" + f);
                 File.WriteAllText(SettingsPath, sb.ToString(), Encoding.UTF8);

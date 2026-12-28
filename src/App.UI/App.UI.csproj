@@ -19,11 +19,24 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);AVORA_HOSTED</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\AvoraIslandLite\NativeInterop.cs" Link="EmbeddedIsland\NativeInterop.cs" />
+    <Compile Include="..\AvoraIslandLite\ThemesAndState.cs" Link="EmbeddedIsland\ThemesAndState.cs" />
+    <Compile Include="..\AvoraIslandLite\IslandRenderers.cs" Link="EmbeddedIsland\IslandRenderers.cs" />
+    <Compile Include="..\AvoraIslandLite\DrapeoRenderers.cs" Link="EmbeddedIsland\DrapeoRenderers.cs" />
+    <Compile Include="..\AvoraIslandLite\TaskbarAndGenie.cs" Link="EmbeddedIsland\TaskbarAndGenie.cs" />
+    <Compile Include="..\AvoraIslandLite\Switchers.cs" Link="EmbeddedIsland\Switchers.cs" />
+    <Compile Include="..\AvoraIslandLite\AvoraIslandApp.cs" Link="EmbeddedIsland\AvoraIslandApp.cs" />
   </ItemGroup>
 
   <ItemGroup>

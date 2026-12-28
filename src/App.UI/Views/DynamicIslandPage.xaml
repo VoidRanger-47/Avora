@@ -115,7 +115,7 @@
 
                     <Border Height="1" Background="{ThemeResource StudioCardBorderBrush}" Opacity="0.6" />
 
-                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="20">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="18">
                         <ToggleSwitch
                             x:Name="AltTabAnimToggle"
                             Header="Animated Alt+Tab"
@@ -131,7 +131,15 @@
                             OffContent="Off"
                             IsOn="True"
                             Toggled="LiteSwitcherSetting_Changed" />
-                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ToggleSwitch
+                            x:Name="BuiltInEngineToggle"
+                            Grid.Column="2"
+                            Header="Built-in Engine (1 EXE)"
+                            OnContent="In Avora"
+                            OffContent="Separate"
+                            ToolTipService.ToolTip="On: runs all island, taskbar, Quick Settings &amp; switcher features inside Avora.exe. Off: runs AvoraIsland.exe separately for &lt;20 MB idle RAM."
+                            Toggled="BuiltInEngineToggle_Toggled" />
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button CornerRadius="8" Padding="12,6" Content="Preview Alt+Tab" Click="PreviewAltTab_Click" />
                             <Button CornerRadius="8" Padding="12,6" Content="Preview Desktop" Click="PreviewDesktop_Click" />
                         </StackPanel>

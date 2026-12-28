@@ -19,8 +19,15 @@ namespace AvoraIslandLite
 
     internal static class Program
     {
+#if !AVORA_HOSTED
         [STAThread]
         private static void Main(string[] args)
+        {
+            RunInProcess(args, true);
+        }
+#endif
+
+        public static void RunInProcess(string[] args, bool manageProcessHooks = false)
         {
             if (args != null)
             {
@@ -43,9 +50,12 @@ namespace AvoraIslandLite
                 }
             }
 
-            AppDomain.CurrentDomain.ProcessExit += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); GenieAnimator.RestoreSystemMinimizeAnimation(); };
-            AppDomain.CurrentDomain.UnhandledException += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); GenieAnimator.RestoreSystemMinimizeAnimation(); };
-            Native.EnablePerMonitorDpi();
+            if (manageProcessHooks)
+            {
+                AppDomain.CurrentDomain.ProcessExit += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); GenieAnimator.RestoreSystemMinimizeAnimation(); };
+                AppDomain.CurrentDomain.UnhandledException += delegate { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); GenieAnimator.RestoreSystemMinimizeAnimation(); };
+                Native.EnablePerMonitorDpi();
+            }
             var app = new AvoraIslandApp(args);
             app.Run();
         }

@@ -24,11 +24,17 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var showIslandArg = Environment.GetCommandLineArgs()
-            .Any(a => string.Equals(a, "--show-island", StringComparison.OrdinalIgnoreCase));
+        var cmdArgs = Environment.GetCommandLineArgs();
+        var showIslandArg = cmdArgs
+            .Any(a => string.Equals(a, "--show-island", StringComparison.OrdinalIgnoreCase) ||
+                      string.Equals(a, "--island", StringComparison.OrdinalIgnoreCase));
         if (showIslandArg)
         {
             Services.ForceShowIslandOnLaunch = true;
+            if (cmdArgs.Any(a => string.Equals(a, "--island", StringComparison.OrdinalIgnoreCase)))
+            {
+                _ = Services.DynamicIslandService.SetBuiltInEngineModeAsync(true);
+            }
         }
 
         _mainWindow = new MainWindow(Services);

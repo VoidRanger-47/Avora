@@ -701,6 +701,7 @@ public sealed partial class DynamicIslandPage : Page
         var zoom = true;
         var altTabAnim = true;
         var desktopAnim = true;
+        var embeddedEngine = false;
         var tbTheme = "MacOS";
         var minMode = "Genie";
         var drapeoLook = "None";
@@ -722,6 +723,7 @@ public sealed partial class DynamicIslandPage : Page
                         case "tb_zoom": zoom = v != "0"; break;
                         case "alttab_anim": altTabAnim = v != "0"; break;
                         case "desktop_anim": desktopAnim = v != "0"; break;
+                        case "embedded_island": embeddedEngine = v == "1"; break;
                         case "tb_theme": tbTheme = v; break;
                         case "genie_mode": minMode = v; break;
                         case "look": drapeoLook = v; break;
@@ -736,6 +738,7 @@ public sealed partial class DynamicIslandPage : Page
         DockZoomToggle.IsOn = zoom;
         AltTabAnimToggle.IsOn = altTabAnim;
         DesktopAnimToggle.IsOn = desktopAnim;
+        BuiltInEngineToggle.IsOn = embeddedEngine;
         SelectComboByContent(TaskbarThemeCombo, tbTheme);
         SelectComboByContent(MinimizeAnimCombo, minMode);
         SelectComboByContent(DrapeoLookCombo, drapeoLook);
@@ -767,6 +770,7 @@ public sealed partial class DynamicIslandPage : Page
             dict["tb_zoom"] = DockZoomToggle.IsOn ? "1" : "0";
             dict["alttab_anim"] = AltTabAnimToggle.IsOn ? "1" : "0";
             dict["desktop_anim"] = DesktopAnimToggle.IsOn ? "1" : "0";
+            dict["embedded_island"] = BuiltInEngineToggle.IsOn ? "1" : "0";
             if (TaskbarThemeCombo.SelectedItem is ComboBoxItem { Content: string th }) dict["tb_theme"] = th;
             if (MinimizeAnimCombo.SelectedItem is ComboBoxItem { Content: string mm }) dict["genie_mode"] = mm;
             if (DrapeoLookCombo.SelectedItem is ComboBoxItem { Content: string lk }) dict["look"] = lk;
@@ -810,6 +814,17 @@ public sealed partial class DynamicIslandPage : Page
         StatusFooterText.Text = string.Format("Switchers updated — Alt+Tab: {0}, Desktop Slide: {1}.",
             AltTabAnimToggle.IsOn ? "On" : "Off",
             DesktopAnimToggle.IsOn ? "On" : "Off");
+    }
+
+    private async void BuiltInEngineToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        var useBuiltIn = BuiltInEngineToggle.IsOn;
+        SaveAndPushLiteTaskbarSettings(false);
+        await App.Services.DynamicIslandService.SetBuiltInEngineModeAsync(useBuiltIn);
+        StatusFooterText.Text = useBuiltIn
+            ? "Built-in single-EXE engine active (runs inside Avora.exe)."
+            : "Separate AvoraIsland.exe mode active (lowest idle RAM).";
     }
 
     private void LiteTaskbarCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -202,6 +202,23 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         await StartModulesSafelyAsync(settings, cancellationToken);
         _isInitialized = true;
 
+        try
+        {
+            var iniPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AvoraIslandLite", "settings.ini");
+            if (File.Exists(iniPath))
+            {
+                foreach (var line in File.ReadAllLines(iniPath))
+                {
+                    if (line.Trim().Equals("embedded_island=1", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _useBuiltInIslandEngine = true;
+                        break;
+                    }
+                }
+            }
+        }
+        catch { }
+
         if (settings.DynamicIsland.Enabled && settings.DynamicIsland.ShowOnAppLaunch)
         {
             await SetIslandVisibleAsync(true);
@@ -228,11 +245,20 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         if (visible)
         {
             var litePath = ResolveLiteIslandPath();
-            if (!_useClassicGlassIsland && litePath is not null)
+            if (!_useClassicGlassIsland)
             {
-                // Ensure the legacy WinUI 3 pill stays hidden so only the lightweight Windhawk island shows.
+                // Ensure the legacy WinUI 3 pill stays hidden so only the active island shows.
                 _islandWindow?.HideIsland();
-                LaunchLiteIsland(litePath);
+                bool useInProc = _useBuiltInIslandEngine || litePath is null;
+                if (useInProc)
+                {
+                    StopExternalLiteProcesses();
+                    LaunchBuiltInIsland();
+                }
+                else
+                {
+                    LaunchLiteIsland(litePath!);
+                }
             }
             else
             {
@@ -249,6 +275,87 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
         }
 
         VisibilityChanged?.Invoke(this, _isIslandVisible);
+    }
+
+    private bool _useBuiltInIslandEngine;
+    private Thread? _inProcIslandThread;
+
+    public bool UseBuiltInIslandEngine => _useBuiltInIslandEngine;
+
+    public async Task SetBuiltInEngineModeAsync(bool useBuiltIn)
+    {
+        _useBuiltInIslandEngine = useBuiltIn;
+        if (_isIslandVisible || IsLiteIslandRunning())
+        {
+            StopLiteIsland();
+            await SetIslandVisibleAsync(true);
+        }
+    }
+
+    private void LaunchBuiltInIsland()
+    {
+        try
+        {
+            var existingHwnd = FindWindowW("AvoraIslandLiteWnd", null);
+            if (existingHwnd != IntPtr.Zero)
+            {
+                if (!IsWindowVisible(existingHwnd))
+                    ShowWindow(existingHwnd, SW_SHOWNOACTIVATE);
+                return;
+            }
+            if (_inProcIslandThread is { IsAlive: true }) return;
+
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    AvoraIslandLite.Program.RunInProcess(Array.Empty<string>(), false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error(nameof(DynamicIslandService), "Built-in island engine error.", ex);
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "AvoraBuiltInIsland"
+            };
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+            _inProcIslandThread = t;
+            _logger.Info(nameof(DynamicIslandService), "Started built-in in-process island engine inside Avora.exe.");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(nameof(DynamicIslandService), "Failed to start built-in island engine.", ex);
+        }
+    }
+
+    private void StopExternalLiteProcesses()
+    {
+        if (_liteProcess is not null)
+        {
+            try
+            {
+                if (!_liteProcess.HasExited && !_liteProcess.WaitForExit(350))
+                    _liteProcess.Kill(entireProcessTree: true);
+            }
+            catch { }
+            _liteProcess.Dispose();
+            _liteProcess = null;
+        }
+        foreach (var p in Process.GetProcessesByName("AvoraIsland"))
+        {
+            using (p)
+            {
+                try
+                {
+                    if (!p.HasExited && !p.WaitForExit(350))
+                        p.Kill(entireProcessTree: true);
+                }
+                catch { }
+            }
+        }
     }
 
     private static string? ResolveLiteIslandPath()
@@ -318,26 +425,14 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
                 PostMessageW(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
             }
 
-            if (_liteProcess is not null)
+            if (_inProcIslandThread is not null)
             {
-                if (!_liteProcess.HasExited && !_liteProcess.WaitForExit(450))
-                {
-                    _liteProcess.Kill(entireProcessTree: true);
-                }
-                _liteProcess.Dispose();
-                _liteProcess = null;
+                if (_inProcIslandThread.IsAlive)
+                    _inProcIslandThread.Join(600);
+                _inProcIslandThread = null;
             }
 
-            foreach (var p in Process.GetProcessesByName("AvoraIsland"))
-            {
-                using (p)
-                {
-                    if (!p.HasExited && !p.WaitForExit(350))
-                    {
-                        p.Kill(entireProcessTree: true);
-                    }
-                }
-            }
+            StopExternalLiteProcesses();
         }
         catch (Exception ex)
         {
