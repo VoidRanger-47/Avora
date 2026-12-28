@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
         {
             _displayWatcher?.Stop();
             _services.DisposeFloatingControllers();
+            Application.Current?.Exit();
         };
         if (AppWindow is not null)
         {

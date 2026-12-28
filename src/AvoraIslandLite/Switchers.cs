@@ -88,6 +88,7 @@ namespace AvoraIslandLite
             {
                 if (list.Count >= maxCount) return false;
                 if (!Native.IsWindowVisible(h)) return true;
+                if (Native.IsOwnProcessWindow(h)) return true;
                 if (Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero) return true;
                 int ex = Native.GetWindowLongW(h, Native.GWL_EXSTYLE);
                 if ((ex & (int)Native.WS_EX_TOOLWINDOW) != 0 && (ex & (int)Native.WS_EX_APPWINDOW) == 0) return true;

@@ -468,6 +468,9 @@ namespace AvoraIslandLite
         private static bool IsCapturableAppWindow(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero || !Native.IsWindowVisible(hwnd) || Native.IsIconic(hwnd)) return false;
+            // CRITICAL: In single-EXE mode, Avora's own WinUI 3 windows (MainWindow, TopLeftBarWindow,
+            // TopRightBarWindow) have class WinUIDesktopWin32WindowClass — never mutate them from this thread!
+            if (Native.IsOwnProcessWindow(hwnd)) return false;
             int ex = Native.GetWindowLongW(hwnd, Native.GWL_EXSTYLE);
             if ((ex & (int)Native.WS_EX_TOOLWINDOW) != 0 && (ex & (int)Native.WS_EX_APPWINDOW) == 0) return false;
             var cls = new StringBuilder(64);
@@ -1594,6 +1597,7 @@ namespace AvoraIslandLite
             {
                 if (_apps.Count >= 14) return false;
                 if (!Native.IsWindowVisible(h)) return true;
+                if (Native.IsOwnProcessWindow(h)) return true;
                 if (Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero) return true;
                 int ex = Native.GetWindowLongW(h, Native.GWL_EXSTYLE);
                 if ((ex & (int)Native.WS_EX_TOOLWINDOW) != 0 && (ex & (int)Native.WS_EX_APPWINDOW) == 0) return true;
@@ -1625,7 +1629,8 @@ namespace AvoraIslandLite
                 if (hIcon != IntPtr.Zero)
                 {
                     using (var ic = Icon.FromHandle(hIcon))
-                        return new Bitmap(ic.ToBitmap(), 36, 36);
+                    using (var raw = ic.ToBitmap())
+                        return new Bitmap(raw, 36, 36);
                 }
                 uint pid;
                 Native.GetWindowThreadProcessId(hwnd, out pid);
@@ -1639,7 +1644,9 @@ namespace AvoraIslandLite
                         if (Native.QueryFullProcessImageNameW(hp, 0, path, ref sz))
                         {
                             using (var ai = Icon.ExtractAssociatedIcon(path.ToString()))
-                                if (ai != null) return new Bitmap(ai.ToBitmap(), 36, 36);
+                                if (ai != null)
+                                    using (var raw = ai.ToBitmap())
+                                        return new Bitmap(raw, 36, 36);
                         }
                     }
                     finally { Native.CloseHandle(hp); }

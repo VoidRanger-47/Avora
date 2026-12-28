@@ -428,7 +428,7 @@ public sealed class DynamicIslandService : IDynamicIslandService, IIslandMonitor
             if (_inProcIslandThread is not null)
             {
                 if (_inProcIslandThread.IsAlive)
-                    _inProcIslandThread.Join(600);
+                    _inProcIslandThread.Join(1200);
                 _inProcIslandThread = null;
             }
 

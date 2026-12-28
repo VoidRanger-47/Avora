@@ -1083,9 +1083,10 @@ namespace AvoraIslandLite
             int gapPx = (int)Math.Round(8.0 * _dpi);
             int visOrbY = visTop + (compactPx - orbPx) / 2;
             int oy = Math.Max(wa.Top - padY, visOrbY - padY);
-            // Use synchronous cross-process SetWindowPos (0ms kernel rect update, err=0 verified)
-            // so the orbs glide in exact 1:1 lockstep with EVERY expand/collapse spring frame!
-            const uint swpFlags = Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE;
+            // Synchronous 0ms lockstep when cross-process (AvoraIsland.exe);
+            // SWP_ASYNCWINDOWPOS when in-process (Avora.exe) so this background STA thread
+            // never deadlocks or re-enters WinUI 3's CoreMessagingXP thread!
+            uint baseSwpFlags = Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE;
 
             if (_leftOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_leftOrbHwnd))
             {
@@ -1094,7 +1095,8 @@ namespace AvoraIslandLite
                 {
                     _lastLeftOrbX = lx;
                     _lastLeftOrbY = oy;
-                    Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, lx, oy, 0, 0, swpFlags);
+                    uint f = Native.IsOwnProcessWindow(_leftOrbHwnd) ? (baseSwpFlags | Native.SWP_ASYNCWINDOWPOS) : baseSwpFlags;
+                    Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, lx, oy, 0, 0, f);
                 }
             }
             if (_rightOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_rightOrbHwnd))
@@ -1104,7 +1106,8 @@ namespace AvoraIslandLite
                 {
                     _lastRightOrbX = rx;
                     _lastRightOrbY = oy;
-                    Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, rx, oy, 0, 0, swpFlags);
+                    uint f = Native.IsOwnProcessWindow(_rightOrbHwnd) ? (baseSwpFlags | Native.SWP_ASYNCWINDOWPOS) : baseSwpFlags;
+                    Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, rx, oy, 0, 0, f);
                 }
             }
         }

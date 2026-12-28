@@ -564,8 +564,27 @@ namespace AvoraIslandLite
             return anyUp;
         }
 
+        public static readonly uint CurrentProcessId = (uint)Process.GetCurrentProcess().Id;
+
+        public static bool IsOwnProcessWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return false;
+            try
+            {
+                uint pid;
+                GetWindowThreadProcessId(hwnd, out pid);
+                return pid == CurrentProcessId;
+            }
+            catch { return false; }
+        }
+
         public static void TrimMemory()
         {
+#if AVORA_HOSTED
+            // Do not call EmptyWorkingSet / SetProcessWorkingSetSize inside the WinUI 3 host process;
+            // thrashing active CoreMessagingXP / DirectComposition pages causes instability and stalls.
+            return;
+#else
             try
             {
                 GC.Collect(1, GCCollectionMode.Optimized, false);
@@ -573,6 +592,7 @@ namespace AvoraIslandLite
                 SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
             }
             catch { }
+#endif
         }
 
         public static void EnablePerMonitorDpi()

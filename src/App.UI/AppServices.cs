@@ -191,10 +191,10 @@ public sealed class AppServices
         try { ResolvePhaseService<IOsNotificationFeedProvider>()?.Dispose(); } catch { }
         try { ResolvePhaseService<ILanCompanionTransport>()?.Dispose(); } catch { }
         try { ResolvePhaseService<IFpsTelemetryProvider>()?.Dispose(); } catch { }
+        try { DynamicIslandService.Dispose(); } catch { }
         try { DesktopShell?.Dispose(); } catch { }
         try { GamingHud?.Dispose(); } catch { }
         try { DesktopWidgetWindow.CloseAll(); } catch { }
-        try { DynamicIslandService.Dispose(); } catch { }
     }
 
     private void RegisterEcosystemModules(string baseDir)
