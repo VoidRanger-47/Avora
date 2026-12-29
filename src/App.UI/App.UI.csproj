@@ -57,5 +57,6 @@
   <ItemGroup>
     <Content Include="Assets\AvoraLogo.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Avora.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\wallpapers\*-4k.png" Link="wallpapers\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
