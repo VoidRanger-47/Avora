@@ -702,6 +702,7 @@ public sealed partial class DynamicIslandPage : Page
         var altTabAnim = true;
         var desktopAnim = true;
         var embeddedEngine = false;
+        var autoHideTop = false;
         var tbTheme = "MacOS";
         var minMode = "Genie";
         var drapeoLook = "None";
@@ -725,6 +726,7 @@ public sealed partial class DynamicIslandPage : Page
                         case "alttab_anim": altTabAnim = v != "0"; break;
                         case "desktop_anim": desktopAnim = v != "0"; break;
                         case "embedded_island": embeddedEngine = v == "1"; break;
+                        case "auto_hide": autoHideTop = v == "1"; break;
                         case "tb_theme": tbTheme = v; break;
                         case "genie_mode": minMode = v; break;
                         case "look": drapeoLook = v; break;
@@ -741,6 +743,7 @@ public sealed partial class DynamicIslandPage : Page
         AltTabAnimToggle.IsOn = altTabAnim;
         DesktopAnimToggle.IsOn = desktopAnim;
         BuiltInEngineToggle.IsOn = embeddedEngine;
+        AutoHideTopToggle.IsOn = autoHideTop;
         SelectComboByContent(TaskbarThemeCombo, tbTheme);
         SelectComboByContent(MinimizeAnimCombo, minMode);
         SelectComboByTagOrContent(DrapeoLookCombo, drapeoLook);
@@ -787,6 +790,7 @@ public sealed partial class DynamicIslandPage : Page
             dict["alttab_anim"] = AltTabAnimToggle.IsOn ? "1" : "0";
             dict["desktop_anim"] = DesktopAnimToggle.IsOn ? "1" : "0";
             dict["embedded_island"] = BuiltInEngineToggle.IsOn ? "1" : "0";
+            dict["auto_hide"] = AutoHideTopToggle.IsOn ? "1" : "0";
             if (TaskbarThemeCombo.SelectedItem is ComboBoxItem { Content: string th }) dict["tb_theme"] = th;
             if (MinimizeAnimCombo.SelectedItem is ComboBoxItem { Content: string mm }) dict["genie_mode"] = mm;
             if (DrapeoLookCombo.SelectedItem is ComboBoxItem lookItem)
@@ -832,6 +836,15 @@ public sealed partial class DynamicIslandPage : Page
         StatusFooterText.Text = string.Format("Switchers updated — Alt+Tab: {0}, Desktop Slide: {1}.",
             AltTabAnimToggle.IsOn ? "On" : "Off",
             DesktopAnimToggle.IsOn ? "On" : "Off");
+    }
+
+    private void AutoHideTopToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        SaveAndPushLiteTaskbarSettings(false);
+        StatusFooterText.Text = AutoHideTopToggle.IsOn
+            ? "Auto-hide on — move your cursor near the top edge to call the Island."
+            : "Auto-hide off — Island stays visible.";
     }
 
     private async void BuiltInEngineToggle_Toggled(object sender, RoutedEventArgs e)

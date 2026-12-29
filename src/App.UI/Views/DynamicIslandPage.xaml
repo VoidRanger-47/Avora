@@ -56,6 +56,14 @@
                                 OnContent="On"
                                 OffContent="Off"
                                 Toggled="RightModuleToggle_Toggled" />
+                            <Border Width="1" Height="30" Background="{ThemeResource StudioDividerBrush}" VerticalAlignment="Center" />
+                            <ToggleSwitch
+                                x:Name="AutoHideTopToggle"
+                                Header="Auto-hide Top"
+                                OnContent="On"
+                                OffContent="Off"
+                                ToolTipService.ToolTip="Hide the Island &amp; orbs so browser tabs stay unobstructed. Move cursor near the top edge to reveal."
+                                Toggled="AutoHideTopToggle_Toggled" />
                         </StackPanel>
 
                         <Button

@@ -443,6 +443,7 @@ namespace AvoraIslandLite
         public bool EnableDesktopAnim = true;
         public int SwitcherDurationMs = 260;
         public bool EmbeddedIslandMode = false;
+        public bool AutoHideTopEdge = false;
         public List<TaskEntry> Tasks = new List<TaskEntry>();
         public List<string> FileTray = new List<string>();
 
@@ -541,6 +542,7 @@ namespace AvoraIslandLite
                             if (int.TryParse(v, out sm)) s.SwitcherDurationMs = Math.Max(140, Math.Min(600, sm));
                             break;
                         case "embedded_island": s.EmbeddedIslandMode = v == "1"; break;
+                        case "auto_hide": s.AutoHideTopEdge = v == "1"; break;
                         case "task":
                             if (v.Length > 2 && s.Tasks.Count < 16)
                                 s.Tasks.Add(new TaskEntry { Done = v.StartsWith("1|"), Text = v.Substring(2) });
@@ -604,6 +606,7 @@ namespace AvoraIslandLite
                 sb.AppendLine("desktop_anim=" + (EnableDesktopAnim ? "1" : "0"));
                 sb.AppendLine("switcher_ms=" + SwitcherDurationMs);
                 sb.AppendLine("embedded_island=" + (EmbeddedIslandMode ? "1" : "0"));
+                sb.AppendLine("auto_hide=" + (AutoHideTopEdge ? "1" : "0"));
                 foreach (var tk in Tasks) sb.AppendLine("task=" + (tk.Done ? "1|" : "0|") + tk.Text);
                 foreach (var f in FileTray) sb.AppendLine("file=" + f);
                 File.WriteAllText(SettingsPath, sb.ToString(), Encoding.UTF8);

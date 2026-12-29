@@ -70,6 +70,7 @@ namespace AvoraIslandLite
         private static readonly IntPtr TIMER_ANIM = new IntPtr(1);
         private static readonly IntPtr TIMER_SLOW = new IntPtr(2);
         private static readonly IntPtr TIMER_OUTSIDE_CLICK = new IntPtr(3);
+        private static readonly IntPtr TIMER_AUTO_HIDE = new IntPtr(4);
         private const int HOTKEY_TOGGLE = 0xA401;
         private const int HOTKEY_MIC = 0xA402;
         private const int HOTKEY_RESTORE_TB = 0xA403;
@@ -104,6 +105,7 @@ namespace AvoraIslandLite
         private const uint CMD_ALTTAB_DEMO = 128;
         private const uint CMD_DESKTOP_DEMO = 129;
         private const uint CMD_QUICK_SETTINGS = 130;
+        private const uint CMD_TOG_AUTO_HIDE = 131;
 
         private const uint CMD_THEME_BASE = 200;
         private const uint CMD_LOOK_BASE = 250;
@@ -152,6 +154,9 @@ namespace AvoraIslandLite
         // Spring physics state
         private bool _expanded, _hovering, _trackingLeave, _animRunning, _animPeriodActive;
         private bool _outsideTimerActive, _prevAnyMouseDown, _inContextMenu;
+        private bool _autoHideTimerActive, _autoHiddenByEdge;
+        private bool _leftOrbWasVisBeforeAutoHide, _rightOrbWasVisBeforeAutoHide;
+        private long _lastHoverEdgeQpc;
         private long _expandedAtQpc;
         private IntPtr _leftOrbHwnd, _rightOrbHwnd;
         private long _nextOrbProbeQpc;
@@ -324,6 +329,7 @@ namespace AvoraIslandLite
             RenderFrame();
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Native.SetTimer(_hwnd, TIMER_SLOW, 1000, IntPtr.Zero);
+            SyncAutoHideTimer();
 
             _taskbar = new TaskbarStylerOverlay(_settings, _genie, delegate { RequestAsyncRefresh(); });
             _genie.Start(_settings.MinimizeMode, _settings.GenieDurationMs, _taskbar.LocateTargetForWindow);
@@ -553,6 +559,7 @@ namespace AvoraIslandLite
                     if (wParam == TIMER_ANIM) OnAnimTick();
                     else if (wParam == TIMER_SLOW) OnSlowTick();
                     else if (wParam == TIMER_OUTSIDE_CLICK) OnOutsideClickTick();
+                    else if (wParam == TIMER_AUTO_HIDE) OnAutoHideTick();
                     return IntPtr.Zero;
 
                 case Native.WM_LBUTTONDOWN:
@@ -695,9 +702,20 @@ namespace AvoraIslandLite
                 case Native.WM_HOTKEY:
                     if (wParam.ToInt32() == HOTKEY_TOGGLE)
                     {
+                        _autoHiddenByEdge = false;
                         bool vis = Native.IsWindowVisible(hWnd);
                         Native.ShowWindow(hWnd, vis ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
-                        if (vis) Native.TrimMemory();
+                        if (!vis)
+                        {
+                            long nowQpc;
+                            Native.QueryPerformanceCounter(out nowQpc);
+                            _lastHoverEdgeQpc = nowQpc;
+                            RestoreOrbsAfterAutoHide();
+                        }
+                        else
+                        {
+                            Native.TrimMemory();
+                        }
                     }
                     else if (wParam.ToInt32() == HOTKEY_MIC)
                     {
@@ -755,9 +773,11 @@ namespace AvoraIslandLite
                         _settings.EnableAltTabAnim = fresh.EnableAltTabAnim;
                         _settings.EnableDesktopAnim = fresh.EnableDesktopAnim;
                         _settings.SwitcherDurationMs = fresh.SwitcherDurationMs;
+                        _settings.AutoHideTopEdge = fresh.AutoHideTopEdge;
                         _genie.UpdateSettings(_settings.MinimizeMode, _settings.GenieDurationMs);
                         if (_switcherHook != null) _switcherHook.Sync();
                         if (_taskbar != null) _taskbar.ApplyVisibility();
+                        SyncAutoHideTimer();
                         RenderFrame();
                         return IntPtr.Zero;
                     }
@@ -777,6 +797,8 @@ namespace AvoraIslandLite
                     Native.KillTimer(hWnd, TIMER_ANIM);
                     Native.KillTimer(hWnd, TIMER_SLOW);
                     SetOutsideClickTimer(false);
+                    if (_autoHideTimerActive) { Native.KillTimer(hWnd, TIMER_AUTO_HIDE); _autoHideTimerActive = false; }
+                    if (_autoHiddenByEdge) RestoreOrbsAfterAutoHide();
                     CleanupResources();
                     Native.PostQuitMessage(0);
                     return IntPtr.Zero;
@@ -1500,6 +1522,7 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_STRING | (_settings.EnableAirQuality ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TOG_AQI), "Air quality (Open-Meteo)");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, UIntPtr.Zero, null);
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_CLEAR_LYRICS), "Clear lyrics cache");
+            Native.AppendMenuW(menu, Native.MF_STRING | (_settings.AutoHideTopEdge ? Native.MF_CHECKED : 0), new UIntPtr(CMD_TOG_AUTO_HIDE), "Auto-hide near top edge");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_OPEN_STUDIO), "Open Avora Studio");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_HIDE), "Hide Island (Ctrl+Alt+D)");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_EXIT), "Exit All Avora (Ctrl+Alt+Shift+Q)");
@@ -1585,12 +1608,153 @@ namespace AvoraIslandLite
                 }
                 return;
             }
-            else if (cmd == CMD_HIDE) { Native.ShowWindow(_hwnd, Native.SW_HIDE); Native.TrimMemory(); return; }
+            else if (cmd == CMD_HIDE) { _autoHiddenByEdge = false; Native.ShowWindow(_hwnd, Native.SW_HIDE); Native.TrimMemory(); return; }
+            else if (cmd == CMD_TOG_AUTO_HIDE) { _settings.AutoHideTopEdge = !_settings.AutoHideTopEdge; SyncAutoHideTimer(); }
             else if (cmd == CMD_EXIT) { TerminateAllAvoraFromIsland(); return; }
             else return;
 
             _settings.Save();
             RenderFrame();
+        }
+
+        private void SyncAutoHideTimer()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            if (_settings.AutoHideTopEdge)
+            {
+                long nowQpc;
+                Native.QueryPerformanceCounter(out nowQpc);
+                _lastHoverEdgeQpc = nowQpc;
+                if (!_autoHideTimerActive)
+                {
+                    Native.SetTimer(_hwnd, TIMER_AUTO_HIDE, 80, IntPtr.Zero);
+                    _autoHideTimerActive = true;
+                }
+            }
+            else
+            {
+                if (_autoHideTimerActive)
+                {
+                    Native.KillTimer(_hwnd, TIMER_AUTO_HIDE);
+                    _autoHideTimerActive = false;
+                }
+                if (_autoHiddenByEdge)
+                {
+                    SetAutoHidden(false);
+                }
+            }
+        }
+
+        private void OnAutoHideTick()
+        {
+            if (!_settings.AutoHideTopEdge)
+            {
+                SyncAutoHideTimer();
+                return;
+            }
+
+            long nowQpc;
+            Native.QueryPerformanceCounter(out nowQpc);
+
+            if (_expanded || _settings.PinExpanded || _inContextMenu || _dragSliderId != null)
+            {
+                _lastHoverEdgeQpc = nowQpc;
+                if (_autoHiddenByEdge) SetAutoHidden(false);
+                return;
+            }
+
+            Native.POINT pt;
+            if (!Native.GetCursorPos(out pt)) return;
+
+            var wa = Native.GetTargetWorkArea(_settings.FollowMouseMonitor);
+            int edgeBand = Math.Max(6, (int)Math.Round(10f * _dpi));
+            int halfZone = (int)Math.Round(260f * _dpi);
+            int sideZone = (int)Math.Round(380f * _dpi);
+
+            bool inHoriz;
+            switch (_settings.Position)
+            {
+                case IslandPosition.TopLeft:
+                    inHoriz = pt.X >= wa.Left && pt.X <= wa.Left + sideZone;
+                    break;
+                case IslandPosition.TopRight:
+                    inHoriz = pt.X >= wa.Right - sideZone && pt.X <= wa.Right;
+                    break;
+                default:
+                    int midX = (wa.Left + wa.Right) / 2;
+                    inHoriz = Math.Abs(pt.X - midX) <= halfZone;
+                    break;
+            }
+
+            bool inVertEdge = _settings.Position == IslandPosition.BottomCenter
+                ? (pt.Y >= wa.Bottom - edgeBand && pt.Y <= wa.Bottom + 4)
+                : (pt.Y >= wa.Top - 4 && pt.Y <= wa.Top + edgeBand);
+            bool inEdgeZone = inHoriz && inVertEdge;
+
+            if (_autoHiddenByEdge)
+            {
+                if (inEdgeZone)
+                {
+                    _lastHoverEdgeQpc = nowQpc;
+                    SetAutoHidden(false);
+                }
+                return;
+            }
+
+            if (!Native.IsWindowVisible(_hwnd)) return;
+
+            bool inIslandZone = false;
+            Native.RECT wr;
+            if (Native.GetWindowRect(_hwnd, out wr))
+            {
+                int padX = (int)Math.Round(52f * _dpi);
+                int padY = (int)Math.Round(12f * _dpi);
+                inIslandZone = pt.X >= wr.Left - padX && pt.X <= wr.Right + padX
+                    && pt.Y >= wr.Top - padY && pt.Y <= wr.Bottom + padY;
+            }
+
+            if (inEdgeZone || inIslandZone)
+            {
+                _lastHoverEdgeQpc = nowQpc;
+            }
+            else if ((nowQpc - _lastHoverEdgeQpc) >= (_qpcFreq * 1100 / 1000))
+            {
+                SetAutoHidden(true);
+            }
+        }
+
+        private void SetAutoHidden(bool hide)
+        {
+            if (_autoHiddenByEdge == hide) return;
+            if (hide)
+            {
+                if (!Native.IsWindowVisible(_hwnd)) return;
+                _autoHiddenByEdge = true;
+                _leftOrbWasVisBeforeAutoHide = _leftOrbHwnd != IntPtr.Zero && Native.IsWindow(_leftOrbHwnd) && Native.IsWindowVisible(_leftOrbHwnd);
+                _rightOrbWasVisBeforeAutoHide = _rightOrbHwnd != IntPtr.Zero && Native.IsWindow(_rightOrbHwnd) && Native.IsWindowVisible(_rightOrbHwnd);
+                uint hideFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_HIDEWINDOW | Native.SWP_ASYNCWINDOWPOS;
+                if (_leftOrbWasVisBeforeAutoHide) Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+                if (_rightOrbWasVisBeforeAutoHide) Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+                Native.ShowWindow(_hwnd, Native.SW_HIDE);
+            }
+            else
+            {
+                _autoHiddenByEdge = false;
+                Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
+                RenderFrame();
+                RestoreOrbsAfterAutoHide();
+            }
+        }
+
+        private void RestoreOrbsAfterAutoHide()
+        {
+            uint showFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_ASYNCWINDOWPOS;
+            if (_leftOrbWasVisBeforeAutoHide && _leftOrbHwnd != IntPtr.Zero && Native.IsWindow(_leftOrbHwnd))
+                Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, showFlags);
+            if (_rightOrbWasVisBeforeAutoHide && _rightOrbHwnd != IntPtr.Zero && Native.IsWindow(_rightOrbHwnd))
+                Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, showFlags);
+            _leftOrbWasVisBeforeAutoHide = false;
+            _rightOrbWasVisBeforeAutoHide = false;
         }
 
         private void TerminateAllAvoraFromIsland()
