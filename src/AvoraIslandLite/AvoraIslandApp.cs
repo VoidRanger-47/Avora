@@ -172,6 +172,12 @@ namespace AvoraIslandLite
         private bool _lastVolMuted;
         private float _lastBrightToastAlpha;
         private int _lastBrightPct = 70;
+        private string _dragSliderId;
+        private RectangleF _dragSliderRect;
+        private long _lastBrightWriteQpc;
+        private readonly object _brightWriteLock = new object();
+        private int _pendingBrightWrite = -1;
+        private bool _brightWorkerActive;
         private bool _focusRunning;
         private DateTime _focusEndUtc;
         private bool _startKinetic;
@@ -304,6 +310,7 @@ namespace AvoraIslandLite
             _telemetry.Sample();
             _downloads.Refresh();
             RefreshMediaAndPrivacy();
+            SyncBrightnessAsync();
             KickWeatherAndAqi();
             if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices();
 
@@ -463,7 +470,7 @@ namespace AvoraIslandLite
         private void OnOutsideClickTick()
         {
             if (!_expanded) { SetOutsideClickTimer(false); return; }
-            if (_settings.PinExpanded || _inContextMenu)
+            if (_settings.PinExpanded || _inContextMenu || _dragSliderId != null)
             {
                 _prevAnyMouseDown = IsAnyMouseButtonDown();
                 return;
@@ -516,6 +523,7 @@ namespace AvoraIslandLite
                 {
                     try { _telemetry.Sample(); } catch { }
                     try { _downloads.Refresh(); } catch { }
+                    try { bool sup; int cur = Native.GetBrightnessPercent(out sup); if (sup && cur >= 0) _lastBrightPct = cur; } catch { }
                     try { if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices(); } catch { }
                     RequestAsyncRefresh();
                 });
@@ -540,7 +548,36 @@ namespace AvoraIslandLite
                     else if (wParam == TIMER_OUTSIDE_CLICK) OnOutsideClickTick();
                     return IntPtr.Zero;
 
+                case Native.WM_LBUTTONDOWN:
+                    {
+                        if (_expanded)
+                        {
+                            int x = (short)(lParam.ToInt64() & 0xFFFF);
+                            int y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+                            float sc = EffScale();
+                            float xDip = x / sc, yDip = y / sc;
+                            string sid; RectangleF sRect;
+                            if (FindSliderHit(xDip, yDip, out sid, out sRect))
+                            {
+                                _dragSliderId = sid;
+                                _dragSliderRect = sRect;
+                                Native.SetCapture(hWnd);
+                                ApplySliderAt(sid, sRect, xDip, yDip, false);
+                                return IntPtr.Zero;
+                            }
+                        }
+                        return IntPtr.Zero;
+                    }
+
                 case Native.WM_MOUSEMOVE:
+                    if (_dragSliderId != null)
+                    {
+                        int x = (short)(lParam.ToInt64() & 0xFFFF);
+                        int y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+                        float sc = EffScale();
+                        ApplySliderAt(_dragSliderId, _dragSliderRect, x / sc, y / sc, false);
+                        return IntPtr.Zero;
+                    }
                     if (!_trackingLeave)
                     {
                         var tme = new Native.TRACKMOUSEEVENT { cbSize = (uint)Marshal.SizeOf(typeof(Native.TRACKMOUSEEVENT)), dwFlags = Native.TME_LEAVE, hwndTrack = hWnd };
@@ -562,9 +599,22 @@ namespace AvoraIslandLite
                         int x = (short)(lParam.ToInt64() & 0xFFFF);
                         int y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
                         float sc = EffScale();
+                        if (_dragSliderId != null)
+                        {
+                            string sid = _dragSliderId;
+                            RectangleF sr = _dragSliderRect;
+                            _dragSliderId = null;
+                            Native.ReleaseCapture();
+                            ApplySliderAt(sid, sr, x / sc, y / sc, true);
+                            return IntPtr.Zero;
+                        }
                         HandleClick(x / sc, y / sc);
                         return IntPtr.Zero;
                     }
+
+                case Native.WM_CAPTURECHANGED:
+                    _dragSliderId = null;
+                    return IntPtr.Zero;
 
                 case Native.WM_RBUTTONUP:
                     ShowContextMenu();
@@ -575,9 +625,43 @@ namespace AvoraIslandLite
                         int delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
                         if (_expanded)
                         {
+                            Native.POINT cpt;
+                            Native.RECT wr;
+                            if (Native.GetCursorPos(out cpt) && Native.GetWindowRect(hWnd, out wr))
+                            {
+                                float sc = EffScale();
+                                float xDip = (cpt.X - wr.Left) / sc;
+                                float yDip = (cpt.Y - wr.Top) / sc;
+                                string sid; RectangleF sRect;
+                                if (FindSliderHit(xDip, yDip, out sid, out sRect))
+                                {
+                                    int step = delta > 0 ? 5 : -5;
+                                    if (sid.EndsWith(":vol"))
+                                    {
+                                        CoreAudioHelper.AdjustOutputVolume(step / 100f);
+                                        _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted);
+                                        RenderFrame();
+                                    }
+                                    else
+                                    {
+                                        int next = Math.Max(0, Math.Min(100, _lastBrightPct + step));
+                                        _lastBrightPct = next;
+                                        QueueBrightnessWrite(next, true);
+                                        RenderFrame();
+                                    }
+                                    return IntPtr.Zero;
+                                }
+                                if (HitContainsId(xDip, yDip, "media:vol"))
+                                {
+                                    CoreAudioHelper.AdjustOutputVolume(delta > 0 ? 0.04f : -0.04f);
+                                    _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted);
+                                    RenderFrame();
+                                    return IntPtr.Zero;
+                                }
+                            }
                             int dir = delta > 0 ? -1 : 1;
-                            int next = ((int)_tab + dir + 15) % 15;
-                            _tab = (IslandTab)next;
+                            int nextTab = ((int)_tab + dir + 15) % 15;
+                            _tab = (IslandTab)nextTab;
                             if (_tab == IslandTab.Bluetooth) _btDevices = Native.QueryBluetoothDevices();
                             if (_tab == IslandTab.Transfers) _downloads.Refresh();
                             if (_tab == IslandTab.Aqi && _settings.EnableAirQuality) _aqi.RefreshAsync(_weather.Latitude, _weather.Longitude, delegate { RequestAsyncRefresh(); });
@@ -696,6 +780,108 @@ namespace AvoraIslandLite
             if (_expanded && _tab == IslandTab.Clipboard) RenderFrame();
         }
 
+        private void SyncBrightnessAsync()
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    bool sup;
+                    int cur = Native.GetBrightnessPercent(out sup);
+                    if (sup && cur >= 0)
+                    {
+                        _lastBrightPct = cur;
+                        RequestAsyncRefresh();
+                    }
+                }
+                catch { }
+            });
+        }
+
+        private void QueueBrightnessWrite(int pct, bool force)
+        {
+            pct = Math.Max(0, Math.Min(100, pct));
+            long nowQpc;
+            Native.QueryPerformanceCounter(out nowQpc);
+            if (!force && (nowQpc - _lastBrightWriteQpc) < (_qpcFreq * 40 / 1000))
+            {
+                lock (_brightWriteLock) { _pendingBrightWrite = pct; }
+                return;
+            }
+            _lastBrightWriteQpc = nowQpc;
+            lock (_brightWriteLock)
+            {
+                _pendingBrightWrite = pct;
+                if (_brightWorkerActive) return;
+                _brightWorkerActive = true;
+            }
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                while (true)
+                {
+                    int target;
+                    lock (_brightWriteLock)
+                    {
+                        target = _pendingBrightWrite;
+                        _pendingBrightWrite = -1;
+                        if (target < 0) { _brightWorkerActive = false; return; }
+                    }
+                    try { Native.SetBrightnessPercent(target); } catch { }
+                }
+            });
+        }
+
+        private bool FindSliderHit(float xDip, float yDip, out string id, out RectangleF rect)
+        {
+            for (int i = _hits.Count - 1; i >= 0; i--)
+            {
+                var h = _hits[i];
+                if (h.Id == "dash:vol" || h.Id == "dash:bright")
+                {
+                    var pad = new RectangleF(h.Rect.X - 4f, h.Rect.Y - 4f, h.Rect.Width + 8f, h.Rect.Height + 8f);
+                    if (pad.Contains(xDip, yDip)) { id = h.Id; rect = h.Rect; return true; }
+                }
+                else if (h.Id == "mixer:vol" || h.Id == "mixer:bright")
+                {
+                    var pad = new RectangleF(h.Rect.X - 8f, h.Rect.Y - 12f, h.Rect.Width + 16f, h.Rect.Height + 24f);
+                    if (pad.Contains(xDip, yDip)) { id = h.Id; rect = h.Rect; return true; }
+                }
+            }
+            id = null;
+            rect = RectangleF.Empty;
+            return false;
+        }
+
+        private bool HitContainsId(float xDip, float yDip, string id)
+        {
+            for (int i = _hits.Count - 1; i >= 0; i--)
+                if (_hits[i].Id == id && _hits[i].Rect.Contains(xDip, yDip)) return true;
+            return false;
+        }
+
+        private void ApplySliderAt(string id, RectangleF rect, float xDip, float yDip, bool forceWrite)
+        {
+            float t;
+            if (id.StartsWith("dash:"))
+                t = Math.Max(0f, Math.Min(1f, (rect.Bottom - yDip) / Math.Max(1f, rect.Height)));
+            else
+                t = Math.Max(0f, Math.Min(1f, (xDip - rect.X) / Math.Max(1f, rect.Width)));
+
+            if (id.EndsWith(":vol"))
+            {
+                CoreAudioHelper.SetOutputVolume(t);
+                _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted);
+                RenderFrame();
+            }
+            else if (id.EndsWith(":bright"))
+            {
+                int pct = Math.Max(0, Math.Min(100, (int)Math.Round(t * 100f)));
+                _lastBrightPct = pct;
+                RenderFrame();
+                QueueBrightnessWrite(pct, forceWrite);
+            }
+        }
+
         private void HandleClick(float xDip, float yDip)
         {
             for (int i = _hits.Count - 1; i >= 0; i--)
@@ -716,31 +902,19 @@ namespace AvoraIslandLite
                 if (h.Id == "media:prev") { Native.SendMediaKey(Native.VK_MEDIA_PREV_TRACK); _lyrics.TrackStartUtc = DateTime.UtcNow; return; }
                 if (h.Id == "media:play") { Native.SendMediaKey(Native.VK_MEDIA_PLAY_PAUSE); return; }
                 if (h.Id == "media:next") { Native.SendMediaKey(Native.VK_MEDIA_NEXT_TRACK); _lyrics.TrackStartUtc = DateTime.UtcNow; return; }
-                if (h.Id == "media:mute") { Native.SendMediaKey(Native.VK_VOLUME_MUTE); RenderFrame(); return; }
+                if (h.Id == "media:mute" || h.Id == "media:vol") { CoreAudioHelper.ToggleOutputMute(); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
                 if (h.Id == "bright:down" || h.Id == "bright:up")
                 {
-                    bool sup;
-                    int cur = Native.GetBrightnessPercent(out sup);
-                    int baseVal = sup ? cur : _lastBrightPct;
-                    int next = Math.Max(10, Math.Min(100, baseVal + (h.Id == "bright:up" ? 10 : -10)));
+                    int next = Math.Max(0, Math.Min(100, _lastBrightPct + (h.Id == "bright:up" ? 10 : -10)));
                     _lastBrightPct = next;
-                    if (sup) Native.SetBrightnessPercent(next);
+                    QueueBrightnessWrite(next, true);
                     _lastBrightToastAlpha = 1.0f;
                     StartAnim();
+                    RenderFrame();
                     return;
                 }
                 if (h.Id == "vol:down") { CoreAudioHelper.AdjustOutputVolume(-0.08f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
                 if (h.Id == "vol:up") { CoreAudioHelper.AdjustOutputVolume(0.08f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
-                if (h.Id == "dash:vol") { CoreAudioHelper.AdjustOutputVolume(0.10f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); _lastVolToastAlpha = 0.9f; StartAnim(); return; }
-                if (h.Id == "dash:bright")
-                {
-                    bool sup; int cur = Native.GetBrightnessPercent(out sup);
-                    int next = (sup ? cur : _lastBrightPct) + 15;
-                    if (next > 100) next = 20;
-                    _lastBrightPct = next;
-                    if (sup) Native.SetBrightnessPercent(next);
-                    RenderFrame(); return;
-                }
                 if (h.Id == "qa:ram") { Native.TrimMemory(); _telemetry.Sample(); RenderFrame(); return; }
                 if (h.Id == "qa:tmp")
                 {

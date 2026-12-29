@@ -360,16 +360,18 @@ namespace AvoraIslandLite
                 using (var loc = new SolidBrush(pal.TextMuted))
                     g.DrawString(IslandRenderers.Truncate(ctx.Weather.City, 14) + "  •  " + ctx.Weather.Humidity, ctx.FontMicro, loc, wxRect.X + 10f, wxRect.Bottom - 24f);
 
-                // 3) Side-by-Side Vertical Volume & Brightness Sliders (clickable!)
+                // 3) Side-by-Side Vertical Volume & Brightness Sliders (click, drag, or scroll!)
                 var vbRect = new RectangleF(wxRect.Right + gap, b.Y, vbW, r1H);
                 DrawSurfaceCard(g, vbRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
                 bool muted;
                 float vol = CoreAudioHelper.GetOutputVolume(out muted);
                 int vPct = muted ? 0 : (int)Math.Round(vol * 100f);
-                DrawMiniVertBar(g, new RectangleF(vbRect.X + 8f, vbRect.Y + 10f, 24f, r1H - 20f), vPct, ac1, pal.TextPrimary, ctx.FontMicro, "dash:vol");
-                DrawMiniVertBar(g, new RectangleF(vbRect.Right - 32f, vbRect.Y + 10f, 24f, r1H - 20f), ctx.LastBrightPct, ac3, pal.TextPrimary, ctx.FontMicro, "dash:bright");
-                ctx.Hits.Add(new HitRegion(new RectangleF(vbRect.X + 6f, vbRect.Y + 8f, 28f, r1H - 16f), "dash:vol"));
-                ctx.Hits.Add(new HitRegion(new RectangleF(vbRect.Right - 34f, vbRect.Y + 8f, 28f, r1H - 16f), "dash:bright"));
+                var volBar = new RectangleF(vbRect.X + 8f, vbRect.Y + 10f, 24f, r1H - 20f);
+                var brtBar = new RectangleF(vbRect.Right - 32f, vbRect.Y + 10f, 24f, r1H - 20f);
+                DrawMiniVertBar(g, volBar, vPct, ac1, cardFill, ctx.FontMicro, "dash:vol", false, muted);
+                DrawMiniVertBar(g, brtBar, ctx.LastBrightPct, ac3, cardFill, ctx.FontMicro, "dash:bright", true, false);
+                ctx.Hits.Add(new HitRegion(volBar, "dash:vol"));
+                ctx.Hits.Add(new HitRegion(brtBar, "dash:bright"));
 
                 // 4) Quick Actions 2x2 Grid (Real working actions!)
                 var qaRect = new RectangleF(vbRect.Right + gap, b.Y, qaW, r1H);
@@ -449,21 +451,65 @@ namespace AvoraIslandLite
             finally { if (ownsNumFont) numFont.Dispose(); }
         }
 
-        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color textC, Font f, string id)
+        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color cardBg, Font f, string id, bool isBrightness, bool isMuted)
         {
+            bool lightCard = IsLight(cardBg);
             using (var tp = IslandRenderers.RoundedPath(r, 8f))
-            using (var tb = new SolidBrush(Color.FromArgb(42, 255, 255, 255)))
+            using (var tb = new SolidBrush(lightCard ? Color.FromArgb(26, 15, 23, 42) : Color.FromArgb(42, 255, 255, 255)))
                 g.FillPath(tb, tp);
-            float h = Math.Max(20f, r.Height * (Math.Max(0, Math.Min(100, pct)) / 100f));
+            int clamped = Math.Max(0, Math.Min(100, pct));
+            float h = Math.Max(20f, r.Height * (clamped / 100f));
             var fr = new RectangleF(r.X, r.Bottom - h, r.Width, h);
             using (var fp = IslandRenderers.RoundedPath(fr, 8f))
             using (var fb = new SolidBrush(fill))
                 g.FillPath(fb, fp);
+
+            // Subtle top icon (volume speaker vs brightness sun) so both bars are instantly identifiable
+            float icx = r.X + r.Width * 0.5f;
+            float icy = r.Y + 10f;
+            bool iconOnFill = fr.Top <= icy + 5f;
+            Color iconC = iconOnFill
+                ? (IsLight(fill) ? Color.FromArgb(215, 16, 18, 22) : Color.FromArgb(235, 255, 255, 255))
+                : (lightCard ? Color.FromArgb(175, 24, 30, 42) : Color.FromArgb(190, 255, 255, 255));
+            if (isBrightness)
+            {
+                using (var sb = new SolidBrush(iconC)) g.FillEllipse(sb, icx - 2.4f, icy - 2.4f, 4.8f, 4.8f);
+                using (var sp = new Pen(iconC, 1.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                {
+                    for (int i = 0; i < 6; i++)
+                    {
+                        double a = i * Math.PI / 3.0;
+                        g.DrawLine(sp, icx + (float)Math.Cos(a) * 3.8f, icy + (float)Math.Sin(a) * 3.8f,
+                                       icx + (float)Math.Cos(a) * 5.2f, icy + (float)Math.Sin(a) * 5.2f);
+                    }
+                }
+            }
+            else
+            {
+                using (var sb = new SolidBrush(iconC))
+                {
+                    g.FillRectangle(sb, icx - 4.4f, icy - 1.8f, 2.2f, 3.6f);
+                    g.FillPolygon(sb, new[] { new PointF(icx - 2.4f, icy - 1.8f), new PointF(icx + 0.6f, icy - 4.2f), new PointF(icx + 0.6f, icy + 4.2f), new PointF(icx - 2.4f, icy + 1.8f) });
+                }
+                using (var wp = new Pen(iconC, 1.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                {
+                    if (isMuted)
+                    {
+                        g.DrawLine(wp, icx + 2.2f, icy - 2f, icx + 5.2f, icy + 2f);
+                        g.DrawLine(wp, icx + 5.2f, icy - 2f, icx + 2.2f, icy + 2f);
+                    }
+                    else
+                    {
+                        g.DrawArc(wp, icx - 0.8f, icy - 3.2f, 4.8f, 6.4f, -55f, 110f);
+                    }
+                }
+            }
+
             // Because min fill height covers the bottom 20px label pill, always contrast directly against `fill`!
             Color fg = IsLight(fill) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
             using (var vb = new SolidBrush(fg))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                g.DrawString(pct.ToString(), f, vb, new RectangleF(r.X, r.Bottom - 20f, r.Width, 18f), sf);
+                g.DrawString(isMuted ? "×" : clamped.ToString(), f, vb, new RectangleF(r.X, r.Bottom - 20f, r.Width, 18f), sf);
         }
 
         public static void DrawTasksTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
@@ -575,7 +621,10 @@ namespace AvoraIslandLite
             DrawSurfaceCard(g, mCard, rad, cardFill, border, bw, sh, false, false);
             using (var lb = new SolidBrush(pal.TextMuted)) g.DrawString("MASTER OUTPUT", ctx.FontMicro, lb, mCard.X + 14f, mCard.Y + 12f);
             using (var vb = new SolidBrush(pal.TextPrimary)) g.DrawString(muted ? "Muted" : (vPct + "%"), ctx.FontBig, vb, mCard.X + 14f, mCard.Y + 26f);
-            DrawMeter(g, new RectangleF(mCard.X + 126f, mCard.Y + 42f, mCard.Width - 260f, 10f), vPct / 100f, ac1, Color.FromArgb(45, pal.TextMuted), seg, 5f);
+            var volTrack = new RectangleF(mCard.X + 126f, mCard.Y + 42f, mCard.Width - 260f, 10f);
+            DrawMeter(g, volTrack, vPct / 100f, ac1, Color.FromArgb(45, pal.TextMuted), seg, 5f);
+            DrawSliderThumb(g, volTrack, vPct / 100f, pal.TextPrimary, ac1);
+            ctx.Hits.Add(new HitRegion(volTrack, "mixer:vol"));
 
             string[] ids = { "vol:down", "vol:up", "media:mute" };
             string[] lbls = { "−", "+", "Mute" };
@@ -597,7 +646,10 @@ namespace AvoraIslandLite
             DrawSurfaceCard(g, bCard, rad, cardFill, border, bw, sh, false, false);
             using (var lb = new SolidBrush(pal.TextMuted)) g.DrawString("DISPLAY BRIGHTNESS", ctx.FontMicro, lb, bCard.X + 14f, bCard.Y + 12f);
             using (var vb = new SolidBrush(pal.TextPrimary)) g.DrawString(ctx.LastBrightPct + "%", ctx.FontBig, vb, bCard.X + 14f, bCard.Y + 26f);
-            DrawMeter(g, new RectangleF(bCard.X + 126f, bCard.Y + 42f, bCard.Width - 220f, 10f), ctx.LastBrightPct / 100f, ac2, Color.FromArgb(45, pal.TextMuted), seg, 5f);
+            var brtTrack = new RectangleF(bCard.X + 126f, bCard.Y + 42f, bCard.Width - 220f, 10f);
+            DrawMeter(g, brtTrack, ctx.LastBrightPct / 100f, ac2, Color.FromArgb(45, pal.TextMuted), seg, 5f);
+            DrawSliderThumb(g, brtTrack, ctx.LastBrightPct / 100f, pal.TextPrimary, ac2);
+            ctx.Hits.Add(new HitRegion(brtTrack, "mixer:bright"));
 
             var bd = new RectangleF(bCard.Right - 82f, bCard.Y + 30f, 34f, 30f);
             var bu = new RectangleF(bCard.Right - 43f, bCard.Y + 30f, 34f, 30f);
@@ -611,6 +663,16 @@ namespace AvoraIslandLite
             }
             ctx.Hits.Add(new HitRegion(bd, "bright:down"));
             ctx.Hits.Add(new HitRegion(bu, "bright:up"));
+        }
+
+        private static void DrawSliderThumb(Graphics g, RectangleF track, float pct, Color knobFill, Color ring)
+        {
+            pct = Math.Max(0f, Math.Min(1f, pct));
+            float kx = track.X + track.Width * pct;
+            float ky = track.Y + track.Height * 0.5f;
+            using (var sb = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillEllipse(sb, kx - 7f, ky - 6f, 14f, 14f);
+            using (var kb = new SolidBrush(knobFill)) g.FillEllipse(kb, kx - 6.5f, ky - 6.5f, 13f, 13f);
+            using (var kp = new Pen(ring, 1.8f)) g.DrawEllipse(kp, kx - 6.5f, ky - 6.5f, 13f, 13f);
         }
 
         private static bool IsLight(Color c)

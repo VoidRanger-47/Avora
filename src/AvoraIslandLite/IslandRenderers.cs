@@ -835,9 +835,11 @@ namespace AvoraIslandLite
             bool muted;
             float vol = CoreAudioHelper.GetOutputVolume(out muted);
             string volStr = muted ? "VOL MUTED" : ("VOL " + (int)Math.Round(vol * 100f) + "%");
+            var volLblRect = new RectangleF(b.Right - 104f, cy, 104f, 32f);
             using (var vb = new SolidBrush(pal.TextSecondary))
             using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
-                g.DrawString(volStr, ctx.FontMono, vb, new RectangleF(b.Right - 104f, cy, 104f, 32f), sf);
+                g.DrawString(volStr, ctx.FontMono, vb, volLblRect, sf);
+            ctx.Hits.Add(new HitRegion(volLblRect, "media:vol"));
 
             using (var rb = new SolidBrush(pal.TextMuted))
                 g.DrawString(string.Format("Avora • {0:0.0} MB RAM • {1} • {2} • Scroll to switch tabs",

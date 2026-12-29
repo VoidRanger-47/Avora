@@ -111,6 +111,7 @@ namespace AvoraIslandLite
         public const int WM_LBUTTONUP = 0x0202;
         public const int WM_RBUTTONUP = 0x0205;
         public const int WM_MOUSEWHEEL = 0x020A;
+        public const int WM_CAPTURECHANGED = 0x0215;
         public const int WM_MOUSELEAVE = 0x02A3;
         public const int WM_DROPFILES = 0x0233;
         public const int WM_HOTKEY = 0x0312;
@@ -441,6 +442,8 @@ namespace AvoraIslandLite
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT pt);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern IntPtr SetCapture(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool ReleaseCapture();
         [DllImport("user32.dll")] public static extern IntPtr LoadCursorW(IntPtr hInstance, IntPtr name);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string lpClassName, string lpWindowName);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
@@ -853,7 +856,7 @@ namespace AvoraIslandLite
                 }
             }
             catch { }
-            return -1;
+            return GetWmiBrightnessPercent(out supported);
         }
 
         public static bool SetBrightnessPercent(int pct)
@@ -875,7 +878,8 @@ namespace AvoraIslandLite
                             if (GetMonitorBrightness(arr[0].hPhysicalMonitor, out min, out cur, out max) && max > min)
                             {
                                 uint target = min + (uint)Math.Round((pct / 100.0) * (max - min));
-                                return SetMonitorBrightness(arr[0].hPhysicalMonitor, target);
+                                if (SetMonitorBrightness(arr[0].hPhysicalMonitor, target))
+                                    return true;
                             }
                         }
                         finally { DestroyPhysicalMonitors(count, arr); }
@@ -883,6 +887,63 @@ namespace AvoraIslandLite
                 }
             }
             catch { }
+            return SetWmiBrightnessPercent(pct);
+        }
+
+        private static readonly object _wmiBrightLock = new object();
+
+        private static int GetWmiBrightnessPercent(out bool supported)
+        {
+            supported = false;
+            lock (_wmiBrightLock)
+            {
+                try
+                {
+                    Type locType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
+                    if (locType == null) return -1;
+                    dynamic loc = Activator.CreateInstance(locType);
+                    dynamic svc = loc.ConnectServer(".", @"root\WMI");
+                    dynamic items = svc.ExecQuery("SELECT CurrentBrightness FROM WmiMonitorBrightness");
+                    foreach (dynamic it in items)
+                    {
+                        object val = it.Properties_.Item("CurrentBrightness").Value;
+                        if (val != null)
+                        {
+                            supported = true;
+                            return Math.Max(0, Math.Min(100, Convert.ToInt32(val)));
+                        }
+                    }
+                }
+                catch { }
+            }
+            return -1;
+        }
+
+        private static bool SetWmiBrightnessPercent(int pct)
+        {
+            lock (_wmiBrightLock)
+            {
+                try
+                {
+                    Type locType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
+                    if (locType == null) return false;
+                    dynamic loc = Activator.CreateInstance(locType);
+                    dynamic svc = loc.ConnectServer(".", @"root\WMI");
+                    dynamic items = svc.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods");
+                    bool ok = false;
+                    foreach (dynamic it in items)
+                    {
+                        dynamic method = it.Methods_.Item("WmiSetBrightness");
+                        dynamic inParams = method.InParameters.SpawnInstance_();
+                        inParams.Properties_.Item("Brightness").Value = (byte)pct;
+                        inParams.Properties_.Item("Timeout").Value = 1;
+                        it.ExecMethod_("WmiSetBrightness", inParams);
+                        ok = true;
+                    }
+                    return ok;
+                }
+                catch { }
+            }
             return false;
         }
 
