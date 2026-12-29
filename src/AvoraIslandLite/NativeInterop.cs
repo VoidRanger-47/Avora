@@ -74,6 +74,11 @@ namespace AvoraIslandLite
         public const int WM_APP_ALTTAB_CANCEL = 0x8014;
         public const int WM_APP_ALTTAB_THUMBS = 0x8015;
         public const int WM_APP_DESKTOP_SWITCH = 0x8016;
+        public const int WM_APP_KINETIC = 0x8017;
+        public const int WM_APP_QUICK_SETTINGS = 0x8018;
+        public const int WM_APP_FOCUS = 0x8019;
+        public const int WM_APP_CLEAR_LYRICS = 0x801A;
+        public const int WM_WINDOWPOSCHANGING = 0x0046;
         public const int WM_KEYDOWN = 0x0100;
         public const int WM_KEYUP = 0x0101;
         public const int WM_SYSKEYDOWN = 0x0104;

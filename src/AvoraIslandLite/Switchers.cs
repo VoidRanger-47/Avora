@@ -636,6 +636,21 @@ namespace AvoraIslandLite
             RenderFrame();
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            KeepIslandAboveSwitcher();
+        }
+
+        internal static void KeepIslandAboveSwitcher()
+        {
+            IntPtr isl = Native.FindWindowW("AvoraIslandLiteWnd", null);
+            if (isl != IntPtr.Zero && Native.IsWindowVisible(isl))
+                Native.SetWindowPos(isl, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            uint orbFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_ASYNCWINDOWPOS;
+            IntPtr lOrb = Native.FindWindowW(null, "AvoraLeftOrb");
+            if (lOrb != IntPtr.Zero && Native.IsWindowVisible(lOrb))
+                Native.SetWindowPos(lOrb, Native.HWND_TOPMOST, 0, 0, 0, 0, orbFlags);
+            IntPtr rOrb = Native.FindWindowW(null, "AvoraRightOrb");
+            if (rOrb != IntPtr.Zero && Native.IsWindowVisible(rOrb))
+                Native.SetWindowPos(rOrb, Native.HWND_TOPMOST, 0, 0, 0, 0, orbFlags);
         }
 
         private void EnsureWindowAndFonts()
@@ -1127,6 +1142,7 @@ namespace AvoraIslandLite
             RenderCompositeFrame(bufA, null, sw, sh, dir, 0f, prevIdx, prevCount, false);
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, bounds.Left, bounds.Top, sw, sh, Native.SWP_NOACTIVATE);
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
+            AltTabSwitcherOverlay.KeepIslandAboveSwitcher();
 
             SendRealDesktopSwitch(dir);
 
@@ -1208,6 +1224,7 @@ namespace AvoraIslandLite
 
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, bounds.Left, bounds.Top, sw, sh, Native.SWP_NOACTIVATE);
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
+            AltTabSwitcherOverlay.KeepIslandAboveSwitcher();
 
             try
             {

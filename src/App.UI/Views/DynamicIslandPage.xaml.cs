@@ -677,6 +677,10 @@ public sealed partial class DynamicIslandPage : Page
     private const uint WM_APP_GENIE_DEMO = 0x800F;
     private const uint WM_APP_ALTTAB_DEMO = 0x8010;
     private const uint WM_APP_DESKTOP_DEMO = 0x8011;
+    private const uint WM_APP_KINETIC = 0x8017;
+    private const uint WM_APP_QUICK_SETTINGS = 0x8018;
+    private const uint WM_APP_FOCUS = 0x8019;
+    private const uint WM_APP_CLEAR_LYRICS = 0x801A;
     private const int SW_SHOW = 5;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -707,6 +711,29 @@ public sealed partial class DynamicIslandPage : Page
         var minMode = "Genie";
         var drapeoLook = "None";
         var minimalTheme = "Obsidian";
+        var material = "Solid";
+        var character = "Minimal";
+        var spectrumStyle = "Bars";
+        var progressStyle = "Pill";
+        var animStyle = "Default";
+        var position = "TopCenter";
+        var scalePct = "100";
+        var opacityPct = "96";
+        var aqiScale = "US";
+        var lyricOffset = "0";
+        var pinExpanded = false;
+        var pillLyrics = false;
+        var weather = true;
+        var rings = true;
+        var privacy = true;
+        var spectrum = true;
+        var trackTint = true;
+        var reactClock = true;
+        var use12h = false;
+        var showSeconds = false;
+        var weekMon = false;
+        var followMouse = false;
+        var aqiOn = true;
 
         try
         {
@@ -731,6 +758,29 @@ public sealed partial class DynamicIslandPage : Page
                         case "genie_mode": minMode = v; break;
                         case "look": drapeoLook = v; break;
                         case "theme": minimalTheme = v; break;
+                        case "material": material = v; break;
+                        case "character": character = v; break;
+                        case "spectrum_style": spectrumStyle = v; break;
+                        case "progress_style": progressStyle = v; break;
+                        case "anim": animStyle = v; break;
+                        case "position": position = v; break;
+                        case "scale": scalePct = v; break;
+                        case "opacity": opacityPct = v; break;
+                        case "aqi_scale": aqiScale = v; break;
+                        case "lyric_offset": lyricOffset = v; break;
+                        case "pin": pinExpanded = v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase); break;
+                        case "pill_lyrics": pillLyrics = v == "1"; break;
+                        case "weather": weather = v != "0"; break;
+                        case "rings": rings = v != "0"; break;
+                        case "privacy": privacy = v != "0"; break;
+                        case "spectrum": spectrum = v != "0"; break;
+                        case "track_tint": trackTint = v != "0"; break;
+                        case "react_clock": reactClock = v != "0"; break;
+                        case "12h": use12h = v == "1"; break;
+                        case "seconds": showSeconds = v == "1"; break;
+                        case "week_mon": weekMon = v == "1"; break;
+                        case "follow_mouse": followMouse = v == "1"; break;
+                        case "aqi_on": aqiOn = v != "0"; break;
                     }
                 }
             }
@@ -744,10 +794,33 @@ public sealed partial class DynamicIslandPage : Page
         DesktopAnimToggle.IsOn = desktopAnim;
         BuiltInEngineToggle.IsOn = embeddedEngine;
         AutoHideTopToggle.IsOn = autoHideTop;
+        LitePinToggle.IsOn = pinExpanded;
+        LitePillLyricsToggle.IsOn = pillLyrics;
+        LiteWeatherToggle.IsOn = weather;
+        LiteRingsToggle.IsOn = rings;
+        LitePrivacyToggle.IsOn = privacy;
+        LiteSpectrumToggle.IsOn = spectrum;
+        LiteTrackTintToggle.IsOn = trackTint;
+        LiteReactClockToggle.IsOn = reactClock;
+        Lite12hToggle.IsOn = use12h;
+        LiteSecondsToggle.IsOn = showSeconds;
+        LiteWeekMonToggle.IsOn = weekMon;
+        LiteFollowMouseToggle.IsOn = followMouse;
+        LiteAqiToggle.IsOn = aqiOn;
         SelectComboByContent(TaskbarThemeCombo, tbTheme);
         SelectComboByContent(MinimizeAnimCombo, minMode);
         SelectComboByTagOrContent(DrapeoLookCombo, drapeoLook);
         SelectComboByContent(MinimalThemeCombo, minimalTheme);
+        SelectComboByTagOrContent(LiteMaterialCombo, material);
+        SelectComboByTagOrContent(LiteCharCombo, character);
+        SelectComboByTagOrContent(LiteSpectrumCombo, spectrumStyle);
+        SelectComboByTagOrContent(LiteProgressCombo, progressStyle);
+        SelectComboByTagOrContent(LiteAnimCombo, animStyle);
+        SelectComboByTagOrContent(LitePositionCombo, position);
+        SelectComboByTagOrContent(LiteScaleCombo, scalePct);
+        SelectComboByTagOrContent(LiteOpacityCombo, opacityPct);
+        SelectComboByTagOrContent(LiteAqiUnitCombo, aqiScale);
+        SelectComboByTagOrContent(LiteLyricSyncCombo, lyricOffset);
     }
 
     private static void SelectComboByTagOrContent(ComboBox combo, string target)
@@ -791,6 +864,29 @@ public sealed partial class DynamicIslandPage : Page
             dict["desktop_anim"] = DesktopAnimToggle.IsOn ? "1" : "0";
             dict["embedded_island"] = BuiltInEngineToggle.IsOn ? "1" : "0";
             dict["auto_hide"] = AutoHideTopToggle.IsOn ? "1" : "0";
+            dict["pin"] = LitePinToggle.IsOn ? "1" : "0";
+            dict["pill_lyrics"] = LitePillLyricsToggle.IsOn ? "1" : "0";
+            dict["weather"] = LiteWeatherToggle.IsOn ? "1" : "0";
+            dict["rings"] = LiteRingsToggle.IsOn ? "1" : "0";
+            dict["privacy"] = LitePrivacyToggle.IsOn ? "1" : "0";
+            dict["spectrum"] = LiteSpectrumToggle.IsOn ? "1" : "0";
+            dict["track_tint"] = LiteTrackTintToggle.IsOn ? "1" : "0";
+            dict["react_clock"] = LiteReactClockToggle.IsOn ? "1" : "0";
+            dict["12h"] = Lite12hToggle.IsOn ? "1" : "0";
+            dict["seconds"] = LiteSecondsToggle.IsOn ? "1" : "0";
+            dict["week_mon"] = LiteWeekMonToggle.IsOn ? "1" : "0";
+            dict["follow_mouse"] = LiteFollowMouseToggle.IsOn ? "1" : "0";
+            dict["aqi_on"] = LiteAqiToggle.IsOn ? "1" : "0";
+            if (LiteMaterialCombo.SelectedItem is ComboBoxItem matIt) dict["material"] = matIt.Tag as string ?? "Solid";
+            if (LiteCharCombo.SelectedItem is ComboBoxItem chIt) dict["character"] = chIt.Tag as string ?? "Minimal";
+            if (LiteSpectrumCombo.SelectedItem is ComboBoxItem spIt) dict["spectrum_style"] = spIt.Tag as string ?? "Bars";
+            if (LiteProgressCombo.SelectedItem is ComboBoxItem prIt) dict["progress_style"] = prIt.Tag as string ?? "Pill";
+            if (LiteAnimCombo.SelectedItem is ComboBoxItem anIt) dict["anim"] = anIt.Tag as string ?? "Default";
+            if (LitePositionCombo.SelectedItem is ComboBoxItem posIt) dict["position"] = posIt.Tag as string ?? "TopCenter";
+            if (LiteScaleCombo.SelectedItem is ComboBoxItem scIt) dict["scale"] = scIt.Tag as string ?? "100";
+            if (LiteOpacityCombo.SelectedItem is ComboBoxItem opIt) dict["opacity"] = opIt.Tag as string ?? "96";
+            if (LiteAqiUnitCombo.SelectedItem is ComboBoxItem aqIt) dict["aqi_scale"] = aqIt.Tag as string ?? "US";
+            if (LiteLyricSyncCombo.SelectedItem is ComboBoxItem lsIt) dict["lyric_offset"] = lsIt.Tag as string ?? "0";
             if (TaskbarThemeCombo.SelectedItem is ComboBoxItem { Content: string th }) dict["tb_theme"] = th;
             if (MinimizeAnimCombo.SelectedItem is ComboBoxItem { Content: string mm }) dict["genie_mode"] = mm;
             if (DrapeoLookCombo.SelectedItem is ComboBoxItem lookItem)
@@ -890,7 +986,7 @@ public sealed partial class DynamicIslandPage : Page
         await TriggerLitePreviewAsync(WM_APP_DESKTOP_DEMO, "Playing animated Desktop Switcher preview.");
     }
 
-    private async Task TriggerLitePreviewAsync(uint msg, string status)
+    private async Task TriggerLitePreviewAsync(uint msg, string status, int wParam = 0)
     {
         var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
         if (hwnd == IntPtr.Zero)
@@ -901,9 +997,53 @@ public sealed partial class DynamicIslandPage : Page
         }
         if (hwnd != IntPtr.Zero)
         {
-            PostMessageW(hwnd, msg, IntPtr.Zero, IntPtr.Zero);
+            PostMessageW(hwnd, msg, new IntPtr(wParam), IntPtr.Zero);
             StatusFooterText.Text = status;
         }
+    }
+
+    private void LiteOption_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        SaveAndPushLiteTaskbarSettings(false);
+        StatusFooterText.Text = "Island option updated live.";
+    }
+
+    private void LiteOption_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isBinding) return;
+        SaveAndPushLiteTaskbarSettings(false);
+        StatusFooterText.Text = "Island setting synced live.";
+    }
+
+    private async void LaunchKinetic_Click(object sender, RoutedEventArgs e) =>
+        await TriggerLitePreviewAsync(WM_APP_KINETIC, "Toggled full-screen Kinetic lyrics overlay.");
+
+    private async void OpenQuickSettings_Click(object sender, RoutedEventArgs e) =>
+        await TriggerLitePreviewAsync(WM_APP_QUICK_SETTINGS, "Toggled Quick Settings (Wi-Fi, Bluetooth, Win+A).");
+
+    private async void Focus25_Click(object sender, RoutedEventArgs e) =>
+        await TriggerLitePreviewAsync(WM_APP_FOCUS, "Started 25-minute focus timer on Island.", 25);
+
+    private async void Focus5_Click(object sender, RoutedEventArgs e) =>
+        await TriggerLitePreviewAsync(WM_APP_FOCUS, "Started 5-minute break timer on Island.", 5);
+
+    private async void FocusStop_Click(object sender, RoutedEventArgs e) =>
+        await TriggerLitePreviewAsync(WM_APP_FOCUS, "Stopped focus timer.", 0);
+
+    private async void ClearLyricsCache_Click(object sender, RoutedEventArgs e) =>
+        await TriggerLitePreviewAsync(WM_APP_CLEAR_LYRICS, "Cleared local lyrics cache.");
+
+    private void QuitAllAvora_Click(object sender, RoutedEventArgs e)
+    {
+        if (AvoraIslandLite.Program.QuitAllRequested is { } quit)
+        {
+            quit();
+            return;
+        }
+        AvoraIslandLite.TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1);
+        AvoraIslandLite.GenieAnimator.RestoreSystemMinimizeAnimation();
+        Environment.Exit(0);
     }
 
     private void RestoreRealTaskbar_Click(object sender, RoutedEventArgs e)

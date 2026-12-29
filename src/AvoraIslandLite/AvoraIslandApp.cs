@@ -544,10 +544,45 @@ namespace AvoraIslandLite
             }
         }
 
+        private const uint SWP_NOZORDER_FLAG = 0x0004;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WINDOWPOS
+        {
+            public IntPtr hwnd;
+            public IntPtr hwndInsertAfter;
+            public int x, y, cx, cy;
+            public uint flags;
+        }
+
+        private void KeepOnTop()
+        {
+            if (_hwnd == IntPtr.Zero || _autoHiddenByEdge || !Native.IsWindowVisible(_hwnd)) return;
+            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            uint orbFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_ASYNCWINDOWPOS;
+            if (_leftOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_leftOrbHwnd))
+                Native.SetWindowPos(_leftOrbHwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, orbFlags);
+            if (_rightOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_rightOrbHwnd))
+                Native.SetWindowPos(_rightOrbHwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, orbFlags);
+        }
+
         private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
             switch (msg)
             {
+                case Native.WM_WINDOWPOSCHANGING:
+                    if (!_autoHiddenByEdge && lParam != IntPtr.Zero)
+                    {
+                        var wp = (WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(WINDOWPOS));
+                        if ((wp.flags & SWP_NOZORDER_FLAG) == 0 && wp.hwndInsertAfter != Native.HWND_TOPMOST)
+                        {
+                            wp.hwndInsertAfter = Native.HWND_TOPMOST;
+                            Marshal.StructureToPtr(wp, lParam, false);
+                        }
+                    }
+                    return IntPtr.Zero;
+
                 case Native.WM_MOUSEACTIVATE:
                     return new IntPtr(Native.MA_NOACTIVATE);
 
@@ -749,17 +784,60 @@ namespace AvoraIslandLite
                 case Native.WM_APP_GENIE_DEMO: _genie.PreviewDemo(); return IntPtr.Zero;
                 case Native.WM_APP_ALTTAB_DEMO: if (_altTab != null) _altTab.PreviewDemo(); return IntPtr.Zero;
                 case Native.WM_APP_DESKTOP_DEMO: if (_desktopSwitcher != null) _desktopSwitcher.PreviewDemo(); return IntPtr.Zero;
-                case Native.WM_APP_ALTTAB_STEP: if (_altTab != null) _altTab.OpenOrStep(wParam.ToInt32()); return IntPtr.Zero;
-                case Native.WM_APP_ALTTAB_COMMIT: if (_altTab != null) _altTab.Commit(); return IntPtr.Zero;
-                case Native.WM_APP_ALTTAB_CANCEL: if (_altTab != null) _altTab.Cancel(); return IntPtr.Zero;
-                case Native.WM_APP_ALTTAB_THUMBS: if (_altTab != null) _altTab.ApplyReadyThumbnails(); return IntPtr.Zero;
-                case Native.WM_APP_DESKTOP_SWITCH: if (_desktopSwitcher != null) _desktopSwitcher.SwitchDesktop(wParam.ToInt32()); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_STEP: if (_altTab != null) _altTab.OpenOrStep(wParam.ToInt32()); KeepOnTop(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_COMMIT: if (_altTab != null) _altTab.Commit(); KeepOnTop(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_CANCEL: if (_altTab != null) _altTab.Cancel(); KeepOnTop(); return IntPtr.Zero;
+                case Native.WM_APP_ALTTAB_THUMBS: if (_altTab != null) _altTab.ApplyReadyThumbnails(); KeepOnTop(); return IntPtr.Zero;
+                case Native.WM_APP_DESKTOP_SWITCH: if (_desktopSwitcher != null) _desktopSwitcher.SwitchDesktop(wParam.ToInt32()); KeepOnTop(); return IntPtr.Zero;
+                case Native.WM_APP_KINETIC:
+                    {
+                        var sp = DrapeoStyleSpec.Get(_settings.Look);
+                        _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, sp != null ? sp.Accent : ThemePalette.Get(_settings.Theme).Accent, null);
+                        return IntPtr.Zero;
+                    }
+                case Native.WM_APP_QUICK_SETTINGS:
+                    if (_taskbar != null) _taskbar.ToggleQuickSettings();
+                    return IntPtr.Zero;
+                case Native.WM_APP_FOCUS:
+                    {
+                        int mins = wParam.ToInt32();
+                        if (mins > 0) { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(mins); }
+                        else { _focusRunning = false; }
+                        RenderFrame();
+                        return IntPtr.Zero;
+                    }
+                case Native.WM_APP_CLEAR_LYRICS:
+                    {
+                        int fc; long bc;
+                        LyricsEngine.ClearCache(out fc, out bc);
+                        return IntPtr.Zero;
+                    }
                 case Native.WM_APP_RELOAD_SETTINGS:
                     {
                         var fresh = IslandSettings.Load();
+                        bool wasPinned = _settings.PinExpanded;
                         _settings.Look = fresh.Look;
                         _settings.Theme = fresh.Theme;
                         _settings.Material = fresh.Material;
+                        _settings.Character = fresh.Character;
+                        _settings.Spectrum = fresh.Spectrum;
+                        _settings.ProgressStyle = fresh.ProgressStyle;
+                        _settings.Animation = fresh.Animation;
+                        _settings.AqiUnit = fresh.AqiUnit;
+                        _settings.LyricsOffsetMs = fresh.LyricsOffsetMs;
+                        _settings.PinExpanded = fresh.PinExpanded;
+                        _settings.ShowWeather = fresh.ShowWeather;
+                        _settings.ShowPrivacyDots = fresh.ShowPrivacyDots;
+                        _settings.ShowSpectrum = fresh.ShowSpectrum;
+                        _settings.ShowCollapsedLyrics = fresh.ShowCollapsedLyrics;
+                        _settings.ShowTransferRings = fresh.ShowTransferRings;
+                        _settings.ShowSeconds = fresh.ShowSeconds;
+                        _settings.Use12Hour = fresh.Use12Hour;
+                        _settings.WeekStartsMonday = fresh.WeekStartsMonday;
+                        _settings.FollowMouseMonitor = fresh.FollowMouseMonitor;
+                        _settings.ReactToClock = fresh.ReactToClock;
+                        _settings.EnableAirQuality = fresh.EnableAirQuality;
+                        _settings.LiveTrackTint = fresh.LiveTrackTint;
                         _settings.Position = fresh.Position;
                         _settings.OpacityPercent = fresh.OpacityPercent;
                         _settings.ScalePercent = fresh.ScalePercent;
@@ -777,7 +855,10 @@ namespace AvoraIslandLite
                         _genie.UpdateSettings(_settings.MinimizeMode, _settings.GenieDurationMs);
                         if (_switcherHook != null) _switcherHook.Sync();
                         if (_taskbar != null) _taskbar.ApplyVisibility();
+                        if (_settings.EnableAirQuality) _aqi.RefreshAsync(_weather.Latitude, _weather.Longitude, delegate { RequestAsyncRefresh(); });
+                        if (_settings.PinExpanded && !wasPinned) SetExpanded(true);
                         SyncAutoHideTimer();
+                        StartAnim();
                         RenderFrame();
                         return IntPtr.Zero;
                     }
@@ -1155,6 +1236,7 @@ namespace AvoraIslandLite
             }
             if (_settings.ShowTransferRings && _downloads.HasActive) StartAnim();
             if (_slowTick % 60 == 0 && !_expanded) Native.TrimMemory();
+            KeepOnTop();
             RenderFrame();
         }
 

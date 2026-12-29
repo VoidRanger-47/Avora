@@ -224,6 +224,128 @@
                 </StackPanel>
             </Border>
 
+            <!-- Island Menu & Quick Controls (Full parity with Island right-click menu) -->
+            <Border Style="{StaticResource StudioSurfaceCardStyle}">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="ISLAND MENU &amp; CONTROLS" Style="{StaticResource StudioEyebrowStyle}" />
+                            <TextBlock Text="Right-Click Menu Options &amp; Quick Actions" Style="{StaticResource StudioSectionTitleStyle}" />
+                            <TextBlock
+                                Text="Every option from the Dynamic Island right-click menu lives here too — changes sync live with the Island and persist automatically."
+                                TextWrapping="Wrap"
+                                Style="{StaticResource StudioCaptionStyle}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            CornerRadius="8"
+                            Padding="12,6"
+                            Content="Quit All Avora"
+                            ToolTipService.ToolTip="Terminate all Avora programs cleanly (Ctrl+Alt+Shift+Q)"
+                            VerticalAlignment="Center"
+                            Click="QuitAllAvora_Click" />
+                    </Grid>
+
+                    <!-- Quick Actions Row -->
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button CornerRadius="8" Padding="12,6" Content="Kinetic Lyrics" Click="LaunchKinetic_Click" />
+                        <Button CornerRadius="8" Padding="12,6" Content="Quick Settings (Win+A)" Click="OpenQuickSettings_Click" />
+                        <Button CornerRadius="8" Padding="12,6" Content="Focus 25m" Click="Focus25_Click" />
+                        <Button CornerRadius="8" Padding="12,6" Content="Break 5m" Click="Focus5_Click" />
+                        <Button CornerRadius="8" Padding="12,6" Content="Stop Focus" Click="FocusStop_Click" />
+                        <Button CornerRadius="8" Padding="12,6" Content="Clear Lyrics Cache" Click="ClearLyricsCache_Click" />
+                    </StackPanel>
+
+                    <Border Height="1" Background="{ThemeResource StudioCardBorderBrush}" Opacity="0.6" />
+
+                    <!-- Appearance & Layout Dropdowns -->
+                    <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
+                        <ComboBox x:Name="LiteMaterialCombo" Header="Backdrop Material" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="Solid (Flat)" Tag="Solid" />
+                            <ComboBoxItem Content="Translucent" Tag="Translucent" />
+                            <ComboBoxItem Content="Acrylic (Frosted)" Tag="Acrylic" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteCharCombo" Grid.Column="1" Header="Clock Character" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="Minimal Clock" Tag="Minimal" />
+                            <ComboBoxItem Content="Sky Cat" Tag="SkyCat" />
+                            <ComboBoxItem Content="Aurora Planet" Tag="AuroraPlanet" />
+                            <ComboBoxItem Content="Astronaut" Tag="Astronaut" />
+                            <ComboBoxItem Content="Black Hole" Tag="BlackHole" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteSpectrumCombo" Grid.Column="2" Header="Spectrum Style" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="Bars" Tag="Bars" />
+                            <ComboBoxItem Content="Mirror" Tag="Mirror" />
+                            <ComboBoxItem Content="Wave" Tag="Wave" />
+                            <ComboBoxItem Content="Dots" Tag="Dots" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteProgressCombo" Grid.Column="3" Header="Progress Style" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="Pill" Tag="Pill" />
+                            <ComboBoxItem Content="Glow" Tag="Glow" />
+                            <ComboBoxItem Content="Minimal" Tag="Minimal" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteAnimCombo" Grid.Column="4" Header="Animation Style" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="Smooth" Tag="Smooth" />
+                            <ComboBoxItem Content="Default" Tag="Default" />
+                            <ComboBoxItem Content="Bouncy" Tag="Bouncy" />
+                            <ComboBoxItem Content="Snappy" Tag="Snappy" />
+                        </ComboBox>
+
+                        <ComboBox x:Name="LitePositionCombo" Grid.Row="1" Header="Island Position" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="Top Center" Tag="TopCenter" />
+                            <ComboBoxItem Content="Top Left" Tag="TopLeft" />
+                            <ComboBoxItem Content="Top Right" Tag="TopRight" />
+                            <ComboBoxItem Content="Bottom Center" Tag="BottomCenter" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteScaleCombo" Grid.Row="1" Grid.Column="1" Header="Size Scale" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="85%" Tag="85" />
+                            <ComboBoxItem Content="100%" Tag="100" />
+                            <ComboBoxItem Content="115%" Tag="115" />
+                            <ComboBoxItem Content="130%" Tag="130" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteOpacityCombo" Grid.Row="1" Grid.Column="2" Header="Opacity" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="100%" Tag="100" />
+                            <ComboBoxItem Content="96%" Tag="96" />
+                            <ComboBoxItem Content="88%" Tag="88" />
+                            <ComboBoxItem Content="76%" Tag="76" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteAqiUnitCombo" Grid.Row="1" Grid.Column="3" Header="AQI Scale" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="US AQI" Tag="US" />
+                            <ComboBoxItem Content="European AQI" Tag="EU" />
+                            <ComboBoxItem Content="Indian AQI" Tag="India" />
+                        </ComboBox>
+                        <ComboBox x:Name="LiteLyricSyncCombo" Grid.Row="1" Grid.Column="4" Header="Lyrics Sync Offset" HorizontalAlignment="Stretch" SelectionChanged="LiteOption_SelectionChanged">
+                            <ComboBoxItem Content="-500 ms" Tag="-500" />
+                            <ComboBoxItem Content="-250 ms" Tag="-250" />
+                            <ComboBoxItem Content="0 ms" Tag="0" />
+                            <ComboBoxItem Content="250 ms" Tag="250" />
+                            <ComboBoxItem Content="500 ms" Tag="500" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Border Height="1" Background="{ThemeResource StudioCardBorderBrush}" Opacity="0.6" />
+
+                    <!-- Feature & Behavior Toggles -->
+                    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="10">
+                        <ToggleSwitch x:Name="LitePinToggle" Header="Pin Expanded" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LitePillLyricsToggle" Grid.Column="1" Header="Lyrics on Pill" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteWeatherToggle" Grid.Column="2" Header="Weather on Pill" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteRingsToggle" Grid.Column="3" Header="Transfer Rings" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+
+                        <ToggleSwitch x:Name="LitePrivacyToggle" Grid.Row="1" Header="Camera / Mic Dots" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteSpectrumToggle" Grid.Row="1" Grid.Column="1" Header="Audio Spectrum" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteTrackTintToggle" Grid.Row="1" Grid.Column="2" Header="Live Track Tint" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteReactClockToggle" Grid.Row="1" Grid.Column="3" Header="React to Clock" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+
+                        <ToggleSwitch x:Name="Lite12hToggle" Grid.Row="2" Header="12-Hour Clock" OnContent="12h" OffContent="24h" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteSecondsToggle" Grid.Row="2" Grid.Column="1" Header="Show Seconds" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteWeekMonToggle" Grid.Row="2" Grid.Column="2" Header="Week Starts Monday" OnContent="Mon" OffContent="Sun" Toggled="LiteOption_Toggled" />
+                        <ToggleSwitch x:Name="LiteFollowMouseToggle" Grid.Row="2" Grid.Column="3" Header="Follow Mouse Monitor" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+
+                        <ToggleSwitch x:Name="LiteAqiToggle" Grid.Row="3" Header="Air Quality (Open-Meteo)" OnContent="On" OffContent="Off" Toggled="LiteOption_Toggled" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- Look & Visual Style Gallery (Clean 2-row Grid so all 9 styles never clip!) -->
             <Border Style="{StaticResource StudioSurfaceCardStyle}">
                 <StackPanel Spacing="14">
