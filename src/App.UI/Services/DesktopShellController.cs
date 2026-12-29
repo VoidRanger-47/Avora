@@ -385,12 +385,16 @@ public sealed class DesktopShellController : IDisposable
         _lyricsWindow.ShowOverlay();
     }
 
-    public void BringStudioToFront() => _studioWindow?.Activate();
+    public void BringStudioToFront()
+    {
+        if (_studioWindow is MainWindow mw) mw.ShowFromTray();
+        else _studioWindow?.Activate();
+    }
 
     public void OpenStudioSection(string pageTag)
     {
         _popupWindow?.HidePopup();
-        _studioWindow?.Activate();
+        BringStudioToFront();
         App.Services.NavigationService.NavigateTo(pageTag);
     }
 

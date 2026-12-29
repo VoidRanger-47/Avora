@@ -74,7 +74,8 @@ public enum HotkeyAction
 {
     OpenCommandPalette,
     ToggleDynamicIsland,
-    ToggleTopShellBars
+    ToggleTopShellBars,
+    TerminateAllAvora
 }
 
 public sealed record GlobalHotkeyBinding(

@@ -20,6 +20,10 @@ public sealed partial class MainWindow : Window
     private readonly AppServices _services;
     private readonly MainShellViewModel _viewModel;
     private DisplayAreaWatcher? _displayWatcher;
+    private Services.SystemTrayIconService? _trayIcon;
+    private bool _allowClose;
+    private bool _isTerminating;
+    private bool _shownTrayBalloon;
     private bool _isSyncingSelection;
 
     public MainWindow(AppServices services)
@@ -52,27 +56,126 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() => UpdateTitleBarIslandPill(visible));
         };
 
+        var hwnd = WindowNative.GetWindowHandle(this);
         var hotkeys = _services.ResolvePhaseService<IGlobalHotkeyService>();
         if (hotkeys is not null)
         {
-            hotkeys.AttachWindow(WindowNative.GetWindowHandle(this));
+            hotkeys.AttachWindow(hwnd);
             hotkeys.HotkeyPressed += OnGlobalHotkeyPressed;
             hotkeys.RegisterDefaultHotkeys();
         }
+
+        // Host callbacks so the embedded Island's right-click menu restores Studio from tray or cleanly exits everything.
+        AvoraIslandLite.Program.OpenStudioRequested = () => DispatcherQueue.TryEnqueue(ShowFromTray);
+        AvoraIslandLite.Program.QuitAllRequested = () => DispatcherQueue.TryEnqueue(TerminateAllAvora);
+
+        _trayIcon = new Services.SystemTrayIconService();
+        _trayIcon.OpenStudioRequested += () => DispatcherQueue.TryEnqueue(ShowFromTray);
+        _trayIcon.ToggleIslandRequested += () => DispatcherQueue.TryEnqueue(async () =>
+            await _services.DynamicIslandService.SetIslandVisibleAsync(!_services.DynamicIslandService.IsIslandVisible));
+        _trayIcon.RestoreTaskbarRequested += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            AvoraIslandLite.TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1);
+            AvoraIslandLite.GenieAnimator.RestoreSystemMinimizeAnimation();
+        });
+        _trayIcon.QuitAllRequested += () => DispatcherQueue.TryEnqueue(TerminateAllAvora);
+        _trayIcon.SessionEnding += () => _allowClose = true;
+        var trayIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Avora.ico");
+        _trayIcon.Attach(hwnd, trayIconPath);
 
         RootShellGrid.Loaded += async (_, _) => await InitializeShellAsync();
         RootShellGrid.SizeChanged += (_, _) => UpdateTitleBarInsets();
         Closed += (_, _) =>
         {
+            if (_isTerminating) return;
             _displayWatcher?.Stop();
+            _trayIcon?.Dispose();
             _services.DisposeFloatingControllers();
             Application.Current?.Exit();
         };
         if (AppWindow is not null)
         {
             AppWindow.Changed += OnMainWindowChanged;
+            AppWindow.Closing += OnMainWindowClosing;
         }
         StartDisplayWatcher();
+    }
+
+    private void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_allowClose || _isTerminating)
+        {
+            return;
+        }
+
+        // Hide to the Windows System Tray (Hidden Icons) like Discord/WhatsApp so AvoraIsland stays alive.
+        args.Cancel = true;
+        HideToSystemTray();
+    }
+
+    public void HideToSystemTray()
+    {
+        AppWindow?.Hide();
+        if (!_shownTrayBalloon)
+        {
+            _shownTrayBalloon = true;
+            _trayIcon?.ShowBalloonHint(
+                "Avora is still running",
+                "Hidden in system tray so Avora Island stays active. Press Ctrl+Alt+Shift+Q to quit all Avora programs.");
+        }
+        ProcessMemoryOptimizer.TrimWorkingSet(includeGcCollect: true, compactLargeObjectHeap: true, force: true);
+    }
+
+    public void ShowFromTray()
+    {
+        AppWindow?.Show();
+        if (AppWindow?.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+        Activate();
+    }
+
+    public void TerminateAllAvora()
+    {
+        if (_isTerminating) return;
+        _isTerminating = true;
+        _allowClose = true;
+
+        try
+        {
+            AvoraIslandLite.TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1);
+            AvoraIslandLite.GenieAnimator.RestoreSystemMinimizeAnimation();
+        }
+        catch { }
+
+        try { _displayWatcher?.Stop(); } catch { }
+        try { _services.ResolvePhaseService<IGlobalHotkeyService>()?.Dispose(); } catch { }
+        try { _trayIcon?.Dispose(); } catch { }
+        try { _services.DisposeFloatingControllers(); } catch { }
+
+        var myPid = Environment.ProcessId;
+        foreach (var procName in new[] { "AvoraIsland", "AvoraIslandLite", "Avora" })
+        {
+            try
+            {
+                foreach (var proc in System.Diagnostics.Process.GetProcessesByName(procName))
+                {
+                    using (proc)
+                    {
+                        if (proc.Id != myPid)
+                        {
+                            try { proc.Kill(entireProcessTree: true); } catch { }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        try { Close(); } catch { }
+        try { Application.Current?.Exit(); } catch { }
+        Environment.Exit(0);
     }
 
     private void StartDisplayWatcher()
@@ -223,7 +326,7 @@ public sealed partial class MainWindow : Window
             switch (action)
             {
                 case HotkeyAction.OpenCommandPalette:
-                    Activate();
+                    ShowFromTray();
                     await OpenCommandPaletteAsync();
                     break;
 
@@ -236,6 +339,10 @@ public sealed partial class MainWindow : Window
                     {
                         await _services.DesktopShell.SetTopShellBarsVisibleAsync(!_services.DesktopShell.AreBarsVisible);
                     }
+                    break;
+
+                case HotkeyAction.TerminateAllAvora:
+                    TerminateAllAvora();
                     break;
             }
         });
@@ -264,7 +371,7 @@ public sealed partial class MainWindow : Window
         await Task.Delay(150);
 
         _services.Logger.Info(nameof(MainWindow), $"AUDIT_PAGES_OK visited={tags.Length} islandVisible={_services.DynamicIslandService.IsIslandVisible}");
-        Close();
+        TerminateAllAvora();
     }
 
     private void UpdateTitleBarIslandPill(bool visible)

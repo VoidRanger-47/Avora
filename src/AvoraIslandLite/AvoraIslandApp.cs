@@ -19,6 +19,9 @@ namespace AvoraIslandLite
 
     internal static class Program
     {
+        public static Action OpenStudioRequested;
+        public static Action QuitAllRequested;
+
 #if !AVORA_HOSTED
         [STAThread]
         private static void Main(string[] args)
@@ -70,6 +73,7 @@ namespace AvoraIslandLite
         private const int HOTKEY_TOGGLE = 0xA401;
         private const int HOTKEY_MIC = 0xA402;
         private const int HOTKEY_RESTORE_TB = 0xA403;
+        private const int HOTKEY_QUIT_ALL = 0xA404;
 
         // Menu command IDs
         private const uint CMD_PIN = 100;
@@ -306,6 +310,9 @@ namespace AvoraIslandLite
             Native.RegisterHotKey(_hwnd, HOTKEY_TOGGLE, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, Native.VK_D);
             Native.RegisterHotKey(_hwnd, HOTKEY_MIC, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, Native.VK_M);
             Native.RegisterHotKey(_hwnd, HOTKEY_RESTORE_TB, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x54 /* T */);
+#if !AVORA_HOSTED
+            Native.RegisterHotKey(_hwnd, HOTKEY_QUIT_ALL, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x51 /* Q */);
+#endif
 
             _telemetry.Sample();
             _downloads.Refresh();
@@ -705,6 +712,10 @@ namespace AvoraIslandLite
                         _settings.Save();
                         RenderFrame();
                     }
+                    else if (wParam.ToInt32() == HOTKEY_QUIT_ALL)
+                    {
+                        TerminateAllAvoraFromIsland();
+                    }
                     return IntPtr.Zero;
 
                 case Native.WM_DISPLAYCHANGE:
@@ -760,6 +771,9 @@ namespace AvoraIslandLite
                     Native.UnregisterHotKey(hWnd, HOTKEY_TOGGLE);
                     Native.UnregisterHotKey(hWnd, HOTKEY_MIC);
                     Native.UnregisterHotKey(hWnd, HOTKEY_RESTORE_TB);
+#if !AVORA_HOSTED
+                    Native.UnregisterHotKey(hWnd, HOTKEY_QUIT_ALL);
+#endif
                     Native.KillTimer(hWnd, TIMER_ANIM);
                     Native.KillTimer(hWnd, TIMER_SLOW);
                     SetOutsideClickTimer(false);
@@ -1488,7 +1502,7 @@ namespace AvoraIslandLite
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_CLEAR_LYRICS), "Clear lyrics cache");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_OPEN_STUDIO), "Open Avora Studio");
             Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_HIDE), "Hide Island (Ctrl+Alt+D)");
-            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_EXIT), "Exit");
+            Native.AppendMenuW(menu, Native.MF_STRING, new UIntPtr(CMD_EXIT), "Exit All Avora (Ctrl+Alt+Shift+Q)");
 
             Native.POINT pt;
             Native.GetCursorPos(out pt);
@@ -1546,13 +1560,22 @@ namespace AvoraIslandLite
             else if (cmd >= CMD_SYNC_BASE && cmd < CMD_SYNC_BASE + 5) _settings.LyricsOffsetMs = syncs[cmd - CMD_SYNC_BASE];
             else if (cmd == CMD_OPEN_STUDIO)
             {
+                if (Program.OpenStudioRequested != null)
+                {
+                    Program.OpenStudioRequested();
+                    return;
+                }
                 var running = Process.GetProcessesByName("Avora");
                 bool anyRunning = running.Length > 0;
                 for (int i = 0; i < running.Length; i++) running[i].Dispose();
                 if (anyRunning)
                 {
                     IntPtr existingHwnd = Native.FindWindowW(null, "Avora");
-                    if (existingHwnd != IntPtr.Zero) Native.SetForegroundWindow(existingHwnd);
+                    if (existingHwnd != IntPtr.Zero)
+                    {
+                        Native.ShowWindow(existingHwnd, Native.SW_RESTORE);
+                        Native.SetForegroundWindow(existingHwnd);
+                    }
                 }
                 else
                 {
@@ -1563,11 +1586,43 @@ namespace AvoraIslandLite
                 return;
             }
             else if (cmd == CMD_HIDE) { Native.ShowWindow(_hwnd, Native.SW_HIDE); Native.TrimMemory(); return; }
-            else if (cmd == CMD_EXIT) { Native.DestroyWindow(_hwnd); return; }
+            else if (cmd == CMD_EXIT) { TerminateAllAvoraFromIsland(); return; }
             else return;
 
             _settings.Save();
             RenderFrame();
+        }
+
+        private void TerminateAllAvoraFromIsland()
+        {
+            if (Program.QuitAllRequested != null)
+            {
+                Program.QuitAllRequested();
+                return;
+            }
+            try { TaskbarStylerOverlay.RestoreAllNativeTaskbars(-1); } catch { }
+            try { GenieAnimator.RestoreSystemMinimizeAnimation(); } catch { }
+            int myPid = Process.GetCurrentProcess().Id;
+            string[] names = { "Avora", "AvoraIsland", "AvoraIslandLite" };
+            for (int n = 0; n < names.Length; n++)
+            {
+                try
+                {
+                    var procs = Process.GetProcessesByName(names[n]);
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        using (procs[i])
+                        {
+                            if (procs[i].Id != myPid)
+                            {
+                                try { procs[i].Kill(); } catch { }
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            Native.DestroyWindow(_hwnd);
         }
 
         private static IntPtr BuildEnumMenu(uint baseId, string[] labels, int activeIdx)

@@ -14,11 +14,13 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
     private const uint WmHotkey = 0x0312;
     private const uint ModAlt = 0x0001;
     private const uint ModControl = 0x0002;
+    private const uint ModShift = 0x0004;
     private const uint ModNoRepeat = 0x4000;
 
     private const uint VkSpace = 0x20;
     private const uint VkI = 0x49;
     private const uint VkB = 0x42;
+    private const uint VkQ = 0x51;
 
     private static readonly UIntPtr SubclassId = new(0x484B4559); // 'HKEY'
 
@@ -71,7 +73,8 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
         {
             (9101, HotkeyAction.OpenCommandPalette, ModAlt | ModNoRepeat, VkSpace, "Alt+Space"),
             (9102, HotkeyAction.ToggleDynamicIsland, ModControl | ModAlt | ModNoRepeat, VkI, "Ctrl+Alt+I"),
-            (9103, HotkeyAction.ToggleTopShellBars, ModControl | ModAlt | ModNoRepeat, VkB, "Ctrl+Alt+B")
+            (9103, HotkeyAction.ToggleTopShellBars, ModControl | ModAlt | ModNoRepeat, VkB, "Ctrl+Alt+B"),
+            (9104, HotkeyAction.TerminateAllAvora, ModControl | ModAlt | ModShift | ModNoRepeat, VkQ, "Ctrl+Alt+Shift+Q")
         };
 
         var registeredAny = false;

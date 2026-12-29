@@ -78,7 +78,7 @@
                             <TextBlock Text="TASKBAR &amp; MOTION" Style="{StaticResource StudioEyebrowStyle}" />
                             <TextBlock Text="Custom Taskbar, Studio Looks &amp; Fluid Funnel" Style="{StaticResource StudioSectionTitleStyle}" />
                             <TextBlock
-                                Text="Optionally hides the Windows taskbar while your custom dock is active and restores it automatically on disable, exit, or Ctrl+Alt+Shift+T. Optional Weather/AQI/Lyrics network requests can be toggled off from the island menu."
+                                Text="Optionally hides the Windows taskbar while your custom dock is active and restores it automatically on disable, exit, or Ctrl+Alt+Shift+T. Closing Studio hides Avora to the system tray so the Island stays active; press Ctrl+Alt+Shift+Q to terminate all Avora programs. Optional Weather/AQI/Lyrics network requests can be toggled off from the island menu."
                                 TextWrapping="Wrap"
                                 Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
