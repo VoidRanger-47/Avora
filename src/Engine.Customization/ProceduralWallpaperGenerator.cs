@@ -3,21 +3,64 @@ using WinPersonalization.Core.Models;
 
 namespace WinPersonalization.Customization;
 
+public sealed record StyleWallpaperEntry(
+    string Variant,
+    string Name,
+    ShellStylePreset Preset,
+    bool IsLight,
+    string Subtitle,
+    string PrimaryHex,
+    string AccentHex,
+    string FileName);
+
 /// <summary>
 /// Pure offline 24-bit BMP procedural wallpaper generator matching every Look Style preset
-/// (Wabi-Sabi sand waves, Matte obsidian ridges, Glass horizon aurora, Nothing dot dark, Neo lavender, Windows 11, Forest Amber)
+/// (Minecraft Overworld/Daylight, Arcade Pop, Dot Matrix Noir, Liquid Glass, Warm Stone, Matte, Neo, Material, Windows 11, Forest Amber)
 /// with zero native GDI/System.Drawing package dependencies.
 /// </summary>
 public static class ProceduralWallpaperGenerator
 {
+    public const int StandardWidth = 1920;
+    public const int StandardHeight = 1080;
+
+    public static IReadOnlyList<StyleWallpaperEntry> Entries { get; } =
+    [
+        new("minecraft-dark", "Minecraft Overworld", ShellStylePreset.Minecraft, false, "Starlit voxel night sky, square moon, grass ridge, and glowing ore veins", "#0C1222", "#5EA83A", "style-minecraft-dark.bmp"),
+        new("minecraft-light", "Minecraft Daylight", ShellStylePreset.Minecraft, true, "Bright Overworld sky, square sun, puffy clouds, and stepped ore strata", "#6AAEF2", "#76C644", "style-minecraft-light.bmp"),
+        new("arcade-dark", "Arcade Pop", ShellStylePreset.Arcade, false, "Retro pixel-stepped sunset horizon with dark cityscape skyline", "#6C448A", "#F5A698", "style-arcade-dark.bmp"),
+        new("nothing-dark", "Dot Matrix Noir", ShellStylePreset.Nothing, false, "OLED black hairline dot grid punctuated by Signal Red dots", "#070707", "#D71921", "style-nothing-dark.bmp"),
+        new("liquid-glass-dark", "iOS Liquid Glass Dark", ShellStylePreset.Glass, false, "Sapphire, cyan, and iris caustic ribbons with specular sheen", "#061026", "#3DA4E0", "style-liquid-glass-dark.bmp"),
+        new("liquid-glass-light", "iOS Liquid Glass Light", ShellStylePreset.Glass, true, "Luminous aqua, sky, and pearl frosted glass waves", "#D4E6F8", "#9AD0F5", "style-liquid-glass-light.bmp"),
+        new("wabisabi-dark", "Warm Stone Earth", ShellStylePreset.WabiSabi, false, "Smoked charcoal stoneware waves with subtle bronze glow", "#151411", "#383027", "style-wabisabi-dark.bmp"),
+        new("wabisabi-light", "Warm Stone Paper", ShellStylePreset.WabiSabi, true, "Warm sand dune curves with gentle architectural shadow ridges", "#BAB6AA", "#F0EDE5", "style-wabisabi-light.bmp"),
+        new("matte-dark", "Matte Obsidian", ShellStylePreset.Matte, false, "Low-glare concentric matte charcoal satin arcs", "#0C0D0F", "#32343A", "style-matte-dark.bmp"),
+        new("neo-dark", "Neo Lavender", ShellStylePreset.Neo, false, "Ink-violet gradient with soft periwinkle corner glow", "#12111B", "#4A4480", "style-neo-dark.bmp"),
+        new("material-dark", "Material Sage", ShellStylePreset.Material, false, "Botanical dark sage soft wave bands with subtle warmth", "#161E12", "#384E2C", "style-material-dark.bmp"),
+        new("material-light", "Material Meadow", ShellStylePreset.Material, true, "Sunlit pastel sage paper with gentle layered curves", "#D2E2C8", "#F2F8EE", "style-material-light.bmp"),
+        new("win11-dark", "Windows 11 Fluent", ShellStylePreset.Windows11, false, "Deep slate gradient with soft centered Fluent Azure bloom", "#101A2C", "#307DD2", "style-win11-dark.bmp"),
+        new("forest-amber", "Forest Amber", ShellStylePreset.ForestAmber, false, "Signature deep emerald bloom with warm bronze rim light", "#09251C", "#B86A28", "style-forest-amber.bmp"),
+        new("ivory-botanical", "Ivory Botanical", ShellStylePreset.ForestAmber, true, "Warm parchment waves with soft cream-sand botanical tones", "#ECD4BA", "#F8EADC", "style-ivory-botanical.bmp")
+    ];
+
+    public static string ResolveDefaultDirectory()
+    {
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            AppMetadata.LocalDataFolderName,
+            "wallpapers");
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    public static string GetExpectedFilePath(StyleWallpaperEntry entry, string? wallpapersDir = null)
+    {
+        var dir = string.IsNullOrWhiteSpace(wallpapersDir) ? ResolveDefaultDirectory() : wallpapersDir;
+        return Path.Combine(dir, entry.FileName);
+    }
+
     public static string EnsureStyleWallpaperGenerated(ShellStylePreset preset, bool isLight = false, string? wallpapersDir = null)
     {
-        var dir = string.IsNullOrWhiteSpace(wallpapersDir)
-            ? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                AppMetadata.LocalDataFolderName,
-                "wallpapers")
-            : wallpapersDir;
+        var dir = string.IsNullOrWhiteSpace(wallpapersDir) ? ResolveDefaultDirectory() : wallpapersDir;
         Directory.CreateDirectory(dir);
 
         var variant = preset switch
@@ -34,20 +77,50 @@ public static class ProceduralWallpaperGenerator
             _ => isLight ? "ivory-botanical" : "forest-amber"
         };
 
-        const int width = 1920;
-        const int height = 1080;
-
         var filePath = Path.Combine(dir, $"style-{variant}.bmp");
-        if (HasValidBmpResolution(filePath, width, height))
+        if (HasValidBmpResolution(filePath, StandardWidth, StandardHeight))
         {
             return filePath;
         }
 
-        WriteBmp24(filePath, width, height, preset, isLight);
+        WriteBmp24(filePath, StandardWidth, StandardHeight, preset, isLight);
         return filePath;
     }
 
-    private static bool HasValidBmpResolution(string path, int minWidth, int minHeight)
+    public static Task<string> EnsureStyleWallpaperAsync(
+        StyleWallpaperEntry entry,
+        string? wallpapersDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return EnsureStyleWallpaperGenerated(entry.Preset, entry.IsLight, wallpapersDir);
+        }, cancellationToken);
+    }
+
+    public static async Task<IReadOnlyList<string>> EnsureAllStyleWallpapersAsync(
+        string? wallpapersDir = null,
+        IProgress<(int Completed, int Total, string CurrentName)>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var dir = string.IsNullOrWhiteSpace(wallpapersDir) ? ResolveDefaultDirectory() : wallpapersDir;
+        Directory.CreateDirectory(dir);
+        var paths = new List<string>(Entries.Count);
+
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var entry = Entries[i];
+            progress?.Report((i, Entries.Count, entry.Name));
+            paths.Add(await EnsureStyleWallpaperAsync(entry, dir, cancellationToken));
+        }
+
+        progress?.Report((Entries.Count, Entries.Count, "Complete"));
+        return paths;
+    }
+
+    public static bool HasValidBmpResolution(string path, int minWidth, int minHeight)
     {
         if (!File.Exists(path)) return false;
         var info = new FileInfo(path);
@@ -88,27 +161,32 @@ public static class ProceduralWallpaperGenerator
         BitConverter.TryWriteBytes(header.AsSpan(28, 2), (short)24);
         BitConverter.TryWriteBytes(header.AsSpan(34, 4), pixelBytes);
 
-        // Stream row-by-row with a tiny Gen0 buffer (~3.8 KB) instead of allocating ~2.76 MB on LOH.
+        // Stream row-by-row with a tiny Gen0 buffer (~3.8 KB) and swap atomically.
+        var tempPath = path + ".tmp";
         var rowBuffer = new byte[rowStride];
-        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 8192);
-        fs.Write(header, 0, header.Length);
-
-        for (var y = 0; y < height; y++)
+        using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 8192))
         {
-            // BMP stores rows bottom-up
-            var ny = 1.0 - (double)y / (height - 1);
-            for (var x = 0; x < width; x++)
-            {
-                var nx = (double)x / (width - 1);
-                var (r, g, b) = SamplePixel(nx, ny, x, y, preset, isLight);
-                var p = x * 3;
-                rowBuffer[p] = b;
-                rowBuffer[p + 1] = g;
-                rowBuffer[p + 2] = r;
-            }
+            fs.Write(header, 0, header.Length);
 
-            fs.Write(rowBuffer, 0, rowStride);
+            for (var y = 0; y < height; y++)
+            {
+                // BMP stores rows bottom-up
+                var ny = 1.0 - (double)y / (height - 1);
+                for (var x = 0; x < width; x++)
+                {
+                    var nx = (double)x / (width - 1);
+                    var (r, g, b) = SamplePixel(nx, ny, x, y, preset, isLight);
+                    var p = x * 3;
+                    rowBuffer[p] = b;
+                    rowBuffer[p + 1] = g;
+                    rowBuffer[p + 2] = r;
+                }
+
+                fs.Write(rowBuffer, 0, rowStride);
+            }
         }
+
+        File.Move(tempPath, path, overwrite: true);
     }
 
     private static (byte R, byte G, byte B) SamplePixel(double nx, double ny, int px, int py, ShellStylePreset preset, bool isLight)

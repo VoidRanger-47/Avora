@@ -74,7 +74,9 @@ public sealed partial class WallpapersPage : Page
     private string _playlistFilePath = string.Empty;
     private int _playlistCursor = -1;
     private string _selectedGalleryGenre = "All";
+    private string _selectedThemeFilter = "All";
     private bool _isGeneratingAll4k;
+    private bool _isGeneratingAllTheme;
 
     public WallpapersPage()
     {
@@ -100,6 +102,8 @@ public sealed partial class WallpapersPage : Page
             {
                 BuildGenrePills();
                 RenderGalleryCards();
+                BuildThemeGalleryFilters();
+                RenderThemeGalleryCards();
             }
         };
     }
@@ -109,6 +113,9 @@ public sealed partial class WallpapersPage : Page
         ConfigurePhaseAvailability();
         BuildGenrePills();
         RenderGalleryCards();
+        BuildThemeGalleryFilters();
+        RenderThemeGalleryCards();
+        _ = EnsureMissingThemeWallpapersAsync();
         await RefreshEnvironmentWallpaperAsync();
         await LoadPlaylistFromDiskAsync();
         await RefreshThemesAsync();
@@ -1093,6 +1100,383 @@ public sealed partial class WallpapersPage : Page
         catch (Exception ex)
         {
             GalleryStatusText.Text = $"Could not open folder: {ex.Message}";
+        }
+    }
+
+    private void BuildThemeGalleryFilters()
+    {
+        ThemeGalleryFilterPanel.Children.Clear();
+        (string Key, int Count)[] filters =
+        [
+            ("All", ProceduralWallpaperGenerator.Entries.Count),
+            ("Dark", ProceduralWallpaperGenerator.Entries.Count(e => !e.IsLight)),
+            ("Light", ProceduralWallpaperGenerator.Entries.Count(e => e.IsLight))
+        ];
+
+        foreach (var (key, count) in filters)
+        {
+            var isSelected = string.Equals(_selectedThemeFilter, key, StringComparison.Ordinal);
+            var pill = new Button
+            {
+                Content = $"{key} ({count})",
+                Padding = new Thickness(11, 5, 11, 5),
+                CornerRadius = new CornerRadius(14),
+                FontSize = 11.5
+            };
+
+            if (isSelected)
+            {
+                pill.Style = ThemeResourceHelper.ResolveStyle("StudioPrimaryButtonStyle");
+                pill.Padding = new Thickness(11, 5, 11, 5);
+                pill.CornerRadius = new CornerRadius(14);
+            }
+            else
+            {
+                pill.Background = ThemeResourceHelper.ResolveBrush(this, "StudioSurfaceSubtleBrush");
+                pill.Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextPrimaryBrush");
+                pill.BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush");
+                pill.BorderThickness = new Thickness(1);
+            }
+
+            pill.Click += (_, _) =>
+            {
+                _selectedThemeFilter = key;
+                BuildThemeGalleryFilters();
+                RenderThemeGalleryCards();
+            };
+
+            ThemeGalleryFilterPanel.Children.Add(pill);
+        }
+    }
+
+    private void RenderThemeGalleryCards()
+    {
+        ThemeGalleryGrid.Children.Clear();
+        ThemeGalleryGrid.ColumnDefinitions.Clear();
+        ThemeGalleryGrid.RowDefinitions.Clear();
+
+        const int columns = 3;
+        for (var c = 0; c < columns; c++)
+        {
+            ThemeGalleryGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        IReadOnlyList<StyleWallpaperEntry> items = _selectedThemeFilter switch
+        {
+            "Dark" => ProceduralWallpaperGenerator.Entries.Where(e => !e.IsLight).ToList(),
+            "Light" => ProceduralWallpaperGenerator.Entries.Where(e => e.IsLight).ToList(),
+            _ => ProceduralWallpaperGenerator.Entries
+        };
+
+        var totalRows = Math.Max(1, (int)Math.Ceiling(items.Count / (double)columns));
+        for (var r = 0; r < totalRows; r++)
+        {
+            ThemeGalleryGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        var readyCount = 0;
+        var baseDir = ProceduralWallpaperGenerator.ResolveDefaultDirectory();
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var entry = items[i];
+            var filePath = ProceduralWallpaperGenerator.GetExpectedFilePath(entry, baseDir);
+            var isReady = ProceduralWallpaperGenerator.HasValidBmpResolution(
+                filePath,
+                ProceduralWallpaperGenerator.StandardWidth,
+                ProceduralWallpaperGenerator.StandardHeight);
+            if (isReady) readyCount++;
+
+            var card = new Border
+            {
+                Style = ThemeResourceHelper.ResolveStyle("StudioElevatedCardStyle"),
+                Background = ThemeResourceHelper.ResolveBrush(this, "StudioSurfaceElevatedBrush"),
+                BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush"),
+                Padding = new Thickness(12)
+            };
+
+            var stack = new StackPanel { Spacing = 8 };
+
+            var primaryColor = ColorConversionHelper.ParseHexColor(entry.PrimaryHex, Microsoft.UI.Colors.Black);
+            var accentColor = ColorConversionHelper.ParseHexColor(entry.AccentHex, Microsoft.UI.Colors.DeepSkyBlue);
+            var thumbBox = new Border
+            {
+                Height = 112,
+                CornerRadius = new CornerRadius(6),
+                BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush"),
+                BorderThickness = new Thickness(1),
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new Windows.Foundation.Point(0, 0),
+                    EndPoint = new Windows.Foundation.Point(1, 1),
+                    GradientStops =
+                    {
+                        new GradientStop { Color = primaryColor, Offset = 0.0 },
+                        new GradientStop { Color = ColorConversionHelper.Blend(primaryColor, accentColor, 0.52), Offset = 1.0 }
+                    }
+                }
+            };
+
+            var thumbOverlay = new Grid();
+            if (isReady)
+            {
+                var bmp = new BitmapImage
+                {
+                    DecodePixelWidth = 360,
+                    DecodePixelType = DecodePixelType.Logical,
+                    UriSource = new Uri(Path.GetFullPath(filePath))
+                };
+                thumbOverlay.Children.Add(new Image
+                {
+                    Source = bmp,
+                    Stretch = Stretch.UniformToFill
+                });
+            }
+
+            var resPill = new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(6),
+                Padding = new Thickness(7, 2, 7, 2),
+                CornerRadius = new CornerRadius(4),
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(196, 8, 12, 18))
+            };
+            resPill.Child = new TextBlock
+            {
+                Text = isReady ? "1080p BMP" : "Rendering",
+                FontSize = 10,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 240, 248, 255))
+            };
+            thumbOverlay.Children.Add(resPill);
+            thumbBox.Child = thumbOverlay;
+            stack.Children.Add(thumbBox);
+
+            var titleRow = new Grid { ColumnSpacing = 6 };
+            titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var titleText = new TextBlock
+            {
+                Text = entry.Name,
+                Style = ThemeResourceHelper.ResolveStyle("StudioBodyStrongStyle"),
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextPrimaryBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(titleText, 0);
+            titleRow.Children.Add(titleText);
+
+            var modeTag = new Border
+            {
+                Padding = new Thickness(6, 2, 6, 2),
+                CornerRadius = new CornerRadius(4),
+                Background = ThemeResourceHelper.ResolveBrush(this, "StudioSurfaceSubtleBrush"),
+                BorderBrush = ThemeResourceHelper.ResolveBrush(this, "StudioCardBorderBrush"),
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            modeTag.Child = new TextBlock
+            {
+                Text = entry.IsLight ? "Light" : "Dark",
+                FontSize = 10,
+                FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextSecondaryBrush")
+            };
+            Grid.SetColumn(modeTag, 1);
+            titleRow.Children.Add(modeTag);
+            stack.Children.Add(titleRow);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = entry.Subtitle,
+                Style = ThemeResourceHelper.ResolveStyle("StudioCaptionStyle"),
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioTextMutedBrush"),
+                MaxLines = 2,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Height = 32
+            });
+
+            var actionGrid = new Grid { ColumnSpacing = 8 };
+            actionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            actionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var applyBtn = new Button
+            {
+                Content = "Apply",
+                Style = ThemeResourceHelper.ResolveStyle("StudioPrimaryButtonStyle"),
+                Background = ThemeResourceHelper.ResolveBrush(this, "StudioPrimaryButtonBgBrush"),
+                Foreground = ThemeResourceHelper.ResolveBrush(this, "StudioPrimaryButtonFgBrush"),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(8, 6, 8, 6),
+                CornerRadius = new CornerRadius(8),
+                FontSize = 12,
+                IsEnabled = _wallpaperEngine is not null
+            };
+            applyBtn.Click += async (_, _) => await ApplyThemeWallpaperAsync(entry, applyBtn);
+            Grid.SetColumn(applyBtn, 0);
+            actionGrid.Children.Add(applyBtn);
+
+            var addBtn = new Button
+            {
+                Content = "+ Playlist",
+                Padding = new Thickness(10, 5, 10, 5),
+                FontSize = 12
+            };
+            addBtn.Click += async (_, _) => await AddThemeToPlaylistAsync(entry, addBtn);
+            Grid.SetColumn(addBtn, 1);
+            actionGrid.Children.Add(addBtn);
+
+            stack.Children.Add(actionGrid);
+            card.Child = stack;
+
+            Grid.SetRow(card, i / columns);
+            Grid.SetColumn(card, i % columns);
+            ThemeGalleryGrid.Children.Add(card);
+        }
+
+        ThemeGalleryStatusText.Text = $"{readyCount}/{items.Count} theme wallpapers (1920×1080) ready on disk • Folder: {baseDir}";
+    }
+
+    private async Task EnsureMissingThemeWallpapersAsync()
+    {
+        if (_isGeneratingAllTheme) return;
+        var baseDir = ProceduralWallpaperGenerator.ResolveDefaultDirectory();
+        var hasMissing = ProceduralWallpaperGenerator.Entries.Any(entry =>
+            !ProceduralWallpaperGenerator.HasValidBmpResolution(
+                ProceduralWallpaperGenerator.GetExpectedFilePath(entry, baseDir),
+                ProceduralWallpaperGenerator.StandardWidth,
+                ProceduralWallpaperGenerator.StandardHeight));
+        if (!hasMissing) return;
+
+        _isGeneratingAllTheme = true;
+        try
+        {
+            await ProceduralWallpaperGenerator.EnsureAllStyleWallpapersAsync(baseDir);
+            if (IsLoaded)
+            {
+                RenderThemeGalleryCards();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (IsLoaded)
+            {
+                ThemeGalleryStatusText.Text = $"Could not prepare theme wallpapers: {ex.Message}";
+            }
+        }
+        finally
+        {
+            _isGeneratingAllTheme = false;
+        }
+    }
+
+    private async Task ApplyThemeWallpaperAsync(StyleWallpaperEntry entry, Button triggerBtn)
+    {
+        if (_wallpaperEngine is null) return;
+
+        triggerBtn.IsEnabled = false;
+        triggerBtn.Content = "Applying...";
+        try
+        {
+            ThemeGalleryStatusText.Text = $"Preparing & applying '{entry.Name}' theme wallpaper...";
+            var path = await ProceduralWallpaperGenerator.EnsureStyleWallpaperAsync(entry);
+            WallpaperPathBox.Text = path;
+            PlaylistNameBox.Text = entry.Name;
+            var fitMode = (FitModeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Fill";
+            await ApplyStaticWallpaperSafeAsync(path, fitMode);
+            RenderThemeGalleryCards();
+        }
+        catch (Exception ex)
+        {
+            ThemeGalleryStatusText.Text = $"Failed applying '{entry.Name}': {ex.Message}";
+        }
+        finally
+        {
+            triggerBtn.Content = "Apply";
+            triggerBtn.IsEnabled = _wallpaperEngine is not null;
+        }
+    }
+
+    private async Task AddThemeToPlaylistAsync(StyleWallpaperEntry entry, Button triggerBtn)
+    {
+        triggerBtn.IsEnabled = false;
+        try
+        {
+            var path = await ProceduralWallpaperGenerator.EnsureStyleWallpaperAsync(entry);
+            var fitMode = (FitModeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Fill";
+            if (_playlist.Any(p => string.Equals(p.FilePath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)))
+            {
+                ThemeGalleryStatusText.Text = $"'{entry.Name}' is already in the playlist.";
+                return;
+            }
+
+            _playlist.Add(new WallpaperPlaylistItem
+            {
+                Id = Guid.NewGuid().ToString("N")[..10],
+                Name = entry.Name,
+                Kind = WallpaperKind.StaticImage,
+                FilePath = Path.GetFullPath(path),
+                FitMode = fitMode
+            });
+            await SavePlaylistToDiskAsync();
+            RenderThemeGalleryCards();
+            ThemeGalleryStatusText.Text = $"Added '{entry.Name}' to wallpaper playlist.";
+        }
+        catch (Exception ex)
+        {
+            ThemeGalleryStatusText.Text = $"Playlist add failed: {ex.Message}";
+        }
+        finally
+        {
+            triggerBtn.IsEnabled = true;
+        }
+    }
+
+    private async void GenerateAllTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isGeneratingAllTheme) return;
+        _isGeneratingAllTheme = true;
+        GenerateAllThemeButton.IsEnabled = false;
+
+        try
+        {
+            var dir = ProceduralWallpaperGenerator.ResolveDefaultDirectory();
+            var progress = new Progress<(int Completed, int Total, string CurrentName)>(p =>
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    ThemeGalleryStatusText.Text = p.Completed < p.Total
+                        ? $"Rendering theme wallpaper ({p.Completed + 1}/{p.Total}): {p.CurrentName}..."
+                        : $"Generated all {p.Total} theme wallpapers (1920×1080 BMP).";
+                });
+            });
+
+            await ProceduralWallpaperGenerator.EnsureAllStyleWallpapersAsync(dir, progress: progress);
+            RenderThemeGalleryCards();
+        }
+        catch (Exception ex)
+        {
+            ThemeGalleryStatusText.Text = $"Theme wallpaper generation failed: {ex.Message}";
+        }
+        finally
+        {
+            _isGeneratingAllTheme = false;
+            GenerateAllThemeButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenThemeFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dir = ProceduralWallpaperGenerator.ResolveDefaultDirectory();
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ThemeGalleryStatusText.Text = $"Could not open folder: {ex.Message}";
         }
     }
 

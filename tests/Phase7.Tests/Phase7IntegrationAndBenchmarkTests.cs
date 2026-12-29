@@ -635,6 +635,27 @@ public sealed class Phase7IntegrationAndBenchmarkTests
     }
 
     [Fact]
+    public async Task ProceduralWallpaperGenerator_ExposesAllStyleEntriesAndRendersMinecraftBmp()
+    {
+        Assert.Equal(15, ProceduralWallpaperGenerator.Entries.Count);
+        Assert.Contains(ProceduralWallpaperGenerator.Entries, e => e.Variant == "minecraft-dark");
+        Assert.Contains(ProceduralWallpaperGenerator.Entries, e => e.Variant == "minecraft-light");
+        Assert.Contains(ProceduralWallpaperGenerator.Entries, e => e.Variant == "arcade-dark");
+
+        var dir = CreateTempDir();
+        try
+        {
+            var mcDark = ProceduralWallpaperGenerator.Entries.First(e => e.Variant == "minecraft-dark");
+            var bmpPath = await ProceduralWallpaperGenerator.EnsureStyleWallpaperAsync(mcDark, dir);
+            Assert.True(ProceduralWallpaperGenerator.HasValidBmpResolution(bmpPath, 1920, 1080));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
     public async Task HardwareBrightnessAndBluetoothVerification_DoNotMisreportOrThrow()
     {
         var dir = CreateTempDir();
