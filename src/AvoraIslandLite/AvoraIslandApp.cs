@@ -157,7 +157,7 @@ namespace AvoraIslandLite
         private float _curW = 240f, _curH = 36f, _curR = 18f;
         private float _velW, _velH, _velR;
         private float _expandT;
-        private IslandTab _tab = IslandTab.Media;
+        private IslandTab _tab = IslandTab.Dash;
 
         // Live runtime state
         private string _nowPlayingTitle = "", _nowPlayingSrc = "";
