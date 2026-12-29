@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/VoidRanger-47/Avora/security/advisories/new
+    about: Please report security or privacy vulnerabilities privately instead of opening a public issue.
+  - name: Avora Website & Privacy Policy
+    url: https://avora.voidranger.workers.dev/privacy.html
+    about: Review Avora's local-first privacy commitments and optional HTTPS endpoints.
