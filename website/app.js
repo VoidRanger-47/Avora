@@ -96,10 +96,10 @@
       meta: ['Zero disk copies', 'Drag in & out']
     },
     {
-      tag: '08 \u00B7 Visuals', title: '4K wallpaper studio',
-      desc: 'Generate and apply crisp 3840\u00D72160 PNG wallpapers locally spanning Liquid Glass, Aurora, Cosmos, Minimal, and Botanical series.',
-      img: './assets/part-wallpapers.jpg', alt: 'Avora 4K Wallpaper Studio gallery',
-      meta: ['3840\u00D72160 PNG', '100% offline']
+      tag: '08 \u00B7 Visuals', title: '4K & theme wallpaper studio',
+      desc: 'Apply 12 classic 3840\u00D72160 PNG wallpapers locally across 5 calm genres plus all 15 built-in theme wallpapers including Minecraft Overworld & Daylight.',
+      img: './assets/part-wallpapers.jpg', alt: 'Avora 4K Wallpaper Studio gallery with 12 classic minimal wallpapers',
+      meta: ['12 classic 4K PNG', '15 theme wallpapers']
     },
     {
       tag: '09 \u00B7 Special Theme', title: 'Minecraft Overworld & Daylight',
