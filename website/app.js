@@ -52,62 +52,128 @@
     }
   ];
 
+  const states = [
+    { src: './assets/part-compact.png', w: 696, h: 120, alt: 'Avora collapsed pill with frame-synced left and right companion orbs' },
+    { src: './assets/part-island.png', w: 1216, h: 604, alt: 'Avora expanded Dashboard in classic Nord Minimal theme' },
+    { src: './assets/part-aqi.png', w: 1216, h: 604, alt: 'Avora Air Quality tab showing live 24-hour PM2.5 bar chart' },
+    { src: './assets/part-tasks.png', w: 1216, h: 604, alt: 'Avora Tasks tab with clipboard capture and 25-minute Pomodoro timer' },
+    { src: './assets/part-mixer.png', w: 1216, h: 604, alt: 'Avora Volume and Display Brightness interactive mixer sliders' },
+    { src: './assets/part-files.png', w: 1216, h: 604, alt: 'Avora zero-copy File Tray drop zone' }
+  ];
+
+  const taskbars = [
+    { name: 'DockLike', color: '#334155', desc: 'Clean floating dock spacing with crisp icon alignment and subtle border depth.' },
+    { name: 'Translucent', color: '#64748b', desc: 'Light see-through bar that lets your desktop wallpaper softly tint through.' },
+    { name: 'Liquid Glass', color: '#38bdf8', desc: 'Refractive frosted capsule styling with bright specular edge sheen.' },
+    { name: 'Ros\u00E9 Pine', color: '#ebbcba', desc: 'Warm low-contrast dusk tones inspired by the classic Ros\u00E9 Pine palette.' },
+    { name: 'Matter', color: '#0f766e', desc: 'Balanced soft-surface bar designed for minimal distraction across monitors.' },
+    { name: 'macOS', color: '#94a3b8', desc: 'Centered floating dock tray paired with smooth icon hover magnification.' },
+    { name: 'Bubbles', color: '#818cf8', desc: 'Playful individual circular icon capsules with generous spacing.' },
+    { name: 'Pills', color: '#14b8a6', desc: 'Grouped horizontal pill segments keeping pinned apps cleanly organized.' },
+    { name: 'Squircle', color: '#475569', desc: 'Soft continuous-curve rounded squares for modern cohesive geometry.' },
+    { name: 'WinXP', color: '#2563eb', desc: 'Nostalgic cobalt-and-green classic desktop bar reimagined cleanly.' },
+    { name: 'WinVista', color: '#0ea5e9', desc: 'Classic Aero glossy dark tint modernized for crisp HiDPI panels.' },
+    { name: 'CleanSlate', color: '#1e293b', desc: 'Flat minimal slate strip with zero clutter or visual noise.' },
+    { name: 'Plasma', color: '#6366f1', desc: 'Crisp bottom-edge active indicator inspired by KDE Plasma panels.' },
+    { name: 'Frosted Acrylic', color: '#cbd5e1', desc: 'Soft satin translucent panel blending seamlessly with bright wallpapers.' },
+    { name: 'WindowGlass', color: '#7dd3fc', desc: 'Transparent glass tray framed with ultra-fine luminous edges.' },
+    { name: 'Minecraft', color: '#5ea83a', desc: 'Blocky hotbar dock styled with stone bevels and a creeper badge.' }
+  ];
+
   const modules = [
     {
-      tag: '01 \u00B7 Media Overlay', title: 'Kinetic lyrics',
+      tag: '01 \u00B7 Media Overlay', title: 'Kinetic Lyrics',
       desc: 'Full-screen animated lyrics synced via LRCLIB with a live frequency visualizer tinted automatically to your playing track.',
       img: './assets/part-kinetic.jpg', alt: 'Avora full-screen Kinetic lyrics overlay with progress scrubber',
       meta: ['Local cache', 'Live track tint']
     },
     {
-      tag: '02 \u00B7 Core Surface', title: 'Dynamic Island & orbs',
-      desc: 'Two flat-material side orbs track the pill edge in lockstep on every frame. Click anywhere outside to retract cleanly without a cluttered close button.',
-      img: './assets/part-island.png', alt: 'Expanded Avora Dynamic Island in Nord Minimal theme with no close button',
-      meta: ['< 20 MB idle RAM', 'Click-outside retract']
+      tag: '02 \u00B7 Core Surface', title: 'Dynamic Island & Orbs',
+      desc: 'Frame-synced side orbs hug every expand and collapse frame. Click anywhere outside to retract cleanly without clutter.',
+      img: './assets/part-island.png', alt: 'Expanded Avora Dynamic Island Dash view in classic Nord Minimal theme',
+      meta: ['< 20 MB idle RAM', 'Auto-hide Top']
     },
     {
-      tag: '03 \u00B7 Window Physics', title: 'Fluid Funnel minimize & maximize',
-      desc: 'Hardware V-Sync 144Hz+ S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and empty-shell capture guards.',
-      img: './assets/part-genie.jpg', alt: 'Real desktop window curving through Fluid Funnel minimize',
+      tag: '03 \u00B7 Window Physics', title: 'Fluid Funnel',
+      desc: 'Hardware V-Sync 144Hz+ S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and capture guards.',
+      img: './assets/part-genie.jpg', alt: 'Real desktop window warping smoothly into the dock via Fluid Funnel',
       meta: ['144Hz+ V-Sync', 'Cross-DPI borderless']
     },
     {
-      tag: '04 \u00B7 Environment', title: 'Air quality & sky',
-      desc: 'Live 24-hour PM2.5 bar chart from Open-Meteo (Indian, US, or European scale) alongside sunrise, sunset, moon phase, and 6-slot forecasts.',
+      tag: '04 \u00B7 Environment', title: 'Air Quality & Sky',
+      desc: 'Live 24-hour PM2.5 bar chart from Open-Meteo (US, EU, or Indian scale) alongside sunrise, sunset, moon phase, and forecasts.',
       img: './assets/part-aqi.png', alt: 'Avora Air Quality tab showing AQI index and 24-hour PM2.5 chart',
-      meta: ['Open-Meteo API', 'US / IN / EU scales']
+      meta: ['Open-Meteo API', 'US / EU / IN scales']
     },
     {
-      tag: '05 \u00B7 Productivity', title: 'Tasks & 25m focus',
-      desc: 'Add tasks straight from your clipboard and launch a distraction-free 25-minute Pomodoro timer directly inside the pill.',
+      tag: '05 \u00B7 Productivity', title: 'Tasks & Focus',
+      desc: 'Capture tasks straight from your clipboard and run a distraction-free 25-minute Pomodoro timer directly inside the Island.',
       img: './assets/part-tasks.png', alt: 'Avora Tasks tab with clipboard import and 25-minute Pomodoro timer',
       meta: ['Clipboard import', 'Local-only storage']
     },
     {
-      tag: '06 \u00B7 Hardware Controls', title: 'Volume & brightness mixer',
-      desc: 'Direct master audio output and hardware DDC/CI monitor brightness sliders without ever opening Windows Settings.',
+      tag: '06 \u00B7 Hardware Controls', title: 'Mixer & Brightness',
+      desc: 'Interactive master audio output and display brightness sliders (CoreAudio + DDC/CI / WMI) without opening Windows Settings.',
       img: './assets/part-mixer.png', alt: 'Avora Mixer tab with Master Output and Display Brightness sliders',
-      meta: ['DDC/CI brightness', 'Quick mute']
+      meta: ['DDC/CI & WMI', 'Quick mute']
     },
     {
-      tag: '07 \u00B7 File Shelf', title: 'Zero-copy file tray',
-      desc: 'Drag any file onto the island to keep it within reach. Paths are referenced only — Avora never duplicates or moves your files.',
+      tag: '07 \u00B7 File Shelf', title: 'Zero-Copy File Tray',
+      desc: 'Drag any file onto the Island to keep it within reach. Paths are referenced only — Avora never duplicates or moves your files.',
       img: './assets/part-files.png', alt: 'Avora File Tray drop zone noting paths are referenced only',
       meta: ['Zero disk copies', 'Drag in & out']
     },
     {
-      tag: '08 \u00B7 Visuals', title: '4K & theme wallpaper studio',
-      desc: 'Apply 12 classic 3840\u00D72160 PNG wallpapers locally across 5 calm genres plus all 15 built-in theme wallpapers including Minecraft Overworld & Daylight.',
+      tag: '08 \u00B7 Visuals', title: '4K & Theme Wallpapers',
+      desc: 'Apply 12 classic 3840\u00D72160 PNG wallpapers locally across 5 calm genres plus all 15 built-in matching theme wallpapers.',
       img: './assets/part-wallpapers.jpg', alt: 'Avora 4K Wallpaper Studio gallery with 12 classic minimal wallpapers',
       meta: ['12 classic 4K PNG', '15 theme wallpapers']
     },
     {
-      tag: '09 \u00B7 Special Theme', title: 'Minecraft Overworld & Daylight',
-      desc: 'Voxel-beveled dark Overworld grass-block island and bright Daylight Studio look paired with a creeper-badge hotbar taskbar.',
-      img: './assets/part-minecraft-light.jpg', alt: 'Avora Studio in full unclipped Minecraft Daylight light theme',
+      tag: '09 \u00B7 Special Edition', title: 'Minecraft Daylight',
+      desc: 'Voxel-beveled dark Overworld grass-block Island paired with the bright Daylight Studio theme and creeper-badge hotbar taskbar.',
+      img: './assets/part-minecraft-light.jpg', alt: 'Avora Studio in Minecraft Daylight theme',
       meta: ['16th taskbar theme', 'Dark + Daylight']
     }
   ];
+
+  // Utility: crossfade image gently without layout shift
+  function swapImage(img, src, alt, w, h) {
+    if (!img) return;
+    if (reduced) {
+      img.src = src;
+      img.alt = alt;
+      if (w && h) { img.width = w; img.height = h; }
+      return;
+    }
+    img.style.opacity = '0.25';
+    setTimeout(() => {
+      img.src = src;
+      img.alt = alt;
+      if (w && h) { img.width = w; img.height = h; }
+      img.style.opacity = '1';
+    }, 110);
+  }
+
+  // Utility: keyboard arrow navigation for tablists
+  function bindArrowNav(items, getCurrent, select) {
+    items.forEach((btn) => {
+      btn.addEventListener('keydown', (e) => {
+        const idx = getCurrent();
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const next = (idx + 1) % items.length;
+          select(next);
+          items[next].focus();
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const prev = (idx - 1 + items.length) % items.length;
+          select(prev);
+          items[prev].focus();
+        }
+      });
+    });
+  }
 
   // Mobile nav drawer
   const menuBtn = document.getElementById('menu-toggle');
@@ -128,6 +194,23 @@
     menuBtn?.setAttribute('aria-expanded', 'false');
   }));
 
+  // Active nav scroll-spy
+  const navAnchors = [...document.querySelectorAll('.nav-links a[href^="#"]')];
+  const spySections = navAnchors
+    .map((a) => document.querySelector(a.getAttribute('href')))
+    .filter(Boolean);
+  if ('IntersectionObserver' in window && spySections.length) {
+    const spy = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = '#' + entry.target.id;
+          navAnchors.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === id));
+        }
+      }
+    }, { rootMargin: '-38% 0px -54% 0px' });
+    spySections.forEach((sec) => spy.observe(sec));
+  }
+
   // Scroll reveal
   const reveals = document.querySelectorAll('.reveal');
   if (reduced || !('IntersectionObserver' in window)) {
@@ -147,7 +230,7 @@
     });
   }
 
-  // Hero switcher (clean opacity crossfade, zero zoom!)
+  // 01 Hero Look Switcher
   const heroBg = document.getElementById('hero-bg');
   const heroShot = document.getElementById('hero-shot');
   const heroTabs = [...document.querySelectorAll('.hero-tab')];
@@ -156,13 +239,8 @@
   function setHeroLook(i) {
     heroIdx = (i + looks.length) % looks.length;
     const lk = looks[heroIdx];
-    heroShot.style.opacity = '0.25';
-    setTimeout(() => {
-      heroShot.src = lk.img;
-      heroShot.alt = `Avora ${lk.name} Studio Look`;
-      heroBg.src = lk.bg;
-      heroShot.style.opacity = '1';
-    }, reduced ? 0 : 120);
+    swapImage(heroShot, lk.img, `Avora ${lk.name} Studio Look`);
+    if (heroBg) heroBg.src = lk.bg;
     heroTabs.forEach((b, idx) => {
       const on = idx === heroIdx;
       b.classList.toggle('on', on);
@@ -170,8 +248,65 @@
     });
   }
   heroTabs.forEach((btn) => btn.addEventListener('click', () => setHeroLook(Number(btn.dataset.look))));
+  bindArrowNav(heroTabs, () => heroIdx, setHeroLook);
 
-  // Studio Looks Inspector Grid
+  // 02 Product Showcase State Switcher
+  const stateBtns = [...document.querySelectorAll('.state-btn')];
+  const showcaseImg = document.getElementById('showcase-img');
+  let stateIdx = 0;
+
+  function setState(i) {
+    stateIdx = (i + states.length) % states.length;
+    const st = states[stateIdx];
+    swapImage(showcaseImg, st.src, st.alt, st.w, st.h);
+    stateBtns.forEach((b, idx) => {
+      const on = idx === stateIdx;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+  }
+  stateBtns.forEach((btn) => btn.addEventListener('click', () => setState(Number(btn.dataset.state))));
+  bindArrowNav(stateBtns, () => stateIdx, setState);
+
+  // 03 Taskbar Themes Interactive Strip (all 16 themes)
+  const tbChipsWrap = document.getElementById('tb-chips');
+  const tbName = document.getElementById('tb-name');
+  const tbDesc = document.getElementById('tb-desc');
+  const tbIndex = document.getElementById('tb-index');
+  let tbIdx = 0;
+  const tbBtns = [];
+
+  function setTaskbar(i) {
+    tbIdx = (i + taskbars.length) % taskbars.length;
+    const t = taskbars[tbIdx];
+    if (tbName) tbName.textContent = t.name;
+    if (tbDesc) tbDesc.textContent = t.desc;
+    if (tbIndex) tbIndex.textContent = `${String(tbIdx + 1).padStart(2, '0')} / ${taskbars.length}`;
+    tbBtns.forEach((b, idx) => {
+      const on = idx === tbIdx;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+  }
+  if (tbChipsWrap) {
+    taskbars.forEach((t, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.className = idx === 0 ? 'tb-chip on' : 'tb-chip';
+      btn.setAttribute('aria-selected', String(idx === 0));
+      const dot = document.createElement('i');
+      dot.style.background = t.color;
+      btn.appendChild(dot);
+      btn.appendChild(document.createTextNode(t.name));
+      btn.addEventListener('click', () => setTaskbar(idx));
+      tbChipsWrap.appendChild(btn);
+      tbBtns.push(btn);
+    });
+    bindArrowNav(tbBtns, () => tbIdx, setTaskbar);
+  }
+
+  // 04 Studio Looks Inspector
   const lookBg = document.getElementById('look-bg');
   const lookImg = document.getElementById('look-img');
   const lookCode = document.getElementById('look-code');
@@ -187,52 +322,79 @@
   function setInspectorLook(i) {
     activeLook = (i + looks.length) % looks.length;
     const lk = looks[activeLook];
-    lookBg.src = lk.bg;
-    lookImg.src = lk.img;
-    lookImg.alt = `${lk.name} studio look preview`;
-    lookCode.textContent = lk.code;
-    lookTitle.textContent = lk.name;
-    lookDesc.textContent = lk.desc;
-    sk1.textContent = lk.k1;
-    sv1.textContent = lk.v1;
-    sk2.textContent = lk.k2;
-    sv2.textContent = lk.v2;
-    lookTiles.forEach((t, idx) => t.classList.toggle('on', idx === activeLook));
+    if (lookBg) lookBg.src = lk.bg;
+    swapImage(lookImg, lk.img, `${lk.name} Studio Look preview`);
+    if (lookCode) lookCode.textContent = lk.code;
+    if (lookTitle) lookTitle.textContent = lk.name;
+    if (lookDesc) lookDesc.textContent = lk.desc;
+    if (sk1) sk1.textContent = lk.k1;
+    if (sv1) sv1.textContent = lk.v1;
+    if (sk2) sk2.textContent = lk.k2;
+    if (sv2) sv2.textContent = lk.v2;
+    lookTiles.forEach((t, idx) => {
+      const on = idx === activeLook;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', String(on));
+    });
   }
   lookTiles.forEach((t) => t.addEventListener('click', () => setInspectorLook(Number(t.dataset.selectLook))));
+  bindArrowNav(lookTiles, () => activeLook, setInspectorLook);
   document.getElementById('look-prev')?.addEventListener('click', () => setInspectorLook(activeLook - 1));
   document.getElementById('look-next')?.addEventListener('click', () => setInspectorLook(activeLook + 1));
 
-  // Interactive Module Explorer
+  // 05 Module Explorer
   const modTabs = [...document.querySelectorAll('.mod-tab')];
   const modImg = document.getElementById('mod-img');
   const modTag = document.getElementById('mod-tag');
   const modTitle = document.getElementById('mod-title');
   const modDesc = document.getElementById('mod-desc');
   const modMeta = document.getElementById('mod-meta');
+  let modIdx = 0;
 
   function setModule(i) {
-    const m = modules[i];
-    if (!m) return;
-    modImg.src = m.img;
-    modImg.alt = m.alt;
-    modTag.textContent = m.tag;
-    modTitle.textContent = m.title;
-    modDesc.textContent = m.desc;
-    modMeta.innerHTML = '';
-    m.meta.forEach((lbl) => {
-      const sp = document.createElement('span');
-      sp.className = 'badge';
-      sp.textContent = lbl;
-      modMeta.appendChild(sp);
-    });
+    modIdx = (i + modules.length) % modules.length;
+    const m = modules[modIdx];
+    swapImage(modImg, m.img, m.alt);
+    if (modTag) modTag.textContent = m.tag;
+    if (modTitle) modTitle.textContent = m.title;
+    if (modDesc) modDesc.textContent = m.desc;
+    if (modMeta) {
+      modMeta.innerHTML = '';
+      m.meta.forEach((lbl) => {
+        const sp = document.createElement('span');
+        sp.className = 'badge';
+        sp.textContent = lbl;
+        modMeta.appendChild(sp);
+      });
+    }
     modTabs.forEach((b, idx) => {
-      const on = idx === i;
+      const on = idx === modIdx;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
   }
   modTabs.forEach((b) => b.addEventListener('click', () => setModule(Number(b.dataset.mod))));
+  bindArrowNav(modTabs, () => modIdx, setModule);
+
+  // 07 Wallpaper Genre Filter
+  const wpFilters = [...document.querySelectorAll('.wp-filter')];
+  const wpCards = [...document.querySelectorAll('.wp-card')];
+  let wpIdx = 0;
+
+  function setWpFilter(i) {
+    wpIdx = (i + wpFilters.length) % wpFilters.length;
+    const genre = wpFilters[wpIdx].dataset.wp;
+    wpFilters.forEach((b, idx) => {
+      const on = idx === wpIdx;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    wpCards.forEach((card) => {
+      card.hidden = genre !== 'All' && card.dataset.genre !== genre;
+    });
+  }
+  wpFilters.forEach((b, idx) => b.addEventListener('click', () => setWpFilter(idx)));
+  bindArrowNav(wpFilters, () => wpIdx, setWpFilter);
 
   // Copy clone command buttons
   function bindCopy(btnId, statusId) {
@@ -249,6 +411,5 @@
       setTimeout(() => { st.textContent = ''; }, 3200);
     });
   }
-  bindCopy('hero-copy-btn', 'hero-copy-status');
   bindCopy('dl-copy-btn', 'dl-copy-status');
 })();
