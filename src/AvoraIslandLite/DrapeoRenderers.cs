@@ -366,8 +366,8 @@ namespace AvoraIslandLite
                 bool muted;
                 float vol = CoreAudioHelper.GetOutputVolume(out muted);
                 int vPct = muted ? 0 : (int)Math.Round(vol * 100f);
-                var volBar = new RectangleF(vbRect.X + 8f, vbRect.Y + 10f, 24f, r1H - 20f);
-                var brtBar = new RectangleF(vbRect.Right - 32f, vbRect.Y + 10f, 24f, r1H - 20f);
+                var volBar = new RectangleF(vbRect.X + 6f, vbRect.Y + 10f, 27f, r1H - 20f);
+                var brtBar = new RectangleF(vbRect.Right - 33f, vbRect.Y + 10f, 27f, r1H - 20f);
                 DrawMiniVertBar(g, volBar, vPct, ac1, cardFill, ctx.FontMicro, "dash:vol", false, muted);
                 DrawMiniVertBar(g, brtBar, ctx.LastBrightPct, ac3, cardFill, ctx.FontMicro, "dash:bright", true, false);
                 ctx.Hits.Add(new HitRegion(volBar, "dash:vol"));
@@ -507,9 +507,19 @@ namespace AvoraIslandLite
 
             // Because min fill height covers the bottom 20px label pill, always contrast directly against `fill`!
             Color fg = IsLight(fill) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
-            using (var vb = new SolidBrush(fg))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                g.DrawString(isMuted ? "×" : clamped.ToString(), f, vb, new RectangleF(r.X, r.Bottom - 20f, r.Width, 18f), sf);
+            string lbl = isMuted ? "×" : clamped.ToString();
+            bool ownsFont = lbl.Length >= 3;
+            Font drawFont = ownsFont ? new Font(f.FontFamily, Math.Max(6.2f, f.Size - 1.1f), f.Style, f.Unit) : f;
+            try
+            {
+                using (var vb = new SolidBrush(fg))
+                using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(lbl, drawFont, vb, new RectangleF(r.X - 2f, r.Bottom - 20f, r.Width + 4f, 18f), sf);
+            }
+            finally
+            {
+                if (ownsFont) drawFont.Dispose();
+            }
         }
 
         public static void DrawTasksTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
