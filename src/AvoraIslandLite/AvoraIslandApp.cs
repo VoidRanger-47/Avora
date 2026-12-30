@@ -72,6 +72,7 @@ namespace AvoraIslandLite
         private static readonly IntPtr TIMER_SLOW = new IntPtr(2);
         private static readonly IntPtr TIMER_OUTSIDE_CLICK = new IntPtr(3);
         private static readonly IntPtr TIMER_AUTO_HIDE = new IntPtr(4);
+        private static readonly IntPtr TIMER_GLASS = new IntPtr(5);
         private const int HOTKEY_TOGGLE = 0xA401;
         private const int HOTKEY_MIC = 0xA402;
         private const int HOTKEY_RESTORE_TB = 0xA403;
@@ -190,6 +191,10 @@ namespace AvoraIslandLite
         private string _qaToastId;
         private string _qaToastText;
         private float _qaToastAlpha;
+        private readonly IslandLiquidGlassEngine _liquidGlass = new IslandLiquidGlassEngine();
+        private bool _glassTimerActive;
+        private float _glassLightNx = -0.52f, _glassLightNy = -0.68f;
+        private float _glassTargetLightNx = -0.52f, _glassTargetLightNy = -0.68f;
         private long _lastBrightWriteQpc;
         private readonly object _brightWriteLock = new object();
         private int _pendingBrightWrite = -1;
@@ -316,6 +321,7 @@ namespace AvoraIslandLite
                 IntPtr.Zero, IntPtr.Zero, hInst, IntPtr.Zero);
 
             if (_hwnd == IntPtr.Zero) return;
+            IslandLiquidGlassEngine.RegisterExcludedWindow(_hwnd);
 
             Native.DragAcceptFiles(_hwnd, true);
             Native.AddClipboardFormatListener(_hwnd);
@@ -337,6 +343,7 @@ namespace AvoraIslandLite
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Native.SetTimer(_hwnd, TIMER_SLOW, 1000, IntPtr.Zero);
             SyncAutoHideTimer();
+            SyncGlassTimer();
 
             _taskbar = new TaskbarStylerOverlay(_settings, _genie, delegate { RequestAsyncRefresh(); });
             _genie.Start(_settings.MinimizeMode, _settings.GenieDurationMs, _taskbar.LocateTargetForWindow);
@@ -602,6 +609,7 @@ namespace AvoraIslandLite
                     else if (wParam == TIMER_SLOW) OnSlowTick();
                     else if (wParam == TIMER_OUTSIDE_CLICK) OnOutsideClickTick();
                     else if (wParam == TIMER_AUTO_HIDE) OnAutoHideTick();
+                    else if (wParam == TIMER_GLASS) OnGlassRefreshTick();
                     return IntPtr.Zero;
 
                 case Native.WM_LBUTTONDOWN:
@@ -665,6 +673,14 @@ namespace AvoraIslandLite
                                 changed = true;
                             }
                         }
+                        if (_settings.Look == DrapeoLook.LiquidGlass)
+                        {
+                            float wPx = Math.Max(1f, (_curW + ShadowPad * 2f) * sc);
+                            float hPx = Math.Max(1f, (_curH + ShadowPad * 2f) * sc);
+                            _glassTargetLightNx = Math.Max(-0.92f, Math.Min(0.92f, (mx / wPx - 0.5f) * 1.9f));
+                            _glassTargetLightNy = Math.Max(-0.92f, Math.Min(0.92f, (my / hPx - 0.5f) * 1.9f));
+                            StartAnim();
+                        }
                         if (changed) RenderFrame();
                         return IntPtr.Zero;
                     }
@@ -674,7 +690,9 @@ namespace AvoraIslandLite
                     _hovering = false;
                     _hoverId = null;
                     _pressedId = null;
-                    if (_expanded) StartAnim();
+                    _glassTargetLightNx = -0.52f;
+                    _glassTargetLightNy = -0.68f;
+                    if (_expanded || _settings.Look == DrapeoLook.LiquidGlass) StartAnim();
                     RenderFrame();
                     return IntPtr.Zero;
 
@@ -897,6 +915,7 @@ namespace AvoraIslandLite
                         if (_settings.EnableAirQuality) _aqi.RefreshAsync(_weather.Latitude, _weather.Longitude, delegate { RequestAsyncRefresh(); });
                         if (_settings.PinExpanded && !wasPinned) SetExpanded(true);
                         SyncAutoHideTimer();
+                        SyncGlassTimer();
                         StartAnim();
                         RenderFrame();
                         if ((prevLook != _settings.Look || prevTheme != _settings.Theme) && Program.ThemeChanged != null)
@@ -920,6 +939,8 @@ namespace AvoraIslandLite
                     Native.KillTimer(hWnd, TIMER_SLOW);
                     SetOutsideClickTimer(false);
                     if (_autoHideTimerActive) { Native.KillTimer(hWnd, TIMER_AUTO_HIDE); _autoHideTimerActive = false; }
+                    if (_glassTimerActive) { Native.KillTimer(hWnd, TIMER_GLASS); _glassTimerActive = false; }
+                    IslandLiquidGlassEngine.UnregisterExcludedWindow(_hwnd);
                     if (_autoHiddenByEdge) RestoreOrbsAfterAutoHide();
                     CleanupResources();
                     Native.PostQuitMessage(0);
@@ -1281,6 +1302,18 @@ namespace AvoraIslandLite
             if (_lastBrightToastAlpha > 0f) _lastBrightToastAlpha = Math.Max(0f, _lastBrightToastAlpha - dt * 0.65f);
             if (_qaToastAlpha > 0f) _qaToastAlpha = Math.Max(0f, _qaToastAlpha - dt * 0.72f);
 
+            bool glassAnimating = false;
+            if (_settings.Look == DrapeoLook.LiquidGlass)
+            {
+                float glStep = Math.Min(1f, dt * 10f);
+                float dlx = Math.Abs(_glassTargetLightNx - _glassLightNx);
+                float dly = Math.Abs(_glassTargetLightNy - _glassLightNy);
+                _glassLightNx += (_glassTargetLightNx - _glassLightNx) * glStep;
+                _glassLightNy += (_glassTargetLightNy - _glassLightNy) * glStep;
+                bool adaptMoving = _liquidGlass.StepAdaptation(dt);
+                glassAnimating = dlx > 0.01f || dly > 0.01f || adaptMoving;
+            }
+
             bool hoverAnimating = false;
             if (_hoverMix.Count > 0)
             {
@@ -1309,7 +1342,7 @@ namespace AvoraIslandLite
 
             bool sizeSettled = Math.Abs(targetW - _curW) < 0.25f && Math.Abs(targetH - _curH) < 0.25f && Math.Abs(_velW) < 0.6f && Math.Abs(_velH) < 0.6f;
             bool audioLive = _settings.ShowSpectrum && _audioPeak > 0.015f;
-            bool activeAnim = audioLive || hoverAnimating || _pressedId != null || _qaToastAlpha > 0.01f || _lastVolToastAlpha > 0.01f || _lastBrightToastAlpha > 0.01f || _clockPulse > 0.01f || (_settings.ShowTransferRings && _downloads.HasActive);
+            bool activeAnim = audioLive || hoverAnimating || glassAnimating || _pressedId != null || _qaToastAlpha > 0.01f || _lastVolToastAlpha > 0.01f || _lastBrightToastAlpha > 0.01f || _clockPulse > 0.01f || (_settings.ShowTransferRings && _downloads.HasActive);
             if (sizeSettled && !activeAnim)
             {
                 _curW = targetW; _curH = targetH; _curR = targetR; _velW = 0f; _velH = 0f; _velR = 0f;
@@ -1386,23 +1419,35 @@ namespace AvoraIslandLite
             int pxH = Math.Max(32, (int)Math.Ceiling(totalH * sc));
 
             EnsureDib(pxW, pxH);
+            var wa = Native.GetTargetWorkArea(_settings.FollowMouseMonitor);
+            int winX, winY;
+            switch (_settings.Position)
+            {
+                case IslandPosition.TopLeft: winX = wa.Left + (int)(10 * _dpi); winY = wa.Top + (int)(4 * _dpi); break;
+                case IslandPosition.TopRight: winX = wa.Right - pxW - (int)(10 * _dpi); winY = wa.Top + (int)(4 * _dpi); break;
+                case IslandPosition.BottomCenter: winX = wa.Left + (wa.Right - wa.Left - pxW) / 2; winY = wa.Bottom - pxH - (int)(4 * _dpi); break;
+                default: winX = wa.Left + (wa.Right - wa.Left - pxW) / 2; winY = wa.Top + (int)(4 * _dpi); break;
+            }
+
             var spec = DrapeoStyleSpec.Get(_settings.Look);
             var pal = ThemePalette.Get(_settings.Theme);
+            bool isLiquidGlass = spec != null && spec.Look == DrapeoLook.LiquidGlass;
             if (spec != null)
             {
+                bool lgLight = isLiquidGlass && _liquidGlass.PreferDarkInk;
                 pal = new ThemePalette
                 {
                     Name = spec.Name,
-                    IsLight = false,
-                    TopBg = spec.OuterBg,
-                    BottomBg = spec.OuterBg,
-                    CardBg = spec.CardBg,
-                    Accent = spec.Accent,
-                    AccentSoft = Color.FromArgb(40, spec.Accent),
-                    TextPrimary = spec.TextPrimary,
-                    TextSecondary = spec.TextSecondary,
-                    TextMuted = spec.TextMuted,
-                    Shadow = Color.FromArgb(145, 0, 0, 0)
+                    IsLight = lgLight,
+                    TopBg = lgLight ? Color.FromArgb(255, 246, 250, 255) : spec.OuterBg,
+                    BottomBg = lgLight ? Color.FromArgb(255, 232, 240, 252) : spec.OuterBg,
+                    CardBg = lgLight ? Color.FromArgb(255, 244, 248, 255) : spec.CardBg,
+                    Accent = lgLight ? Color.FromArgb(255, 16, 108, 224) : spec.Accent,
+                    AccentSoft = Color.FromArgb(40, lgLight ? Color.FromArgb(255, 16, 108, 224) : spec.Accent),
+                    TextPrimary = lgLight ? Color.FromArgb(255, 16, 22, 32) : spec.TextPrimary,
+                    TextSecondary = lgLight ? Color.FromArgb(255, 42, 54, 72) : spec.TextSecondary,
+                    TextMuted = lgLight ? Color.FromArgb(255, 86, 102, 126) : spec.TextMuted,
+                    Shadow = Color.FromArgb(lgLight ? 85 : 145, 0, 0, 0)
                 };
             }
             Color activeAccent = (_settings.LiveTrackTint && spec == null && !string.IsNullOrEmpty(_nowPlayingTitle))
@@ -1427,23 +1472,40 @@ namespace AvoraIslandLite
                 if (spec != null)
                 {
                     int liftD = _hovering ? 7 : 0;
-                    Color fillD = Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? Math.Min(spec.Alpha, (int)(255 * (_settings.OpacityPercent / 100.0))) : spec.Alpha,
+                    Color fillD = Color.FromArgb(isLiquidGlass ? Math.Min(spec.Alpha, (int)(255 * (_settings.OpacityPercent / 100.0))) : spec.Alpha,
                         Math.Min(255, spec.OuterBg.R + liftD),
                         Math.Min(255, spec.OuterBg.G + liftD),
                         Math.Min(255, spec.OuterBg.B + liftD));
                     if (spec.ShadowOffset <= 0f)
                     {
-                        for (int i = 3; i >= 1; i--)
+                        for (int i = isLiquidGlass ? 4 : 3; i >= 1; i--)
                         {
-                            float spread = i * 2.1f;
-                            int alpha = 22 * (4 - i) / 3;
-                            var sr = new RectangleF(pillRect.X - spread * 0.5f, pillRect.Y + i * 1.3f, pillRect.Width + spread, pillRect.Height + spread * 0.7f);
+                            float spread = i * (isLiquidGlass ? 2.6f : 2.1f);
+                            int alpha = isLiquidGlass ? (26 * (5 - i) / 4) : (22 * (4 - i) / 3);
+                            var sr = new RectangleF(pillRect.X - spread * 0.5f, pillRect.Y + i * 1.45f, pillRect.Width + spread, pillRect.Height + spread * 0.7f);
                             using (var sp = IslandRenderers.RoundedPath(sr, radius + spread * 0.4f))
-                            using (var sb = new SolidBrush(Color.FromArgb(alpha, 0, 0, 0)))
+                            using (var sb = new SolidBrush(Color.FromArgb(alpha, 6, 10, 22)))
                                 g.FillPath(sb, sp);
                         }
                     }
-                    DrapeoRenderers.DrawSurfaceCard(g, pillRect, radius, fillD, spec.Border, spec.BorderWidth, _expanded ? spec.ShadowOffset : Math.Min(2f, spec.ShadowOffset), spec.GlassRim, spec.Look == DrapeoLook.LiquidGlass);
+
+                    if (isLiquidGlass)
+                    {
+                        int scrX = winX + (int)Math.Round(pillRect.X * sc);
+                        int scrY = winY + (int)Math.Round(pillRect.Y * sc);
+                        int scrW = Math.Max(16, (int)Math.Round(pillRect.Width * sc));
+                        int scrH = Math.Max(16, (int)Math.Round(pillRect.Height * sc));
+                        _liquidGlass.DrawLiquidGlassPill(
+                            g, pillRect, radius, scrX, scrY, scrW, scrH,
+                            _glassLightNx, _glassLightNy,
+                            _settings.OpacityPercent / 100f,
+                            _expandT >= 0.45f, _hovering);
+                    }
+                    else
+                    {
+                        DrapeoRenderers.DrawSurfaceCard(g, pillRect, radius, fillD, spec.Border, spec.BorderWidth, _expanded ? spec.ShadowOffset : Math.Min(2f, spec.ShadowOffset), spec.GlassRim, false);
+                    }
+
                     using (var path = IslandRenderers.RoundedPath(pillRect, radius))
                     {
                         g.SetClip(path);
@@ -1507,16 +1569,6 @@ namespace AvoraIslandLite
                 }
             }
 
-            var wa = Native.GetTargetWorkArea(_settings.FollowMouseMonitor);
-            int winX, winY;
-            switch (_settings.Position)
-            {
-                case IslandPosition.TopLeft: winX = wa.Left + (int)(10 * _dpi); winY = wa.Top + (int)(4 * _dpi); break;
-                case IslandPosition.TopRight: winX = wa.Right - pxW - (int)(10 * _dpi); winY = wa.Top + (int)(4 * _dpi); break;
-                case IslandPosition.BottomCenter: winX = wa.Left + (wa.Right - wa.Left - pxW) / 2; winY = wa.Bottom - pxH - (int)(4 * _dpi); break;
-                default: winX = wa.Left + (wa.Right - wa.Left - pxW) / 2; winY = wa.Top + (int)(4 * _dpi); break;
-            }
-
             IntPtr screenDc = Native.GetDC(IntPtr.Zero);
             var dst = new Native.POINT { X = winX, Y = winY };
             var size = new Native.SIZE { cx = pxW, cy = pxH };
@@ -1542,11 +1594,13 @@ namespace AvoraIslandLite
                 if (_leftOrbHwnd == IntPtr.Zero || !Native.IsWindow(_leftOrbHwnd))
                 {
                     _leftOrbHwnd = Native.FindWindowW(null, "AvoraLeftOrb");
+                    if (_leftOrbHwnd != IntPtr.Zero) IslandLiquidGlassEngine.RegisterExcludedWindow(_leftOrbHwnd);
                     _lastLeftOrbX = int.MinValue;
                 }
                 if (_rightOrbHwnd == IntPtr.Zero || !Native.IsWindow(_rightOrbHwnd))
                 {
                     _rightOrbHwnd = Native.FindWindowW(null, "AvoraRightOrb");
+                    if (_rightOrbHwnd != IntPtr.Zero) IslandLiquidGlassEngine.RegisterExcludedWindow(_rightOrbHwnd);
                     _lastRightOrbX = int.MinValue;
                 }
                 if (_leftOrbHwnd == IntPtr.Zero && _rightOrbHwnd == IntPtr.Zero) return;
@@ -1818,12 +1872,38 @@ namespace AvoraIslandLite
             else return;
 
             _settings.Save();
+            SyncGlassTimer();
             RenderFrame();
             if ((cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 9) || (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8))
             {
                 if (Program.ThemeChanged != null)
                     Program.ThemeChanged(_settings.Look.ToString(), _settings.Theme.ToString());
             }
+        }
+
+        private void SyncGlassTimer()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            bool want = _settings.Look == DrapeoLook.LiquidGlass;
+            if (want && !_glassTimerActive)
+            {
+                Native.SetTimer(_hwnd, TIMER_GLASS, 220, IntPtr.Zero);
+                _glassTimerActive = true;
+            }
+            else if (!want && _glassTimerActive)
+            {
+                Native.KillTimer(_hwnd, TIMER_GLASS);
+                _glassTimerActive = false;
+                _liquidGlass.Dispose();
+            }
+        }
+
+        private void OnGlassRefreshTick()
+        {
+            if (_settings.Look != DrapeoLook.LiquidGlass || _autoHiddenByEdge || !Native.IsWindowVisible(_hwnd)) return;
+            RenderFrame();
+            if (Math.Abs(_liquidGlass.TargetLuma - _liquidGlass.SmoothLuma) > 1.2f)
+                StartAnim();
         }
 
         private void SyncAutoHideTimer()
@@ -2010,6 +2090,9 @@ namespace AvoraIslandLite
         {
             SetOutsideClickTimer(false);
             if (_animPeriodActive) { Native.timeEndPeriod(1); _animPeriodActive = false; }
+            if (_glassTimerActive && _hwnd != IntPtr.Zero) { Native.KillTimer(_hwnd, TIMER_GLASS); _glassTimerActive = false; }
+            IslandLiquidGlassEngine.UnregisterExcludedWindow(_hwnd);
+            _liquidGlass.Dispose();
             _kinetic.Close();
             if (_switcherHook != null) { _switcherHook.Stop(); _switcherHook = null; }
             if (_altTab != null) { _altTab.Dispose(); _altTab = null; }

@@ -92,9 +92,13 @@ public sealed partial class HomePage : Page
 
         if (drapeo is not null)
         {
+            preview.Id = drapeo.Look == AvoraIslandLite.DrapeoLook.LiquidGlass ? "look-glass-dark" : $"look-{drapeo.Look.ToString().ToLowerInvariant()}-dark";
             preview.Name = drapeo.Name;
             preview.Category = "Studio Look";
             preview.PreferredMode = ThemeModePreference.Dark;
+            preview.WindowAppearance.BackdropStyle = drapeo.Look == AvoraIslandLite.DrapeoLook.LiquidGlass
+                ? BackdropStyle.Acrylic
+                : (drapeo.Look == AvoraIslandLite.DrapeoLook.Windows11 ? BackdropStyle.Mica : BackdropStyle.Solid);
             preview.Colors.Background = Hex(drapeo.OuterBg);
             preview.Colors.Surface = Hex(drapeo.OuterBg);
             preview.Colors.Primary = Hex(drapeo.CardBg);

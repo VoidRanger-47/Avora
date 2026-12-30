@@ -396,23 +396,64 @@ public sealed partial class MainWindow : Window
         _services.DesktopShell?.RefreshIslandStyleOnShell();
     }
 
+    private bool _wasLiquidGlass;
+
     public void ApplyShellChrome(
         Windows.UI.Color rootBg,
         Windows.UI.Color paneBg,
         Windows.UI.Color contentBg,
         Windows.UI.Color dividerColor,
-        bool isLight)
+        bool isLight,
+        bool isLiquidGlass = false)
     {
         var reqTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
+        var oppositeTheme = isLight ? ElementTheme.Dark : ElementTheme.Light;
+        var glassChanged = _wasLiquidGlass != isLiquidGlass;
+        _wasLiquidGlass = isLiquidGlass;
+
         RootShellGrid.RequestedTheme = reqTheme;
         RootNavigationView.RequestedTheme = reqTheme;
         ContentFrame.RequestedTheme = reqTheme;
 
-        var paneBrush = new SolidColorBrush(paneBg);
+        Brush paneBrush = isLiquidGlass
+            ? Helpers.LiquidGlassBrushFactory.CreateShellChromeBrush(isLight)
+            : new SolidColorBrush(paneBg);
         var contentBrush = new SolidColorBrush(contentBg);
         RootShellGrid.Background = new SolidColorBrush(rootBg);
         RootNavigationView.Background = contentBrush;
         ContentFrame.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+        // Ambient directional skylight layer + Fresnel chrome pills in Liquid Glass mode.
+        if (GlassAmbientLayer is not null)
+        {
+            if (isLiquidGlass)
+            {
+                GlassAmbientLayer.Background = Helpers.LiquidGlassBrushFactory.CreateAmbientCanvasWash(isLight);
+                GlassAmbientLayer.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                GlassAmbientLayer.Visibility = Visibility.Collapsed;
+                GlassAmbientLayer.Background = null;
+            }
+        }
+        if (isLiquidGlass)
+        {
+            var pillBg = Helpers.LiquidGlassBrushFactory.CreateControlWellBrush(isLight);
+            var pillRim = Helpers.LiquidGlassBrushFactory.CreateFresnelBorderBrush(isLight);
+            CommandPaletteTitleButton.Background = pillBg;
+            CommandPaletteTitleButton.BorderBrush = pillRim;
+            TitleBarStatusPill.Background = pillBg;
+            TitleBarStatusPill.BorderBrush = pillRim;
+        }
+        else if (ThemeResourceHelper.TryResolveBrush(RootShellGrid, "StudioSurfaceSubtleBrush", out var subBrush) &&
+                 ThemeResourceHelper.TryResolveBrush(RootShellGrid, "StudioCardBorderBrush", out var bdrBrush))
+        {
+            CommandPaletteTitleButton.Background = subBrush;
+            CommandPaletteTitleButton.BorderBrush = bdrBrush;
+            TitleBarStatusPill.Background = subBrush;
+            TitleBarStatusPill.BorderBrush = bdrBrush;
+        }
 
         // Directly update WinUI 3's internal NavigationView SplitView pane & content host so
         // Light <-> Dark and Acrylic <-> Solid switches take effect immediately without stale brushes.
@@ -447,8 +488,14 @@ public sealed partial class MainWindow : Window
         }
 
         // Also update the active page's RequestedTheme and direct ScrollViewer transparent backing.
+        // When toggling Solid <-> Liquid Glass (Brush type changes), cycle RequestedTheme once so
+        // already-mounted {ThemeResource Studio*} cards re-bind to the new optical gradient brushes immediately.
         if (ContentFrame.Content is FrameworkElement page)
         {
+            if (glassChanged)
+            {
+                page.RequestedTheme = oppositeTheme;
+            }
             page.RequestedTheme = reqTheme;
             if (page is Page p)
             {

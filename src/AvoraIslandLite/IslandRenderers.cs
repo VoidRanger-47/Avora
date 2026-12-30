@@ -671,11 +671,21 @@ namespace AvoraIslandLite
                 float measured = g.MeasureString(name, ctx.FontMicro).Width;
                 float tw = active ? Math.Max(56f, measured + 32f) : 22f;
                 var tr = new RectangleF(tx, headerY, tw, 23f);
+                bool isGlassTab = ctx.DrapeoSpec != null && ctx.DrapeoSpec.Look == DrapeoLook.LiquidGlass;
                 if (active)
                 {
-                    using (var tp = RoundedPath(tr, ctx.DrapeoSpec != null ? Math.Min(11.5f, ctx.DrapeoSpec.CardRadius) : 11.5f))
-                    using (var tb = new SolidBrush(Color.FromArgb(pal.IsLight ? 32 : 46, ctx.ActiveAccent)))
-                        g.FillPath(tb, tp);
+                    float trRad = ctx.DrapeoSpec != null ? Math.Min(11.5f, ctx.DrapeoSpec.CardRadius) : 11.5f;
+                    if (isGlassTab)
+                    {
+                        Color gFill = pal.IsLight ? Color.FromArgb(148, 255, 255, 255) : Color.FromArgb(78, 224, 240, 255);
+                        DrapeoRenderers.DrawSurfaceCard(g, tr, trRad, gFill, Color.FromArgb(185, 255, 255, 255), 1.0f, 0f, true, true);
+                    }
+                    else
+                    {
+                        using (var tp = RoundedPath(tr, trRad))
+                        using (var tb = new SolidBrush(Color.FromArgb(pal.IsLight ? 32 : 46, ctx.ActiveAccent)))
+                            g.FillPath(tb, tp);
+                    }
                     DrawTabIcon(g, t, new RectangleF(tr.X + 6f, tr.Y + 3.5f, 16f, 16f), ctx.ActiveAccent);
                     using (var fb = new SolidBrush(ctx.ActiveAccent))
                     using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
@@ -691,9 +701,17 @@ namespace AvoraIslandLite
 
             // Collapse (–) pixel-centered vector button (close/quit button removed; use right-click Exit)
             var colRect = new RectangleF(r.Right - padX - 24f, headerY, 24f, 23f);
-            using (var cp = RoundedPath(colRect, 11.5f))
-            using (var cb = new SolidBrush(pal.CardBg))
-                g.FillPath(cb, cp);
+            if (ctx.DrapeoSpec != null && ctx.DrapeoSpec.Look == DrapeoLook.LiquidGlass)
+            {
+                Color cFill = pal.IsLight ? Color.FromArgb(128, 255, 255, 255) : Color.FromArgb(62, 224, 240, 255);
+                DrapeoRenderers.DrawSurfaceCard(g, colRect, 11.5f, cFill, Color.FromArgb(165, 255, 255, 255), 1.0f, 0f, true, true);
+            }
+            else
+            {
+                using (var cp = RoundedPath(colRect, 11.5f))
+                using (var cb = new SolidBrush(pal.CardBg))
+                    g.FillPath(cb, cp);
+            }
             using (var cpen = new Pen(pal.TextSecondary, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
                 float ccx = colRect.X + colRect.Width * 0.5f;

@@ -146,12 +146,9 @@ public sealed partial class DesktopPreviewControl : UserControl
 
         if (isLiquidGlass)
         {
-            var palette = FloatingShell.ShellThemePalette.Resolve(theme, Core.Models.ShellStylePreset.Glass);
-            SimulatedWindowFrame.BorderBrush = palette.BorderBrush;
-            SimulatedWindowFrame.Background = palette.SurfaceBrush;
-            SimulatedWindowTitleBar.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(
-                isLightGlass ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 28, 52, 84),
-                0.76));
+            SimulatedWindowFrame.BorderBrush = LiquidGlassBrushFactory.CreateFresnelBorderBrush(isLightGlass, hover: true);
+            SimulatedWindowFrame.Background = LiquidGlassBrushFactory.CreatePreviewWindowBrush(isLightGlass);
+            SimulatedWindowTitleBar.Background = LiquidGlassBrushFactory.CreateShellChromeBrush(isLightGlass);
         }
         else
         {
@@ -221,9 +218,8 @@ public sealed partial class DesktopPreviewControl : UserControl
             SimulatedWidgetCard.CornerRadius = new CornerRadius(Math.Clamp(theme.Widgets.CornerRadius, 0, 20));
             if (isLiquidGlass)
             {
-                var palette = FloatingShell.ShellThemePalette.Resolve(theme, Core.Models.ShellStylePreset.Glass);
-                SimulatedWidgetCard.Background = palette.CardBrush;
-                SimulatedWidgetCard.BorderBrush = palette.BorderBrush;
+                SimulatedWidgetCard.Background = LiquidGlassBrushFactory.CreateElevatedCardBrush(isLightGlass);
+                SimulatedWidgetCard.BorderBrush = LiquidGlassBrushFactory.CreateFresnelBorderBrush(isLightGlass);
             }
             else
             {
@@ -255,9 +251,8 @@ public sealed partial class DesktopPreviewControl : UserControl
         // 6. Taskbar
         if (isLiquidGlass)
         {
-            var palette = FloatingShell.ShellThemePalette.Resolve(theme, Core.Models.ShellStylePreset.Glass);
-            SimulatedTaskbar.Background = palette.SurfaceBrush;
-            SimulatedTaskbar.BorderBrush = palette.BorderBrush;
+            SimulatedTaskbar.Background = LiquidGlassBrushFactory.CreatePreviewWindowBrush(isLightGlass);
+            SimulatedTaskbar.BorderBrush = LiquidGlassBrushFactory.CreateFresnelBorderBrush(isLightGlass);
         }
         else
         {

@@ -32,6 +32,7 @@
   <ItemGroup>
     <Compile Include="..\AvoraIslandLite\NativeInterop.cs" Link="EmbeddedIsland\NativeInterop.cs" />
     <Compile Include="..\AvoraIslandLite\ThemesAndState.cs" Link="EmbeddedIsland\ThemesAndState.cs" />
+    <Compile Include="..\AvoraIslandLite\LiquidGlassEngine.cs" Link="EmbeddedIsland\LiquidGlassEngine.cs" />
     <Compile Include="..\AvoraIslandLite\IslandRenderers.cs" Link="EmbeddedIsland\IslandRenderers.cs" />
     <Compile Include="..\AvoraIslandLite\DrapeoRenderers.cs" Link="EmbeddedIsland\DrapeoRenderers.cs" />
     <Compile Include="..\AvoraIslandLite\TaskbarAndGenie.cs" Link="EmbeddedIsland\TaskbarAndGenie.cs" />

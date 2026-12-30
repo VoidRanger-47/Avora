@@ -13,6 +13,13 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Directional optical ambient wash visible only in Liquid Glass mode -->
+        <Border
+            x:Name="GlassAmbientLayer"
+            Grid.RowSpan="2"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
         <!-- Refined Studio Title Bar (Drapeo-inspired hairline chrome) -->
         <Grid
             x:Name="TitleBarContainer"
@@ -73,6 +80,7 @@
 
             <!-- Single unified right-side status cluster -->
             <Border
+                x:Name="TitleBarStatusPill"
                 Grid.Column="3"
                 Height="30"
                 CornerRadius="8"

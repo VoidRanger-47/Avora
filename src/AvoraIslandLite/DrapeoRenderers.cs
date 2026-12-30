@@ -91,13 +91,64 @@ namespace AvoraIslandLite
 
             using (var p = IslandRenderers.RoundedPath(r, radius))
             {
-                using (var br = new SolidBrush(fill))
-                    g.FillPath(br, p);
-
                 if (isGlass)
                 {
-                    using (var sheen = new LinearGradientBrush(r, Color.FromArgb(62, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
-                        g.FillPath(sheen, p);
+                    // Optical multi-layer glass surface: diagonal light transmission + top meniscus lip + bottom thickness shade.
+                    bool lightFill = IsLight(fill) && fill.A > 140;
+                    Color topTint = lightFill
+                        ? Color.FromArgb(Math.Min(230, fill.A + 28), Math.Min(255, fill.R + 18), Math.Min(255, fill.G + 20), Math.Min(255, fill.B + 24))
+                        : Color.FromArgb(Math.Min(210, fill.A + 30), Math.Min(255, fill.R + 42), Math.Min(255, fill.G + 48), Math.Min(255, fill.B + 58));
+                    Color botTint = lightFill
+                        ? Color.FromArgb(Math.Max(24, fill.A - 18), Math.Max(0, fill.R - 14), Math.Max(0, fill.G - 10), Math.Max(0, Math.Min(255, fill.B + 6)))
+                        : Color.FromArgb(Math.Max(20, fill.A - 12), Math.Max(0, fill.R - 10), Math.Max(0, fill.G - 8), Math.Max(0, Math.Min(255, fill.B + 8)));
+                    using (var gb = new LinearGradientBrush(r, topTint, botTint, LinearGradientMode.ForwardDiagonal))
+                        g.FillPath(gb, p);
+
+                    var prevClip = g.Clip;
+                    g.SetClip(p, CombineMode.Intersect);
+                    float sheenH = Math.Max(6f, r.Height * 0.42f);
+                    var topRect = new RectangleF(r.X, r.Y, r.Width, sheenH);
+                    using (var sheen = new LinearGradientBrush(topRect,
+                        Color.FromArgb(lightFill ? 82 : 52, 255, 255, 255),
+                        Color.FromArgb(0, 255, 255, 255),
+                        LinearGradientMode.Vertical))
+                        g.FillRectangle(sheen, topRect);
+
+                    // Razor-thin inner top specular highlight line mimicking curved glass bevel.
+                    using (var lip = new LinearGradientBrush(
+                        new RectangleF(r.X, r.Y, r.Width, 2f),
+                        Color.FromArgb(0, 255, 255, 255),
+                        Color.FromArgb(lightFill ? 175 : 138, 255, 255, 255),
+                        LinearGradientMode.Horizontal))
+                    {
+                        var lcb = new ColorBlend(3)
+                        {
+                            Colors = new[] {
+                                Color.FromArgb(16, 255, 255, 255),
+                                Color.FromArgb(lightFill ? 190 : 150, 255, 255, 255),
+                                Color.FromArgb(20, 215, 236, 255)
+                            },
+                            Positions = new[] { 0f, 0.38f, 1f }
+                        };
+                        lip.InterpolationColors = lcb;
+                        using (var lipPen = new Pen(lip, 1.0f))
+                            g.DrawLine(lipPen, r.X + radius * 0.45f, r.Y + 0.9f, r.Right - radius * 0.45f, r.Y + 0.9f);
+                    }
+
+                    // Delicate bottom inner depth shadow for physical glass slab thickness.
+                    float botH = Math.Max(4f, r.Height * 0.22f);
+                    var botRect = new RectangleF(r.X, r.Bottom - botH, r.Width, botH);
+                    using (var innerSh = new LinearGradientBrush(botRect,
+                        Color.FromArgb(0, 0, 0, 0),
+                        Color.FromArgb(lightFill ? 22 : 42, 8, 12, 24),
+                        LinearGradientMode.Vertical))
+                        g.FillRectangle(innerSh, botRect);
+                    g.Clip = prevClip;
+                }
+                else
+                {
+                    using (var br = new SolidBrush(fill))
+                        g.FillPath(br, p);
                 }
 
                 if (glassRim)
@@ -106,10 +157,10 @@ namespace AvoraIslandLite
                     {
                         var cb = new ColorBlend(4);
                         cb.Colors = new[] {
-                            Color.FromArgb(240, 255, 255, 255),
-                            Color.FromArgb(52, 255, 255, 255),
-                            Color.FromArgb(44, 215, 234, 255),
-                            Color.FromArgb(215, 255, 246, 255)
+                            Color.FromArgb(238, 255, 255, 255),
+                            Color.FromArgb(46, 224, 240, 255),
+                            Color.FromArgb(38, 206, 228, 255),
+                            Color.FromArgb(196, 244, 238, 255)
                         };
                         cb.Positions = new[] { 0f, 0.36f, 0.68f, 1f };
                         rim.InterpolationColors = cb;
@@ -317,18 +368,31 @@ namespace AvoraIslandLite
         public static void DrawDashTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
         {
             var pal = ctx.Pal;
-            Color cardFill = spec != null ? Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? 88 : 255, spec.CardBg) : pal.CardBg;
-            Color border = spec != null ? spec.Border : Color.FromArgb(45, pal.TextMuted);
-            float bw = spec != null ? spec.BorderWidth : 0f;
+            bool isGlass = spec != null && spec.Look == DrapeoLook.LiquidGlass;
+            bool lightGlass = isGlass && pal.IsLight;
+            Color cardFill = isGlass
+                ? (lightGlass ? Color.FromArgb(118, 250, 252, 255) : Color.FromArgb(48, 232, 240, 255))
+                : (spec != null ? spec.CardBg : pal.CardBg);
+            Color border = isGlass
+                ? (lightGlass ? Color.FromArgb(170, 255, 255, 255) : Color.FromArgb(105, 255, 255, 255))
+                : (spec != null ? spec.Border : Color.FromArgb(45, pal.TextMuted));
+            float bw = isGlass ? 1.0f : (spec != null ? spec.BorderWidth : 0f);
             float sh = spec != null ? spec.ShadowOffset : 0f;
             float rad = spec != null ? spec.CardRadius : 12f;
             bool seg = spec != null && spec.UseSegmentedMeters;
             bool glassRim = spec != null && spec.GlassRim;
-            bool isGlass = spec != null && spec.Look == DrapeoLook.LiquidGlass;
             Color ac1 = spec != null ? spec.Accent : ctx.ActiveAccent;
             Color ac2 = spec != null ? spec.Accent2 : ctx.ActiveAccent;
             Color ac3 = spec != null ? spec.Accent3 : Color.FromArgb(255, 255, 196, 68);
             Color ac4 = spec != null ? spec.Accent4 : Color.FromArgb(255, 122, 199, 160);
+            // Sculpt translucent jewel-tinted glass chips instead of flat opaque slabs on Liquid Glass.
+            if (isGlass)
+            {
+                ac1 = Color.FromArgb(lightGlass ? 185 : 158, lightGlass ? Color.FromArgb(24, 128, 238) : Color.FromArgb(148, 214, 255));
+                ac2 = Color.FromArgb(lightGlass ? 175 : 152, lightGlass ? Color.FromArgb(22, 152, 208) : Color.FromArgb(128, 206, 255));
+                ac3 = Color.FromArgb(lightGlass ? 178 : 152, lightGlass ? Color.FromArgb(228, 92, 134) : Color.FromArgb(255, 164, 192));
+                ac4 = Color.FromArgb(lightGlass ? 175 : 148, lightGlass ? Color.FromArgb(42, 168, 114) : Color.FromArgb(136, 234, 186));
+            }
             Font numFont = (spec != null && spec.UseMono) ? new Font("Consolas", 15f, FontStyle.Bold, GraphicsUnit.Point) : ctx.FontBig;
             bool ownsNumFont = (spec != null && spec.UseMono);
 
@@ -352,7 +416,7 @@ namespace AvoraIslandLite
                 var now = DateTime.Now;
                 string hrStr = ctx.Settings.Use12Hour ? now.ToString("hh") : now.ToString("HH");
                 var hrBox = new RectangleF(clkRect.X + 10f, clkRect.Y + 12f, 52f, 44f);
-                DrawSurfaceCard(g, hrBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, bw > 1f ? 1.5f : 0f, sh > 0f ? 2f : 0f, false, false);
+                DrawSurfaceCard(g, hrBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, isGlass ? 1.0f : (bw > 1f ? 1.5f : 0f), sh > 0f ? 2f : 0f, isGlass, isGlass);
                 Color hrFg = IsLight(ac1) ? Color.FromArgb(255, 18, 20, 24) : Color.White;
                 using (var hb = new SolidBrush(hrFg))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
@@ -363,14 +427,17 @@ namespace AvoraIslandLite
                     g.DrawString(":", numFont, colB, new RectangleF(hrBox.Right, hrBox.Y, 16f, hrBox.Height), sf);
 
                 var mnBox = new RectangleF(hrBox.Right + 16f, clkRect.Y + 12f, 52f, 44f);
-                DrawSurfaceCard(g, mnBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), Color.FromArgb(isGlass ? 70 : 255, pal.BottomBg), border, 1.0f, 0f, false, false);
+                Color mnFill = isGlass
+                    ? (lightGlass ? Color.FromArgb(148, 255, 255, 255) : Color.FromArgb(72, 18, 26, 44))
+                    : pal.BottomBg;
+                DrawSurfaceCard(g, mnBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), mnFill, border, 1.0f, 0f, isGlass, isGlass);
                 using (var mb = new SolidBrush(pal.TextPrimary))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString(now.ToString("mm"), numFont, mb, mnBox, sf);
 
                 // Day/Date pill
                 var dtPill = new RectangleF(clkRect.X + 10f, clkRect.Bottom - 30f, clkRect.Width - 20f, 20f);
-                DrawSurfaceCard(g, dtPill, Math.Min(10f, rad), ac2, border, bw > 1f ? 1.2f : 0f, 0f, false, false);
+                DrawSurfaceCard(g, dtPill, Math.Min(10f, rad), ac2, border, isGlass ? 1.0f : (bw > 1f ? 1.2f : 0f), 0f, isGlass, isGlass);
                 using (var db = new SolidBrush(IsLight(ac2) ? Color.FromArgb(255, 16, 18, 22) : Color.White))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString(now.ToString("ddd • MMM dd").ToUpperInvariant(), ctx.FontMicro, db, dtPill, sf);
@@ -383,7 +450,7 @@ namespace AvoraIslandLite
                 DrawSurfaceCard(g, wxRect, rad, LiftColor(cardFill, wxHov * (wxPrs ? -6 : 9)), wxBorder, Math.Max(bw, wxHov > 0.05f ? 1.4f : 0f), sh, glassRim, isGlass);
                 ctx.Hits.Add(new HitRegion(wxRect, "dash:weather"));
                 var wxTile = new RectangleF(wxRect.X + 10f, wxRect.Y + 12f, 42f, 42f);
-                DrawSurfaceCard(g, wxTile, Math.Min(10f, rad), ac2, border, bw > 1f ? 1.4f : 0f, sh > 0f ? 2f : 0f, false, false);
+                DrawSurfaceCard(g, wxTile, Math.Min(10f, rad), ac2, border, isGlass ? 1.0f : (bw > 1f ? 1.4f : 0f), sh > 0f ? 2f : 0f, isGlass, isGlass);
                 IslandRenderers.DrawWeatherGlyph(g, new RectangleF(wxTile.X + 6f, wxTile.Y + 6f, 30f, 30f), ctx.Weather.Condition, ctx.Phase);
                 using (var tb = new SolidBrush(pal.TextPrimary))
                     g.DrawString(ctx.Weather.Loaded ? ctx.Weather.Temp.Replace("C", "") : "--°", ctx.FontTitle, tb, wxTile.Right + 8f, wxTile.Y + 4f);
@@ -443,7 +510,7 @@ namespace AvoraIslandLite
                     else if (hov > 0.01f) baseCol = LiftColor(baseCol, 22f * hov);
                     Color qBorder = isLive ? Color.FromArgb(235, 255, 255, 255) : (hov > 0.05f ? Color.FromArgb(140 + (int)(hov * 115), 255, 255, 255) : border);
                     float qBw = (isLive || hov > 0.05f) ? Math.Max(1.6f, bw > 1f ? 1.6f : 1.4f) : (bw > 1f ? 1.4f : 0f);
-                    DrawSurfaceCard(g, qr, Math.Min(8f, rad), baseCol, qBorder, qBw, effSh, false, false);
+                    DrawSurfaceCard(g, qr, Math.Min(8f, rad), baseCol, qBorder, qBw, effSh, isGlass, isGlass);
                     string drawLabel = isToast && !string.IsNullOrEmpty(ctx.QaToastText) ? ctx.QaToastText : qaLabels[i];
                     Color fg = IsLight(baseCol) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
                     using (var tb = new SolidBrush(fg))
@@ -463,7 +530,7 @@ namespace AvoraIslandLite
                 DrawSurfaceCard(g, mRect, rad, LiftColor(cardFill, mHov * 7f), mBorder, Math.Max(bw, mHov > 0.05f ? 1.4f : 0f), sh, glassRim, isGlass);
                 ctx.Hits.Add(new HitRegion(mRect, "dash:media"));
                 var art = new RectangleF(mRect.X + 10f, mRect.Y + 11f, r2H - 22f, r2H - 22f);
-                DrawSurfaceCard(g, art, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, bw > 1f ? 1.5f : 0f, 0f, false, false);
+                DrawSurfaceCard(g, art, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, isGlass ? 1.0f : (bw > 1f ? 1.5f : 0f), 0f, isGlass, isGlass);
                 using (var mf = new SolidBrush(IsLight(ac1) ? Color.FromArgb(255, 18, 20, 24) : Color.White))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString("♪", ctx.FontTitle, mf, art, sf);

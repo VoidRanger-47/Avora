@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using WinPersonalization.App.Helpers;
 using WinPersonalization.Core.Models;
 
 namespace WinPersonalization.App.Services;
@@ -213,6 +214,8 @@ public sealed class AppAppearanceService : IAppAppearanceService
 
         var isLightNow = IsEffectivelyLight();
         var activeTone = isLightNow ? lightTone : darkTone;
+        var isLiquidGlass = _activeIslandLook == AvoraIslandLite.DrapeoLook.LiquidGlass ||
+                            (!_activeIslandLook.HasValue && _currentPreset == ShellStylePreset.Glass);
         var activeAccent = activeTone.Accent;
         var activeBtnBg = activeTone.PrimaryBtnBg;
         var activeBtnFg = activeTone.PrimaryBtnFg;
@@ -224,8 +227,16 @@ public sealed class AppAppearanceService : IAppAppearanceService
         SetOrCreateSolidBrush(resources, "AccentFillColorDefaultBrush", activeAccent);
         SetOrCreateSolidBrush(resources, "AccentFillColorSecondaryBrush", Blend(activeAccent, Colors.White, 0.14));
         SetOrCreateSolidBrush(resources, "AccentFillColorTertiaryBrush", Blend(activeAccent, Colors.Black, 0.18));
-        SetOrCreateSolidBrush(resources, "AccentButtonBackground", activeBtnBg);
-        SetOrCreateSolidBrush(resources, "AccentButtonBackgroundPointerOver", activeTone.PrimaryBtnHover);
+        if (isLiquidGlass)
+        {
+            resources["AccentButtonBackground"] = LiquidGlassBrushFactory.CreatePrimaryButtonBrush(isLightNow);
+            resources["AccentButtonBackgroundPointerOver"] = LiquidGlassBrushFactory.CreatePrimaryButtonBrush(isLightNow, hover: true);
+        }
+        else
+        {
+            SetOrCreateSolidBrush(resources, "AccentButtonBackground", activeBtnBg);
+            SetOrCreateSolidBrush(resources, "AccentButtonBackgroundPointerOver", activeTone.PrimaryBtnHover);
+        }
         SetOrCreateSolidBrush(resources, "AccentButtonBackgroundPressed", Blend(activeBtnBg, activeBtnFg, 0.14));
         SetOrCreateSolidBrush(resources, "AccentButtonForeground", activeBtnFg);
         SetOrCreateSolidBrush(resources, "AccentButtonForegroundPointerOver", activeBtnFg);
@@ -240,9 +251,19 @@ public sealed class AppAppearanceService : IAppAppearanceService
         SetOrCreateSolidBrush(resources, "SliderThumbBackgroundPointerOver", Colors.White);
         SetOrCreateSolidBrush(resources, "HyperlinkButtonForeground", activeAccent);
         SetOrCreateSolidBrush(resources, "NavigationViewSelectionIndicatorForeground", activeAccent);
-        SetOrCreateSolidBrush(resources, "NavigationViewDefaultPaneBackground", activeTone.SurfacePrimary);
-        SetOrCreateSolidBrush(resources, "NavigationViewExpandedPaneBackground", activeTone.SurfacePrimary);
-        SetOrCreateSolidBrush(resources, "NavigationViewTopPaneBackground", activeTone.SurfacePrimary);
+        if (isLiquidGlass)
+        {
+            var chrome = LiquidGlassBrushFactory.CreateShellChromeBrush(isLightNow);
+            resources["NavigationViewDefaultPaneBackground"] = chrome;
+            resources["NavigationViewExpandedPaneBackground"] = chrome;
+            resources["NavigationViewTopPaneBackground"] = chrome;
+        }
+        else
+        {
+            SetOrCreateSolidBrush(resources, "NavigationViewDefaultPaneBackground", activeTone.SurfacePrimary);
+            SetOrCreateSolidBrush(resources, "NavigationViewExpandedPaneBackground", activeTone.SurfacePrimary);
+            SetOrCreateSolidBrush(resources, "NavigationViewTopPaneBackground", activeTone.SurfacePrimary);
+        }
         SetOrCreateSolidBrush(resources, "ApplicationPageBackgroundThemeBrush", contentBg);
         SetOrCreateSolidBrush(resources, "NavigationViewContentBackground", contentBg);
         SetOrCreateSolidBrush(resources, "NavigationViewItemBackgroundSelected", activeTone.AccentSubtle);
@@ -257,6 +278,7 @@ public sealed class AppAppearanceService : IAppAppearanceService
                 if (dark.ContainsKey("StudioSurfacePrimaryBrush"))
                 {
                     ApplyToneSet(dark, darkTone);
+                    if (isLiquidGlass) ApplyLiquidGlassMaterialTier(dark, isLight: false);
                 }
                 UpdateNavChromeIfPresent(dark, darkTone, _window?.SystemBackdrop is null ? darkTone.RootFallback : Colors.Transparent);
             }
@@ -266,6 +288,7 @@ public sealed class AppAppearanceService : IAppAppearanceService
                 if (light.ContainsKey("StudioSurfacePrimaryBrush"))
                 {
                     ApplyToneSet(light, lightTone);
+                    if (isLiquidGlass) ApplyLiquidGlassMaterialTier(light, isLight: true);
                 }
                 UpdateNavChromeIfPresent(light, lightTone, _window?.SystemBackdrop is null ? lightTone.RootFallback : Colors.Transparent);
             }
@@ -278,9 +301,22 @@ public sealed class AppAppearanceService : IAppAppearanceService
             var paneBg = _window.SystemBackdrop is null
                 ? activeTone.SurfacePrimary
                 : WithAlpha(activeTone.SurfacePrimary, activeTone.SurfacePrimary.A);
-            mw.ApplyShellChrome(rootBg, paneBg, contentBg, activeTone.Divider, isLightNow);
+            mw.ApplyShellChrome(rootBg, paneBg, contentBg, activeTone.Divider, isLightNow, isLiquidGlass);
         }
         SyncTitleBarColors();
+    }
+
+    private static void ApplyLiquidGlassMaterialTier(ResourceDictionary dict, bool isLight)
+    {
+        // Multi-tier optical gradients & double-sided Fresnel rims replacing flat uniform tints.
+        dict["StudioSurfacePrimaryBrush"] = LiquidGlassBrushFactory.CreatePrimaryCardBrush(isLight);
+        dict["StudioSurfaceElevatedBrush"] = LiquidGlassBrushFactory.CreateElevatedCardBrush(isLight);
+        dict["StudioSurfaceSubtleBrush"] = LiquidGlassBrushFactory.CreateControlWellBrush(isLight);
+        dict["StudioCardBorderBrush"] = LiquidGlassBrushFactory.CreateFresnelBorderBrush(isLight, hover: false);
+        dict["StudioCardBorderHoverBrush"] = LiquidGlassBrushFactory.CreateFresnelBorderBrush(isLight, hover: true);
+        dict["StudioDividerBrush"] = LiquidGlassBrushFactory.CreateDividerBrush(isLight);
+        dict["StudioPrimaryButtonBgBrush"] = LiquidGlassBrushFactory.CreatePrimaryButtonBrush(isLight, hover: false);
+        dict["StudioPrimaryButtonHoverBrush"] = LiquidGlassBrushFactory.CreatePrimaryButtonBrush(isLight, hover: true);
     }
 
     private static void UpdateNavChromeIfPresent(ResourceDictionary dict, HubToneSet tone, Color contentBg)
@@ -961,6 +997,10 @@ public sealed class AppAppearanceService : IAppAppearanceService
         if (dict.TryGetValue(key, out var value) && value is SolidColorBrush brush)
         {
             brush.Color = color;
+        }
+        else if (dict.ContainsKey(key))
+        {
+            dict[key] = new SolidColorBrush(color);
         }
     }
 
