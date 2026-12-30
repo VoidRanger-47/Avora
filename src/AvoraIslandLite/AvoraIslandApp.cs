@@ -23,6 +23,7 @@ namespace AvoraIslandLite
         public static Action QuitAllRequested;
         public static Action<string, string> ThemeChanged;
         public static Action<bool> AutoHideChanged;
+        public static Func<bool> ExternalKeepVisible;
 
 #if !AVORA_HOSTED
         [STAThread]
@@ -1960,7 +1961,8 @@ namespace AvoraIslandLite
             long nowQpc;
             Native.QueryPerformanceCounter(out nowQpc);
 
-            if (_expanded || _settings.PinExpanded || _inContextMenu || _dragSliderId != null)
+            bool externalKeep = Program.ExternalKeepVisible != null && Program.ExternalKeepVisible();
+            if (_expanded || _settings.PinExpanded || _inContextMenu || _dragSliderId != null || externalKeep)
             {
                 _lastHoverEdgeQpc = nowQpc;
                 if (_autoHiddenByEdge) SetAutoHidden(false);
@@ -2055,6 +2057,7 @@ namespace AvoraIslandLite
             if (isAutoHide)
             {
                 if (_autoHiddenByEdge || _manuallyHidden) return;
+                if (Program.ExternalKeepVisible != null && Program.ExternalKeepVisible()) return;
                 if (!Native.IsWindowVisible(_hwnd)) return;
                 _autoHiddenByEdge = true;
             }

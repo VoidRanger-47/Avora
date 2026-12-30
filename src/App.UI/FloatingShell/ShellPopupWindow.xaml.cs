@@ -31,7 +31,7 @@ public sealed partial class ShellPopupWindow : Window
 
     private ShellPopupKind _currentKind;
     private RectInt32 _anchorBounds;
-    private bool _isShowing;
+    private volatile bool _isShowing;
     private bool _allowClose;
     private DateTimeOffset _openedAtUtc;
     private IDisposable? _outsideClickHook;

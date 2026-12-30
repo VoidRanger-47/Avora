@@ -51,9 +51,11 @@ public sealed class DesktopShellController : IDisposable
     private bool _isInitialized;
 
     public bool IsHiddenByIslandAutoHide => _hiddenByIslandAutoHide;
+    public bool IsAnyPopupOpen => _popupWindow?.IsShowing == true;
 
     public void SetAutoHiddenByIsland(bool hidden)
     {
+        if (hidden && IsAnyPopupOpen) return;
         if (_hiddenByIslandAutoHide == hidden) return;
         _hiddenByIslandAutoHide = hidden;
         if (hidden)
