@@ -13,7 +13,7 @@ public sealed record CuratedWallpaperEntry(
 
 /// <summary>
 /// Curated classic minimal 4K UHD (3840x2160) desktop wallpaper collection.
-/// Uses pre-rendered bundled studio PNGs in wallpapers/ when present, and falls back
+/// Uses pre-rendered bundled studio JPGs in wallpapers/ when present, and falls back
 /// to refined soft-mesh band-dithered RGB24 PNG rendering when generating on demand.
 /// </summary>
 public static class WallpaperCollectionCatalog
@@ -23,18 +23,18 @@ public static class WallpaperCollectionCatalog
 
     public static IReadOnlyList<CuratedWallpaperEntry> Entries { get; } =
     [
-        new("liquid-glass-azure", "Nordic Azure", "Abstract Silk", "Deep sapphire matte glass with sweeping cobalt folds", "#0A1B36", "#5E8CC9", "01-liquid-glass-azure-4k.png"),
-        new("liquid-glass-pearl", "Porcelain Frost", "Minimal Light", "Sunlit alabaster and pale mist sculpted frosted glass waves", "#F1F5F8", "#B8CADB", "02-liquid-glass-pearl-4k.png"),
-        new("solaris-horizon", "Solaris Eclipse", "Minimal Dark", "True OLED obsidian horizon with warm champagne rim light", "#030305", "#E6C79C", "03-solaris-horizon-4k.png"),
-        new("alpine-mist", "Alpine Mist", "Alpine & Nature", "Layered mountain ridges fading into cool silver morning fog", "#2F3946", "#BCC5CE", "04-alpine-mist-4k.png"),
-        new("desert-linen", "Desert Linen", "Alpine & Nature", "Single sweeping travertine sand dune ridge under pale sky", "#DDDCD6", "#A48B73", "05-desert-linen-4k.png"),
-        new("still-horizon", "Still Horizon", "Alpine & Nature", "Long-exposure glassy slate seascape at quiet twilight", "#7E94A2", "#CBD2D8", "06-still-horizon-4k.png"),
-        new("gallery-light", "Gallery Light", "Architectural", "Warm plaster wall washed in soft diagonal morning sunlight", "#D5CCC0", "#F4EFE6", "07-gallery-light-4k.png"),
-        new("obsidian-arch", "Obsidian Veil", "Architectural", "Charcoal architectural curve lit by subtle alabaster edge light", "#0E1116", "#D6CFC3", "08-obsidian-arch-4k.png"),
-        new("obsidian-silk", "Obsidian Silk", "Minimal Dark", "Matte graphite satin folds catching cool silver sheen", "#07080B", "#9AA5B4", "09-obsidian-silk-4k.png"),
-        new("warm-alabaster", "Warm Alabaster", "Minimal Light", "Cream-ivory sculpted matte curves with soft linen shadows", "#ECE6DC", "#C8BAA6", "10-warm-alabaster-4k.png"),
-        new("deep-forest", "Deep Pine Silk", "Abstract Silk", "Rich dark pine-emerald folds with muted champagne sheen", "#071814", "#C9B48A", "11-deep-forest-4k.png"),
-        new("midnight-slate", "Midnight Slate", "Abstract Silk", "Deep indigo matte glass curve with soft diffused backlight", "#0A0F1D", "#6F86B8", "12-midnight-slate-4k.png")
+        new("liquid-glass-azure", "Nordic Azure", "Abstract Silk", "Deep sapphire matte glass with sweeping cobalt folds", "#0A1B36", "#5E8CC9", "01-liquid-glass-azure-4k.jpg"),
+        new("liquid-glass-pearl", "Porcelain Frost", "Minimal Light", "Sunlit alabaster and pale mist sculpted frosted glass waves", "#F1F5F8", "#B8CADB", "02-liquid-glass-pearl-4k.jpg"),
+        new("solaris-horizon", "Solaris Eclipse", "Minimal Dark", "True OLED obsidian horizon with warm champagne rim light", "#030305", "#E6C79C", "03-solaris-horizon-4k.jpg"),
+        new("alpine-mist", "Alpine Mist", "Alpine & Nature", "Layered mountain ridges fading into cool silver morning fog", "#2F3946", "#BCC5CE", "04-alpine-mist-4k.jpg"),
+        new("desert-linen", "Desert Linen", "Alpine & Nature", "Single sweeping travertine sand dune ridge under pale sky", "#DDDCD6", "#A48B73", "05-desert-linen-4k.jpg"),
+        new("still-horizon", "Still Horizon", "Alpine & Nature", "Long-exposure glassy slate seascape at quiet twilight", "#7E94A2", "#CBD2D8", "06-still-horizon-4k.jpg"),
+        new("gallery-light", "Gallery Light", "Architectural", "Warm plaster wall washed in soft diagonal morning sunlight", "#D5CCC0", "#F4EFE6", "07-gallery-light-4k.jpg"),
+        new("obsidian-arch", "Obsidian Veil", "Architectural", "Charcoal architectural curve lit by subtle alabaster edge light", "#0E1116", "#D6CFC3", "08-obsidian-arch-4k.jpg"),
+        new("obsidian-silk", "Obsidian Silk", "Minimal Dark", "Matte graphite satin folds catching cool silver sheen", "#07080B", "#9AA5B4", "09-obsidian-silk-4k.jpg"),
+        new("warm-alabaster", "Warm Alabaster", "Minimal Light", "Cream-ivory sculpted matte curves with soft linen shadows", "#ECE6DC", "#C8BAA6", "10-warm-alabaster-4k.jpg"),
+        new("deep-forest", "Deep Pine Silk", "Abstract Silk", "Rich dark pine-emerald folds with muted champagne sheen", "#071814", "#C9B48A", "11-deep-forest-4k.jpg"),
+        new("midnight-slate", "Midnight Slate", "Abstract Silk", "Deep indigo matte glass curve with soft diffused backlight", "#0A0F1D", "#6F86B8", "12-midnight-slate-4k.jpg")
     ];
 
     public static IReadOnlyList<string> Genres { get; } =
@@ -43,7 +43,8 @@ public static class WallpaperCollectionCatalog
     public static string ResolveDefaultDirectory()
     {
         var bundled = Path.Combine(AppContext.BaseDirectory, "wallpapers");
-        if (Directory.Exists(bundled) && Directory.EnumerateFiles(bundled, "*-4k.png").Any())
+        if (Directory.Exists(bundled) &&
+            (Directory.EnumerateFiles(bundled, "*-4k.jpg").Any() || Directory.EnumerateFiles(bundled, "*-4k.png").Any()))
         {
             return bundled;
         }
@@ -74,14 +75,68 @@ public static class WallpaperCollectionCatalog
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = GetExpectedFilePath(entry, directory);
-            if (Png24Encoder.HasValidPngResolution(path, width, height))
+            if ((path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)) &&
+                HasValidJpegResolution(path, width, height))
             {
                 return path;
             }
 
-            Png24Encoder.WriteRgb24Png(path, width, height, (x, y, w, h) => SampleWallpaperPixel(entry.Id, x, y, w, h));
-            return path;
+            var pngPath = Path.ChangeExtension(path, ".png");
+            if (Png24Encoder.HasValidPngResolution(pngPath, width, height))
+            {
+                return pngPath;
+            }
+
+            Png24Encoder.WriteRgb24Png(pngPath, width, height, (x, y, w, h) => SampleWallpaperPixel(entry.Id, x, y, w, h));
+            return pngPath;
         }, cancellationToken);
+    }
+
+    private static bool HasValidJpegResolution(string path, int expectedWidth, int expectedHeight)
+    {
+        try
+        {
+            if (!File.Exists(path)) return false;
+            using var fs = File.OpenRead(path);
+            if (fs.ReadByte() != 0xFF || fs.ReadByte() != 0xD8) return false;
+
+            while (fs.Position < fs.Length)
+            {
+                var markerPrefix = fs.ReadByte();
+                while (markerPrefix == 0xFF) markerPrefix = fs.ReadByte();
+                if (markerPrefix < 0) return false;
+
+                var marker = markerPrefix;
+                if (marker is 0xD8 or 0xD9 or >= 0xD0 and <= 0xD7) continue;
+
+                var lenHi = fs.ReadByte();
+                var lenLo = fs.ReadByte();
+                if (lenHi < 0 || lenLo < 0) return false;
+                var segLen = (lenHi << 8) | lenLo;
+                if (segLen < 2) return false;
+
+                if (marker is 0xC0 or 0xC1 or 0xC2 or 0xC3 or 0xC5 or 0xC6 or 0xC7 or 0xC9 or 0xCA or 0xCB or 0xCD or 0xCE or 0xCF)
+                {
+                    _ = fs.ReadByte(); // precision
+                    var hHi = fs.ReadByte();
+                    var hLo = fs.ReadByte();
+                    var wHi = fs.ReadByte();
+                    var wLo = fs.ReadByte();
+                    if (wLo < 0) return false;
+                    var h = (hHi << 8) | hLo;
+                    var w = (wHi << 8) | wLo;
+                    return w == expectedWidth && h == expectedHeight;
+                }
+
+                fs.Seek(segLen - 2, SeekOrigin.Current);
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static async Task<IReadOnlyList<string>> EnsureAllWallpapersAsync(

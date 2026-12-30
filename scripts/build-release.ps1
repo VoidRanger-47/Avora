@@ -60,7 +60,7 @@ try {
     if (Test-Path $curatedWallpapersDir) {
         $destWallpapersDir = Join-Path $publishDir "wallpapers"
         New-Item -ItemType Directory -Force -Path $destWallpapersDir | Out-Null
-        Copy-Item -Path (Join-Path $curatedWallpapersDir "*-4k.png") -Destination $destWallpapersDir -Force -ErrorAction SilentlyContinue
+        Copy-Item -Path (Join-Path $curatedWallpapersDir "*-4k.jpg") -Destination $destWallpapersDir -Force -ErrorAction SilentlyContinue
     }
 
     $zipName = "WinPersonalization-$RuntimeIdentifier.zip"
