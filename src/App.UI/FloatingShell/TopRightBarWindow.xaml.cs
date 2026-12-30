@@ -124,7 +124,7 @@ public sealed partial class TopRightBarWindow : Window
         return enabled[_orbModeIndex % enabled.Count];
     }
 
-    public void ShowBar()
+    public void ShowBar(bool startHidden = false)
     {
         _isShowing = true;
         ReloadModulePreferences();
@@ -132,11 +132,35 @@ public sealed partial class TopRightBarWindow : Window
         ApplyTheme(_themeEngine.ActiveTheme);
         PositionWindow();
 
+        if (startHidden)
+        {
+            AppWindow.Hide();
+            return;
+        }
+
         var speed = _islandService.GetEffectiveConfig().ExpansionSpeed;
         IslandMotionHelper.PrepareMacWindowOpen(BarCapsule, speed, OrbSizeDip, OrbSizeDip, OrbSizeDip / 2.0, OrbSizeDip / 2.0, startScale: 0.78f);
         AppWindow.Show(false);
         _clockTimer.Start();
         IslandMotionHelper.AnimateMacWindowOpen(BarCapsule, speed, fromTop: true, knownWidth: OrbSizeDip, knownHeight: OrbSizeDip, originX: OrbSizeDip / 2.0, originY: OrbSizeDip / 2.0);
+    }
+
+    public void SetHiddenByAutoHide(bool hidden)
+    {
+        if (hidden)
+        {
+            _clockTimer.Stop();
+            _liquidRefreshTimer.Stop();
+            AppWindow.Hide();
+        }
+        else if (_isShowing)
+        {
+            UpdateClockAndStatus();
+            PositionWindow();
+            AppWindow.Show(false);
+            _clockTimer.Start();
+            if (_isLiquidActive) _liquidRefreshTimer.Start();
+        }
     }
 
     public void HideBar()
@@ -268,6 +292,7 @@ public sealed partial class TopRightBarWindow : Window
 
     public void PositionWindow()
     {
+        if (_controller.IsHiddenByIslandAutoHide) return;
         var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
         var winW = (int)Math.Round(WindowWidthDip * scale);
         var winH = (int)Math.Round(WindowHeightDip * scale);

@@ -118,7 +118,7 @@ public sealed partial class TopLeftBarWindow : Window
         return enabled[_orbModeIndex % enabled.Count];
     }
 
-    public void ShowBar()
+    public void ShowBar(bool startHidden = false)
     {
         _isShowing = true;
         _monitorSubscription ??= _islandService.SharedMonitor.AcquireSubscription();
@@ -129,10 +129,31 @@ public sealed partial class TopLeftBarWindow : Window
         UpdateStatusVisuals();
         PositionWindow();
 
+        if (startHidden)
+        {
+            AppWindow.Hide();
+            return;
+        }
+
         var speed = _islandService.GetEffectiveConfig().ExpansionSpeed;
         IslandMotionHelper.PrepareMacWindowOpen(BarCapsule, speed, OrbSizeDip, OrbSizeDip, OrbSizeDip / 2.0, OrbSizeDip / 2.0, startScale: 0.78f);
         AppWindow.Show(false);
         IslandMotionHelper.AnimateMacWindowOpen(BarCapsule, speed, fromTop: true, knownWidth: OrbSizeDip, knownHeight: OrbSizeDip, originX: OrbSizeDip / 2.0, originY: OrbSizeDip / 2.0);
+    }
+
+    public void SetHiddenByAutoHide(bool hidden)
+    {
+        if (hidden)
+        {
+            _liquidRefreshTimer.Stop();
+            AppWindow.Hide();
+        }
+        else if (_isShowing)
+        {
+            PositionWindow();
+            AppWindow.Show(false);
+            if (_isLiquidActive) _liquidRefreshTimer.Start();
+        }
     }
 
     public void HideBar()
@@ -260,6 +281,7 @@ public sealed partial class TopLeftBarWindow : Window
 
     public void PositionWindow()
     {
+        if (_controller.IsHiddenByIslandAutoHide) return;
         var scale = WindowChromeUtility.GetScaleForWindow(_hwnd, RootGrid.XamlRoot);
         var winW = (int)Math.Round(WindowWidthDip * scale);
         var winH = (int)Math.Round(WindowHeightDip * scale);
@@ -287,7 +309,7 @@ public sealed partial class TopLeftBarWindow : Window
         _telemetry = snapshot;
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (_allowClose || !_isShowing) return;
+            if (_allowClose || !_isShowing || _controller.IsHiddenByIslandAutoHide) return;
             var curMtime = ShellThemePalette.GetLiteSettingsMtimeUtc();
             if (curMtime != _lastLiteMtimeUtc)
             {

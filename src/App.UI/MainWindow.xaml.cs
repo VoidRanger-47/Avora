@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
         AvoraIslandLite.Program.OpenStudioRequested = () => DispatcherQueue.TryEnqueue(ShowFromTray);
         AvoraIslandLite.Program.QuitAllRequested = () => DispatcherQueue.TryEnqueue(TerminateAllAvora);
         AvoraIslandLite.Program.ThemeChanged = (look, theme) => DispatcherQueue.TryEnqueue(() => ApplyIslandThemeToHubAndShell(look, theme));
+        AvoraIslandLite.Program.AutoHideChanged = hidden => DispatcherQueue.TryEnqueue(() => _services.DesktopShell?.SetAutoHiddenByIsland(hidden));
 
         _trayIcon = new Services.SystemTrayIconService();
         _trayIcon.OpenStudioRequested += () => DispatcherQueue.TryEnqueue(ShowFromTray);

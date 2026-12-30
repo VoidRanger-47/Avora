@@ -47,7 +47,27 @@ public sealed class DesktopShellController : IDisposable
     private bool _areBarsVisible;
     private bool _isLeftModuleVisible;
     private bool _isRightModuleVisible;
+    private bool _hiddenByIslandAutoHide;
     private bool _isInitialized;
+
+    public bool IsHiddenByIslandAutoHide => _hiddenByIslandAutoHide;
+
+    public void SetAutoHiddenByIsland(bool hidden)
+    {
+        if (_hiddenByIslandAutoHide == hidden) return;
+        _hiddenByIslandAutoHide = hidden;
+        if (hidden)
+        {
+            _popupWindow?.HidePopup();
+            _topLeftWindow?.SetHiddenByAutoHide(true);
+            _topRightWindow?.SetHiddenByAutoHide(true);
+        }
+        else
+        {
+            if (_isLeftModuleVisible) _topLeftWindow?.SetHiddenByAutoHide(false);
+            if (_isRightModuleVisible) _topRightWindow?.SetHiddenByAutoHide(false);
+        }
+    }
 
     public event EventHandler? ModuleVisibilityChanged;
     private bool _use24HourClock;
@@ -71,7 +91,7 @@ public sealed class DesktopShellController : IDisposable
         _islandScale = scale > 0.1 ? scale : 1.0;
         _islandCompactHeightPx = compactHeightPx > 0 ? compactHeightPx : (int)Math.Round(30 * _islandScale);
 
-        if (_areBarsVisible)
+        if (_areBarsVisible && !_hiddenByIslandAutoHide)
         {
             if (_isLeftModuleVisible)
             {
@@ -351,7 +371,7 @@ public sealed class DesktopShellController : IDisposable
         if (showLeft)
         {
             _topLeftWindow ??= new TopLeftBarWindow(this, _themeEngine, _islandService);
-            _topLeftWindow.ShowBar();
+            _topLeftWindow.ShowBar(startHidden: _hiddenByIslandAutoHide);
         }
         else
         {
@@ -361,7 +381,7 @@ public sealed class DesktopShellController : IDisposable
         if (showRight)
         {
             _topRightWindow ??= new TopRightBarWindow(this, _themeEngine, _islandService);
-            _topRightWindow.ShowBar();
+            _topRightWindow.ShowBar(startHidden: _hiddenByIslandAutoHide);
         }
         else
         {

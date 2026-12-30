@@ -22,6 +22,7 @@ namespace AvoraIslandLite
         public static Action OpenStudioRequested;
         public static Action QuitAllRequested;
         public static Action<string, string> ThemeChanged;
+        public static Action<bool> AutoHideChanged;
 
 #if !AVORA_HOSTED
         [STAThread]
@@ -156,7 +157,7 @@ namespace AvoraIslandLite
         // Spring physics state
         private bool _expanded, _hovering, _trackingLeave, _animRunning, _animPeriodActive;
         private bool _outsideTimerActive, _prevAnyMouseDown, _inContextMenu;
-        private bool _autoHideTimerActive, _autoHiddenByEdge;
+        private bool _autoHideTimerActive, _autoHiddenByEdge, _manuallyHidden;
         private bool _leftOrbWasVisBeforeAutoHide, _rightOrbWasVisBeforeAutoHide;
         private long _lastHoverEdgeQpc;
         private long _expandedAtQpc;
@@ -571,7 +572,7 @@ namespace AvoraIslandLite
 
         private void KeepOnTop()
         {
-            if (_hwnd == IntPtr.Zero || _autoHiddenByEdge || !Native.IsWindowVisible(_hwnd)) return;
+            if (_hwnd == IntPtr.Zero || _autoHiddenByEdge || _manuallyHidden || !Native.IsWindowVisible(_hwnd)) return;
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
                 Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
             uint orbFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_ASYNCWINDOWPOS;
@@ -586,7 +587,7 @@ namespace AvoraIslandLite
             switch (msg)
             {
                 case Native.WM_WINDOWPOSCHANGING:
-                    if (!_autoHiddenByEdge && lParam != IntPtr.Zero)
+                    if (!_autoHiddenByEdge && !_manuallyHidden && lParam != IntPtr.Zero)
                     {
                         var wp = (WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(WINDOWPOS));
                         if ((wp.flags & SWP_NOZORDER_FLAG) == 0 && wp.hwndInsertAfter != Native.HWND_TOPMOST)
@@ -792,19 +793,14 @@ namespace AvoraIslandLite
                 case Native.WM_HOTKEY:
                     if (wParam.ToInt32() == HOTKEY_TOGGLE)
                     {
-                        _autoHiddenByEdge = false;
                         bool vis = Native.IsWindowVisible(hWnd);
-                        Native.ShowWindow(hWnd, vis ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
-                        if (!vis)
+                        if (vis && !_manuallyHidden)
                         {
-                            long nowQpc;
-                            Native.QueryPerformanceCounter(out nowQpc);
-                            _lastHoverEdgeQpc = nowQpc;
-                            RestoreOrbsAfterAutoHide();
+                            HideIslandAndOrbs(isAutoHide: false);
                         }
                         else
                         {
-                            Native.TrimMemory();
+                            ShowIslandAndOrbs(resetAutoHideTimer: true);
                         }
                     }
                     else if (wParam.ToInt32() == HOTKEY_MIC)
@@ -941,7 +937,7 @@ namespace AvoraIslandLite
                     if (_autoHideTimerActive) { Native.KillTimer(hWnd, TIMER_AUTO_HIDE); _autoHideTimerActive = false; }
                     if (_glassTimerActive) { Native.KillTimer(hWnd, TIMER_GLASS); _glassTimerActive = false; }
                     IslandLiquidGlassEngine.UnregisterExcludedWindow(_hwnd);
-                    if (_autoHiddenByEdge) RestoreOrbsAfterAutoHide();
+                    if (_autoHiddenByEdge || _manuallyHidden) RestoreOrbsAfterAutoHide();
                     CleanupResources();
                     Native.PostQuitMessage(0);
                     return IntPtr.Zero;
@@ -1577,32 +1573,42 @@ namespace AvoraIslandLite
             Native.UpdateLayeredWindow(_hwnd, screenDc, ref dst, ref size, _memDc, ref src, 0, ref blend, Native.ULW_ALPHA);
             Native.ReleaseDC(IntPtr.Zero, screenDc);
 
-            SyncCompanionOrbs(winX, winY, sc, wa);
+            if (!_autoHiddenByEdge && !_manuallyHidden)
+            {
+                SyncCompanionOrbs(winX, winY, sc, wa, forceShowOrbs: false);
+            }
+        }
+
+        private void RefreshOrbHandles()
+        {
+            if (_leftOrbHwnd == IntPtr.Zero || !Native.IsWindow(_leftOrbHwnd))
+            {
+                _leftOrbHwnd = Native.FindWindowW(null, "AvoraLeftOrb");
+                if (_leftOrbHwnd != IntPtr.Zero) IslandLiquidGlassEngine.RegisterExcludedWindow(_leftOrbHwnd);
+                _lastLeftOrbX = int.MinValue;
+                _lastLeftOrbY = int.MinValue;
+            }
+            if (_rightOrbHwnd == IntPtr.Zero || !Native.IsWindow(_rightOrbHwnd))
+            {
+                _rightOrbHwnd = Native.FindWindowW(null, "AvoraRightOrb");
+                if (_rightOrbHwnd != IntPtr.Zero) IslandLiquidGlassEngine.RegisterExcludedWindow(_rightOrbHwnd);
+                _lastRightOrbX = int.MinValue;
+                _lastRightOrbY = int.MinValue;
+            }
         }
 
         // Frame-locked companion orb sync: rides the exact spring width of AvoraIslandLiteWnd
         // on every RenderFrame() tick (0% idle CPU, zero IPC lag, zero overlap/stranding!)
-        private void SyncCompanionOrbs(int winX, int winY, float sc, Native.RECT wa)
+        private void SyncCompanionOrbs(int winX, int winY, float sc, Native.RECT wa, bool forceShowOrbs)
         {
             if ((_leftOrbHwnd == IntPtr.Zero || !Native.IsWindow(_leftOrbHwnd)) ||
                 (_rightOrbHwnd == IntPtr.Zero || !Native.IsWindow(_rightOrbHwnd)))
             {
                 long now;
                 Native.QueryPerformanceCounter(out now);
-                if (now < _nextOrbProbeQpc) return;
+                if (!forceShowOrbs && now < _nextOrbProbeQpc) return;
                 _nextOrbProbeQpc = now + (_qpcFreq / 2);
-                if (_leftOrbHwnd == IntPtr.Zero || !Native.IsWindow(_leftOrbHwnd))
-                {
-                    _leftOrbHwnd = Native.FindWindowW(null, "AvoraLeftOrb");
-                    if (_leftOrbHwnd != IntPtr.Zero) IslandLiquidGlassEngine.RegisterExcludedWindow(_leftOrbHwnd);
-                    _lastLeftOrbX = int.MinValue;
-                }
-                if (_rightOrbHwnd == IntPtr.Zero || !Native.IsWindow(_rightOrbHwnd))
-                {
-                    _rightOrbHwnd = Native.FindWindowW(null, "AvoraRightOrb");
-                    if (_rightOrbHwnd != IntPtr.Zero) IslandLiquidGlassEngine.RegisterExcludedWindow(_rightOrbHwnd);
-                    _lastRightOrbX = int.MinValue;
-                }
+                RefreshOrbHandles();
                 if (_leftOrbHwnd == IntPtr.Zero && _rightOrbHwnd == IntPtr.Zero) return;
             }
 
@@ -1625,25 +1631,29 @@ namespace AvoraIslandLite
             // never deadlocks or re-enters WinUI 3's CoreMessagingXP thread!
             uint baseSwpFlags = Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE;
 
-            if (_leftOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_leftOrbHwnd))
+            bool leftShow = _leftOrbHwnd != IntPtr.Zero && (Native.IsWindowVisible(_leftOrbHwnd) || (forceShowOrbs && _leftOrbWasVisBeforeAutoHide));
+            if (leftShow)
             {
                 int lx = Math.Max(wa.Left + (int)Math.Round(4.0 * _dpi) - padX, visLeft - gapPx - orbPx - padX);
-                if (lx != _lastLeftOrbX || oy != _lastLeftOrbY)
+                if (forceShowOrbs || lx != _lastLeftOrbX || oy != _lastLeftOrbY)
                 {
                     _lastLeftOrbX = lx;
                     _lastLeftOrbY = oy;
-                    uint f = Native.IsOwnProcessWindow(_leftOrbHwnd) ? (baseSwpFlags | Native.SWP_ASYNCWINDOWPOS) : baseSwpFlags;
+                    uint f = baseSwpFlags | (forceShowOrbs ? Native.SWP_SHOWWINDOW : 0u);
+                    if (Native.IsOwnProcessWindow(_leftOrbHwnd)) f |= Native.SWP_ASYNCWINDOWPOS;
                     Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, lx, oy, 0, 0, f);
                 }
             }
-            if (_rightOrbHwnd != IntPtr.Zero && Native.IsWindowVisible(_rightOrbHwnd))
+            bool rightShow = _rightOrbHwnd != IntPtr.Zero && (Native.IsWindowVisible(_rightOrbHwnd) || (forceShowOrbs && _rightOrbWasVisBeforeAutoHide));
+            if (rightShow)
             {
                 int rx = Math.Min(wa.Right - orbPx - (int)Math.Round(4.0 * _dpi) - padX, visRight + gapPx - padX);
-                if (rx != _lastRightOrbX || oy != _lastRightOrbY)
+                if (forceShowOrbs || rx != _lastRightOrbX || oy != _lastRightOrbY)
                 {
                     _lastRightOrbX = rx;
                     _lastRightOrbY = oy;
-                    uint f = Native.IsOwnProcessWindow(_rightOrbHwnd) ? (baseSwpFlags | Native.SWP_ASYNCWINDOWPOS) : baseSwpFlags;
+                    uint f = baseSwpFlags | (forceShowOrbs ? Native.SWP_SHOWWINDOW : 0u);
+                    if (Native.IsOwnProcessWindow(_rightOrbHwnd)) f |= Native.SWP_ASYNCWINDOWPOS;
                     Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, rx, oy, 0, 0, f);
                 }
             }
@@ -1866,7 +1876,7 @@ namespace AvoraIslandLite
                 }
                 return;
             }
-            else if (cmd == CMD_HIDE) { _autoHiddenByEdge = false; Native.ShowWindow(_hwnd, Native.SW_HIDE); Native.TrimMemory(); return; }
+            else if (cmd == CMD_HIDE) { HideIslandAndOrbs(isAutoHide: false); return; }
             else if (cmd == CMD_TOG_AUTO_HIDE) { _settings.AutoHideTopEdge = !_settings.AutoHideTopEdge; SyncAutoHideTimer(); }
             else if (cmd == CMD_EXIT) { TerminateAllAvoraFromIsland(); return; }
             else return;
@@ -1900,7 +1910,7 @@ namespace AvoraIslandLite
 
         private void OnGlassRefreshTick()
         {
-            if (_settings.Look != DrapeoLook.LiquidGlass || _autoHiddenByEdge || !Native.IsWindowVisible(_hwnd)) return;
+            if (_settings.Look != DrapeoLook.LiquidGlass || _autoHiddenByEdge || _manuallyHidden || !Native.IsWindowVisible(_hwnd)) return;
             RenderFrame();
             if (Math.Abs(_liquidGlass.TargetLuma - _liquidGlass.SmoothLuma) > 1.2f)
                 StartAnim();
@@ -1939,6 +1949,11 @@ namespace AvoraIslandLite
             if (!_settings.AutoHideTopEdge)
             {
                 SyncAutoHideTimer();
+                return;
+            }
+            if (_manuallyHidden)
+            {
+                EnsureOrbsHiddenWhileAutoHidden();
                 return;
             }
 
@@ -1987,6 +2002,11 @@ namespace AvoraIslandLite
                     _lastHoverEdgeQpc = nowQpc;
                     SetAutoHidden(false);
                 }
+                else
+                {
+                    // Guard against late-created or externally re-shown orbs while Island is auto-hidden.
+                    EnsureOrbsHiddenWhileAutoHidden();
+                }
                 return;
             }
 
@@ -1996,7 +2016,7 @@ namespace AvoraIslandLite
             Native.RECT wr;
             if (Native.GetWindowRect(_hwnd, out wr))
             {
-                int padX = (int)Math.Round(52f * _dpi);
+                int padX = (int)Math.Round(60f * _dpi);
                 int padY = (int)Math.Round(12f * _dpi);
                 inIslandZone = pt.X >= wr.Left - padX && pt.X <= wr.Right + padX
                     && pt.Y >= wr.Top - padY && pt.Y <= wr.Bottom + padY;
@@ -2012,31 +2032,103 @@ namespace AvoraIslandLite
             }
         }
 
-        private void SetAutoHidden(bool hide)
+        private void EnsureOrbsHiddenWhileAutoHidden()
         {
-            if (_autoHiddenByEdge == hide) return;
-            if (hide)
+            RefreshOrbHandles();
+            uint hideFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_HIDEWINDOW | Native.SWP_ASYNCWINDOWPOS;
+            if (_leftOrbHwnd != IntPtr.Zero && Native.IsWindow(_leftOrbHwnd) && Native.IsWindowVisible(_leftOrbHwnd))
             {
+                _leftOrbWasVisBeforeAutoHide = true;
+                Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+                if (Program.AutoHideChanged != null) Program.AutoHideChanged(true);
+            }
+            if (_rightOrbHwnd != IntPtr.Zero && Native.IsWindow(_rightOrbHwnd) && Native.IsWindowVisible(_rightOrbHwnd))
+            {
+                _rightOrbWasVisBeforeAutoHide = true;
+                Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+                if (Program.AutoHideChanged != null) Program.AutoHideChanged(true);
+            }
+        }
+
+        private void HideIslandAndOrbs(bool isAutoHide)
+        {
+            if (isAutoHide)
+            {
+                if (_autoHiddenByEdge || _manuallyHidden) return;
                 if (!Native.IsWindowVisible(_hwnd)) return;
                 _autoHiddenByEdge = true;
-                _leftOrbWasVisBeforeAutoHide = _leftOrbHwnd != IntPtr.Zero && Native.IsWindow(_leftOrbHwnd) && Native.IsWindowVisible(_leftOrbHwnd);
-                _rightOrbWasVisBeforeAutoHide = _rightOrbHwnd != IntPtr.Zero && Native.IsWindow(_rightOrbHwnd) && Native.IsWindowVisible(_rightOrbHwnd);
-                uint hideFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_HIDEWINDOW | Native.SWP_ASYNCWINDOWPOS;
-                if (_leftOrbWasVisBeforeAutoHide) Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
-                if (_rightOrbWasVisBeforeAutoHide) Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
-                Native.ShowWindow(_hwnd, Native.SW_HIDE);
             }
             else
             {
+                _manuallyHidden = true;
                 _autoHiddenByEdge = false;
-                Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
-                RenderFrame();
-                RestoreOrbsAfterAutoHide();
             }
+
+            RefreshOrbHandles();
+            bool leftVis = _leftOrbHwnd != IntPtr.Zero && Native.IsWindow(_leftOrbHwnd) && Native.IsWindowVisible(_leftOrbHwnd);
+            bool rightVis = _rightOrbHwnd != IntPtr.Zero && Native.IsWindow(_rightOrbHwnd) && Native.IsWindowVisible(_rightOrbHwnd);
+            if (leftVis) _leftOrbWasVisBeforeAutoHide = true;
+            if (rightVis) _rightOrbWasVisBeforeAutoHide = true;
+
+            if (Program.AutoHideChanged != null) Program.AutoHideChanged(true);
+
+            uint hideFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_HIDEWINDOW | Native.SWP_ASYNCWINDOWPOS;
+            if (leftVis) Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+            if (rightVis) Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+            Native.ShowWindow(_hwnd, Native.SW_HIDE);
+            if (!isAutoHide) Native.TrimMemory();
+        }
+
+        private void ShowIslandAndOrbs(bool resetAutoHideTimer)
+        {
+            _autoHiddenByEdge = false;
+            _manuallyHidden = false;
+            if (resetAutoHideTimer)
+            {
+                long nowQpc;
+                Native.QueryPerformanceCounter(out nowQpc);
+                _lastHoverEdgeQpc = nowQpc;
+            }
+
+            _lastLeftOrbX = int.MinValue;
+            _lastLeftOrbY = int.MinValue;
+            _lastRightOrbX = int.MinValue;
+            _lastRightOrbY = int.MinValue;
+            RefreshOrbHandles();
+
+            Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
+            RenderFrame();
+
+            // Position & reveal orbs atomically directly beside the Island's exact current rect.
+            var wa = Native.GetTargetWorkArea(_settings.FollowMouseMonitor);
+            float sc = EffScale();
+            int pxW = Math.Max(64, (int)Math.Ceiling((_curW + ShadowPad * 2f) * sc));
+            int pxH = Math.Max(32, (int)Math.Ceiling((_curH + ShadowPad * 2f) * sc));
+            int winX, winY;
+            switch (_settings.Position)
+            {
+                case IslandPosition.TopLeft: winX = wa.Left + (int)(10 * _dpi); winY = wa.Top + (int)(4 * _dpi); break;
+                case IslandPosition.TopRight: winX = wa.Right - pxW - (int)(10 * _dpi); winY = wa.Top + (int)(4 * _dpi); break;
+                case IslandPosition.BottomCenter: winX = wa.Left + (wa.Right - wa.Left - pxW) / 2; winY = wa.Bottom - pxH - (int)(4 * _dpi); break;
+                default: winX = wa.Left + (wa.Right - wa.Left - pxW) / 2; winY = wa.Top + (int)(4 * _dpi); break;
+            }
+            SyncCompanionOrbs(winX, winY, sc, wa, forceShowOrbs: true);
+            _leftOrbWasVisBeforeAutoHide = false;
+            _rightOrbWasVisBeforeAutoHide = false;
+
+            if (Program.AutoHideChanged != null) Program.AutoHideChanged(false);
+            KeepOnTop();
+        }
+
+        private void SetAutoHidden(bool hide)
+        {
+            if (hide) HideIslandAndOrbs(isAutoHide: true);
+            else ShowIslandAndOrbs(resetAutoHideTimer: true);
         }
 
         private void RestoreOrbsAfterAutoHide()
         {
+            RefreshOrbHandles();
             uint showFlags = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_ASYNCWINDOWPOS;
             if (_leftOrbWasVisBeforeAutoHide && _leftOrbHwnd != IntPtr.Zero && Native.IsWindow(_leftOrbHwnd))
                 Native.SetWindowPos(_leftOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, showFlags);
@@ -2044,6 +2136,7 @@ namespace AvoraIslandLite
                 Native.SetWindowPos(_rightOrbHwnd, IntPtr.Zero, 0, 0, 0, 0, showFlags);
             _leftOrbWasVisBeforeAutoHide = false;
             _rightOrbWasVisBeforeAutoHide = false;
+            if (Program.AutoHideChanged != null) Program.AutoHideChanged(false);
         }
 
         private void TerminateAllAvoraFromIsland()
