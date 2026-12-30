@@ -34,7 +34,7 @@ public sealed partial class SettingsPage : Page
         {
             var s = _viewModel.Settings;
 
-            SelectComboByTag(AppThemeCombo, s.General.ApplicationTheme.ToString());
+            SelectComboByTag(AppThemeCombo, App.Services.AppearanceService.CurrentThemeMode.ToString());
             SelectComboByTag(BackdropCombo, s.General.WindowBackdrop.ToString());
             SelectComboByTag(LanguageCombo, s.General.LanguageCode);
             StartupToggle.IsOn = App.Services.ResolvePhaseService<IWindowsPersonalizationService>()?.IsStartupEnabled()

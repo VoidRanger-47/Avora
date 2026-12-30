@@ -18,9 +18,9 @@ internal static class LiquidGlassBrushFactory
         EndPoint = new Point(0.9, 1.0),
         GradientStops =
         {
-            new GradientStop { Color = isLight ? Color.FromArgb(168, 250, 252, 255) : Color.FromArgb(108, 34, 42, 62), Offset = 0.0 },
-            new GradientStop { Color = isLight ? Color.FromArgb(132, 236, 242, 252) : Color.FromArgb(74, 20, 25, 38), Offset = 0.52 },
-            new GradientStop { Color = isLight ? Color.FromArgb(152, 242, 244, 255) : Color.FromArgb(92, 28, 32, 50), Offset = 1.0 }
+            new GradientStop { Color = isLight ? Color.FromArgb(204, 248, 251, 255) : Color.FromArgb(196, 22, 28, 42), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(178, 236, 243, 252) : Color.FromArgb(176, 14, 18, 28), Offset = 0.52 },
+            new GradientStop { Color = isLight ? Color.FromArgb(192, 242, 246, 255) : Color.FromArgb(188, 18, 24, 38), Offset = 1.0 }
         }
     };
 
@@ -30,9 +30,9 @@ internal static class LiquidGlassBrushFactory
         EndPoint = new Point(1.0, 1.0),
         GradientStops =
         {
-            new GradientStop { Color = isLight ? Color.FromArgb(156, 255, 255, 255) : Color.FromArgb(72, 255, 255, 255), Offset = 0.0 },
-            new GradientStop { Color = isLight ? Color.FromArgb(112, 244, 248, 255) : Color.FromArgb(26, 212, 224, 255), Offset = 0.48 },
-            new GradientStop { Color = isLight ? Color.FromArgb(128, 236, 244, 255) : Color.FromArgb(38, 176, 198, 244), Offset = 1.0 }
+            new GradientStop { Color = isLight ? Color.FromArgb(208, 255, 255, 255) : Color.FromArgb(164, 32, 42, 62), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(178, 246, 249, 255) : Color.FromArgb(138, 18, 24, 38), Offset = 0.48 },
+            new GradientStop { Color = isLight ? Color.FromArgb(190, 238, 245, 255) : Color.FromArgb(152, 24, 32, 50), Offset = 1.0 }
         }
     };
 
@@ -42,9 +42,9 @@ internal static class LiquidGlassBrushFactory
         EndPoint = new Point(1.0, 1.0),
         GradientStops =
         {
-            new GradientStop { Color = isLight ? Color.FromArgb(196, 255, 255, 255) : Color.FromArgb(124, 255, 255, 255), Offset = 0.0 },
-            new GradientStop { Color = isLight ? Color.FromArgb(148, 246, 250, 255) : Color.FromArgb(58, 224, 234, 255), Offset = 0.50 },
-            new GradientStop { Color = isLight ? Color.FromArgb(168, 240, 246, 255) : Color.FromArgb(80, 198, 214, 255), Offset = 1.0 }
+            new GradientStop { Color = isLight ? Color.FromArgb(228, 255, 255, 255) : Color.FromArgb(198, 38, 48, 70), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(202, 248, 251, 255) : Color.FromArgb(178, 22, 29, 46), Offset = 0.50 },
+            new GradientStop { Color = isLight ? Color.FromArgb(214, 240, 246, 255) : Color.FromArgb(190, 28, 38, 58), Offset = 1.0 }
         }
     };
 
@@ -54,8 +54,8 @@ internal static class LiquidGlassBrushFactory
         EndPoint = new Point(0.5, 1),
         GradientStops =
         {
-            new GradientStop { Color = isLight ? Color.FromArgb(120, 255, 255, 255) : Color.FromArgb(62, 255, 255, 255), Offset = 0.0 },
-            new GradientStop { Color = isLight ? Color.FromArgb(72, 220, 232, 248) : Color.FromArgb(26, 196, 216, 255), Offset = 1.0 }
+            new GradientStop { Color = isLight ? Color.FromArgb(178, 255, 255, 255) : Color.FromArgb(136, 46, 58, 82), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(148, 230, 238, 250) : Color.FromArgb(118, 24, 31, 48), Offset = 1.0 }
         }
     };
 
@@ -128,9 +128,9 @@ internal static class LiquidGlassBrushFactory
         EndPoint = new Point(1, 1),
         GradientStops =
         {
-            new GradientStop { Color = isLight ? Color.FromArgb(72, 255, 255, 255) : Color.FromArgb(42, 168, 214, 255), Offset = 0.0 },
-            new GradientStop { Color = Color.FromArgb(0, 120, 150, 200), Offset = 0.45 },
-            new GradientStop { Color = isLight ? Color.FromArgb(46, 198, 224, 255) : Color.FromArgb(32, 184, 158, 255), Offset = 1.0 }
+            new GradientStop { Color = isLight ? Color.FromArgb(84, 248, 252, 255) : Color.FromArgb(96, 18, 26, 42), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(24, 220, 232, 248) : Color.FromArgb(76, 10, 14, 24), Offset = 0.45 },
+            new GradientStop { Color = isLight ? Color.FromArgb(64, 206, 228, 252) : Color.FromArgb(88, 20, 24, 40), Offset = 1.0 }
         }
     };
 
@@ -143,9 +143,9 @@ internal static class LiquidGlassBrushFactory
         EndPoint = new Point(1, 1),
         GradientStops =
         {
-            new GradientStop { Color = isLight ? Color.FromArgb(174, 255, 255, 255) : Color.FromArgb(108, 255, 255, 255), Offset = 0.0 },
-            new GradientStop { Color = isLight ? Color.FromArgb(118, 242, 248, 255) : Color.FromArgb(42, 202, 220, 255), Offset = 0.48 },
-            new GradientStop { Color = isLight ? Color.FromArgb(148, 244, 240, 255) : Color.FromArgb(70, 210, 194, 255), Offset = 1.0 }
+            new GradientStop { Color = isLight ? Color.FromArgb(218, 255, 255, 255) : Color.FromArgb(184, 34, 44, 64), Offset = 0.0 },
+            new GradientStop { Color = isLight ? Color.FromArgb(186, 244, 249, 255) : Color.FromArgb(158, 18, 25, 40), Offset = 0.48 },
+            new GradientStop { Color = isLight ? Color.FromArgb(204, 240, 246, 255) : Color.FromArgb(174, 26, 34, 52), Offset = 1.0 }
         }
     };
 }

@@ -371,10 +371,10 @@ namespace AvoraIslandLite
             bool isGlass = spec != null && spec.Look == DrapeoLook.LiquidGlass;
             bool lightGlass = isGlass && pal.IsLight;
             Color cardFill = isGlass
-                ? (lightGlass ? Color.FromArgb(118, 250, 252, 255) : Color.FromArgb(48, 232, 240, 255))
+                ? (lightGlass ? Color.FromArgb(176, 248, 251, 255) : Color.FromArgb(132, 16, 22, 36))
                 : (spec != null ? spec.CardBg : pal.CardBg);
             Color border = isGlass
-                ? (lightGlass ? Color.FromArgb(170, 255, 255, 255) : Color.FromArgb(105, 255, 255, 255))
+                ? (lightGlass ? Color.FromArgb(190, 255, 255, 255) : Color.FromArgb(118, 255, 255, 255))
                 : (spec != null ? spec.Border : Color.FromArgb(45, pal.TextMuted));
             float bw = isGlass ? 1.0f : (spec != null ? spec.BorderWidth : 0f);
             float sh = spec != null ? spec.ShadowOffset : 0f;
@@ -388,10 +388,10 @@ namespace AvoraIslandLite
             // Sculpt translucent jewel-tinted glass chips instead of flat opaque slabs on Liquid Glass.
             if (isGlass)
             {
-                ac1 = Color.FromArgb(lightGlass ? 185 : 158, lightGlass ? Color.FromArgb(24, 128, 238) : Color.FromArgb(148, 214, 255));
-                ac2 = Color.FromArgb(lightGlass ? 175 : 152, lightGlass ? Color.FromArgb(22, 152, 208) : Color.FromArgb(128, 206, 255));
-                ac3 = Color.FromArgb(lightGlass ? 178 : 152, lightGlass ? Color.FromArgb(228, 92, 134) : Color.FromArgb(255, 164, 192));
-                ac4 = Color.FromArgb(lightGlass ? 175 : 148, lightGlass ? Color.FromArgb(42, 168, 114) : Color.FromArgb(136, 234, 186));
+                ac1 = Color.FromArgb(lightGlass ? 220 : 168, lightGlass ? Color.FromArgb(16, 104, 214) : Color.FromArgb(148, 214, 255));
+                ac2 = Color.FromArgb(lightGlass ? 215 : 162, lightGlass ? Color.FromArgb(14, 126, 180) : Color.FromArgb(128, 206, 255));
+                ac3 = Color.FromArgb(lightGlass ? 218 : 162, lightGlass ? Color.FromArgb(202, 62, 106) : Color.FromArgb(255, 164, 192));
+                ac4 = Color.FromArgb(lightGlass ? 215 : 158, lightGlass ? Color.FromArgb(22, 138, 88) : Color.FromArgb(136, 234, 186));
             }
             Font numFont = (spec != null && spec.UseMono) ? new Font("Consolas", 15f, FontStyle.Bold, GraphicsUnit.Point) : ctx.FontBig;
             bool ownsNumFont = (spec != null && spec.UseMono);
@@ -401,9 +401,9 @@ namespace AvoraIslandLite
                 float gap = 8f;
                 // Row 1 (Height 96): Clock Card | Weather Card | V/B Vertical Sliders | Quick Actions 2x2
                 float r1H = 96f;
-                float clockW = 148f;
-                float wxW = 122f;
-                float vbW = 70f;
+                float clockW = 142f;
+                float wxW = 118f;
+                float vbW = 68f;
                 float qaW = b.Width - clockW - wxW - vbW - gap * 3f;
 
                 // 1) Styled Clock Card (click opens Calendar tab!)
@@ -415,7 +415,7 @@ namespace AvoraIslandLite
                 ctx.Hits.Add(new HitRegion(clkRect, "dash:calendar"));
                 var now = DateTime.Now;
                 string hrStr = ctx.Settings.Use12Hour ? now.ToString("hh") : now.ToString("HH");
-                var hrBox = new RectangleF(clkRect.X + 10f, clkRect.Y + 12f, 52f, 44f);
+                var hrBox = new RectangleF(clkRect.X + 9f, clkRect.Y + 12f, 50f, 44f);
                 DrawSurfaceCard(g, hrBox, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, isGlass ? 1.0f : (bw > 1f ? 1.5f : 0f), sh > 0f ? 2f : 0f, isGlass, isGlass);
                 Color hrFg = IsLight(ac1) ? Color.FromArgb(255, 18, 20, 24) : Color.White;
                 using (var hb = new SolidBrush(hrFg))
@@ -424,9 +424,9 @@ namespace AvoraIslandLite
 
                 using (var colB = new SolidBrush(pal.TextMuted))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    g.DrawString(":", numFont, colB, new RectangleF(hrBox.Right, hrBox.Y, 16f, hrBox.Height), sf);
+                    g.DrawString(":", numFont, colB, new RectangleF(hrBox.Right, hrBox.Y, 14f, hrBox.Height), sf);
 
-                var mnBox = new RectangleF(hrBox.Right + 16f, clkRect.Y + 12f, 52f, 44f);
+                var mnBox = new RectangleF(hrBox.Right + 14f, clkRect.Y + 12f, 50f, 44f);
                 Color mnFill = isGlass
                     ? (lightGlass ? Color.FromArgb(148, 255, 255, 255) : Color.FromArgb(72, 18, 26, 44))
                     : pal.BottomBg;
@@ -467,8 +467,8 @@ namespace AvoraIslandLite
                 int vPct = muted ? 0 : (int)Math.Round(vol * 100f);
                 var volBar = new RectangleF(vbRect.X + 6f, vbRect.Y + 10f, 27f, r1H - 20f);
                 var brtBar = new RectangleF(vbRect.Right - 33f, vbRect.Y + 10f, 27f, r1H - 20f);
-                DrawMiniVertBar(g, volBar, vPct, LiftColor(ac1, GetHoverMix(ctx, "dash:vol") * 22f), cardFill, ctx.FontMicro, "dash:vol", false, muted, GetHoverMix(ctx, "dash:vol") > 0.05f);
-                DrawMiniVertBar(g, brtBar, ctx.LastBrightPct, LiftColor(ac3, GetHoverMix(ctx, "dash:bright") * 22f), cardFill, ctx.FontMicro, "dash:bright", true, false, GetHoverMix(ctx, "dash:bright") > 0.05f);
+                DrawMiniVertBar(g, volBar, vPct, LiftColor(ac1, GetHoverMix(ctx, "dash:vol") * 22f), cardFill, ctx.FontMicro, "dash:vol", false, muted, GetHoverMix(ctx, "dash:vol") > 0.05f, isGlass ? lightGlass : (bool?)null);
+                DrawMiniVertBar(g, brtBar, ctx.LastBrightPct, LiftColor(ac3, GetHoverMix(ctx, "dash:bright") * 22f), cardFill, ctx.FontMicro, "dash:bright", true, false, GetHoverMix(ctx, "dash:bright") > 0.05f, isGlass ? lightGlass : (bool?)null);
                 ctx.Hits.Add(new HitRegion(volBar, "dash:vol"));
                 ctx.Hits.Add(new HitRegion(brtBar, "dash:bright"));
 
@@ -514,8 +514,8 @@ namespace AvoraIslandLite
                     string drawLabel = isToast && !string.IsNullOrEmpty(ctx.QaToastText) ? ctx.QaToastText : qaLabels[i];
                     Color fg = IsLight(baseCol) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
                     using (var tb = new SolidBrush(fg))
-                    using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        g.DrawString(drawLabel, ctx.FontMicro, tb, qr, sf);
+                    using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None })
+                        g.DrawString(drawLabel, ctx.FontMicro, tb, new RectangleF(qr.X - 2f, qr.Y, qr.Width + 4f, qr.Height), sf);
                     ctx.Hits.Add(new HitRegion(baseQr, qid));
                 }
 
@@ -544,7 +544,7 @@ namespace AvoraIslandLite
 
                 float pct = playing ? Math.Min(1f, (float)((DateTime.UtcNow - ctx.Lyrics.TrackStartUtc).TotalSeconds / 210.0)) : 0.42f;
                 DrapeoLook effLook = (spec != null && spec.Look != DrapeoLook.None) ? spec.Look : DrapeoLook.Matte;
-                DrawLookVisualizer(g, new RectangleF(mx, mRect.Y + 46f, mw, 22f), pct, ctx.Phase, effLook, ac1, pal.TextMuted);
+                DrawLookVisualizer(g, new RectangleF(mx, mRect.Y + 43f, mw, 18f), pct, ctx.Phase, effLook, ac1, pal.TextMuted);
 
                 // Mini Transport Controls (Prev / Play-Pause / Next) + Kinetic pill
                 string[] trIds = { "media:prev", "media:play", "media:next" };
@@ -614,9 +614,9 @@ namespace AvoraIslandLite
             finally { if (ownsNumFont) numFont.Dispose(); }
         }
 
-        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color cardBg, Font f, string id, bool isBrightness, bool isMuted, bool hovered = false)
+        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color cardBg, Font f, string id, bool isBrightness, bool isMuted, bool hovered = false, bool? forceLightCard = null)
         {
-            bool lightCard = IsLight(cardBg);
+            bool lightCard = forceLightCard ?? IsLight(cardBg);
             using (var tp = IslandRenderers.RoundedPath(r, 8f))
             using (var tb = new SolidBrush(lightCard ? Color.FromArgb(hovered ? 42 : 26, 15, 23, 42) : Color.FromArgb(hovered ? 64 : 42, 255, 255, 255)))
                 g.FillPath(tb, tp);
@@ -698,7 +698,11 @@ namespace AvoraIslandLite
             Color ac2 = spec != null ? spec.Accent2 : Color.FromArgb(255, 48, 209, 88);
             Color ac3 = spec != null ? spec.Accent3 : Color.FromArgb(255, 255, 196, 68);
             float rad = spec != null ? spec.CardRadius : 11f;
-            Color cardFill = spec != null ? Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? 88 : 255, spec.CardBg) : pal.CardBg;
+            Color cardFill = spec != null
+                ? (spec.Look == DrapeoLook.LiquidGlass
+                    ? (pal.IsLight ? Color.FromArgb(176, 248, 251, 255) : Color.FromArgb(132, 16, 22, 36))
+                    : spec.CardBg)
+                : pal.CardBg;
             Color border = spec != null ? spec.Border : Color.FromArgb(40, pal.TextMuted);
             float bw = spec != null ? spec.BorderWidth : 0f;
             float sh = spec != null ? spec.ShadowOffset : 0f;
@@ -785,7 +789,11 @@ namespace AvoraIslandLite
             Color ac1 = spec != null ? spec.Accent : ctx.ActiveAccent;
             Color ac2 = spec != null ? spec.Accent2 : Color.FromArgb(255, 76, 201, 240);
             float rad = spec != null ? spec.CardRadius : 12f;
-            Color cardFill = spec != null ? Color.FromArgb(spec.Look == DrapeoLook.LiquidGlass ? 88 : 255, spec.CardBg) : pal.CardBg;
+            Color cardFill = spec != null
+                ? (spec.Look == DrapeoLook.LiquidGlass
+                    ? (pal.IsLight ? Color.FromArgb(176, 248, 251, 255) : Color.FromArgb(132, 16, 22, 36))
+                    : spec.CardBg)
+                : pal.CardBg;
             Color border = spec != null ? spec.Border : Color.FromArgb(40, pal.TextMuted);
             float bw = spec != null ? spec.BorderWidth : 0f;
             float sh = spec != null ? spec.ShadowOffset : 0f;

@@ -200,8 +200,8 @@ namespace AvoraIslandLite
             _blurW = dstW;
             _blurH = dstH;
             // Creamy two-pass separable box blur approximating a true wide optical Gaussian PSF.
-            int r1 = isExpanded ? 6 : 4;
-            int r2 = isExpanded ? 5 : 3;
+            int r1 = isExpanded ? 11 : 4;
+            int r2 = isExpanded ? 9 : 3;
             BoxBlurH(_downBuf, _blurTemp, dstW, dstH, r1);
             BoxBlurV(_blurTemp, _blurBuf, dstW, dstH, r1);
             BoxBlurH(_blurBuf, _blurTemp, dstW, dstH, r2);
@@ -290,13 +290,13 @@ namespace AvoraIslandLite
             int sw = _blurW, sh = _blurH;
             byte[] dst = _outBuf;
 
-            // Gentle adaptive material absorption tint keeping both contrast and vibrancy high.
+            // Strong adaptive material absorption veil so overlaid text stays crisp even over busy apps/text.
             float veil = isLightBg
-                ? (isExpanded ? 0.30f : 0.16f)
-                : (isExpanded ? 0.22f : 0.10f);
-            float veilR = isLightBg ? 248f : 18f;
-            float veilG = isLightBg ? 250f : 22f;
-            float veilB = isLightBg ? 255f : 34f;
+                ? (isExpanded ? 0.44f : 0.20f)
+                : (isExpanded ? 0.42f : 0.16f);
+            float veilR = isLightBg ? 248f : 14f;
+            float veilG = isLightBg ? 250f : 18f;
+            float veilB = isLightBg ? 255f : 28f;
             float hoverLift = hovering ? 10f : 0f;
             float baseAlphaScale = Math.Max(0.68f, Math.Min(1.0f, opacityFactor));
 

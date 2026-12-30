@@ -625,7 +625,9 @@ public sealed partial class MainWindow : Window
         SelectNavItem(pageTag);
         if (ContentFrame.Content is FrameworkElement page)
         {
-            var isLight = _services.AppearanceService.CurrentThemeMode == AppThemeMode.Light;
+            var mode = _services.AppearanceService.CurrentThemeMode;
+            var isLight = mode == AppThemeMode.Light ||
+                          (mode == AppThemeMode.System && RootShellGrid.ActualTheme == ElementTheme.Light);
             page.RequestedTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
             if (page is Page p)
             {
