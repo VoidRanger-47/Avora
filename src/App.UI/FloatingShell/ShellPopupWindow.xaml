@@ -9,6 +9,15 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid" Background="Transparent" UseLayoutRounding="True">
+        <!-- Hard offset neo-brutalist / pixel shadow for Arcade, Neo & Minecraft looks -->
+        <Border
+            x:Name="PopupHardShadow"
+            Margin="12,12,4,4"
+            Background="#EB040508"
+            CornerRadius="6"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
         <Border
             x:Name="PopupCapsule"
             Margin="8"
@@ -27,6 +36,16 @@
                     IsHitTestVisible="False"
                     Visibility="Collapsed" />
 
+                <!-- Pixelated grass-block & soil overhang rim for Minecraft look -->
+                <Grid
+                    x:Name="MinecraftGrassStripHost"
+                    Grid.RowSpan="2"
+                    Margin="-18,-15,-18,0"
+                    Height="10"
+                    VerticalAlignment="Top"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+
                 <!-- Shared Header -->
                 <Grid x:Name="HeaderRow" Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
                     <Border
@@ -39,7 +58,14 @@
                         <FontIcon x:Name="HeaderIconGlyph" Glyph="&#xE80A;" FontSize="14" Foreground="#D6E8FF" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="HeaderTitleText" Text="Avora Hub" FontSize="14" FontWeight="SemiBold" CharacterSpacing="-10" Foreground="#F4F7FC" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border x:Name="HeaderAccentDot" Width="7" Height="7" CornerRadius="3.5" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock x:Name="HeaderTitleText" Text="Avora Hub" FontSize="14" FontWeight="SemiBold" CharacterSpacing="-10" Foreground="#F4F7FC" />
+                            <Border x:Name="HeaderBadgePill" Padding="6,1.5,6,1.5" CornerRadius="4" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock x:Name="HeaderBadgeText" FontFamily="Cascadia Mono, Consolas" FontSize="9" FontWeight="Bold" />
+                            </Border>
+                            <StackPanel x:Name="HeaderColorPips" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </StackPanel>
                         <TextBlock x:Name="HeaderSubtitleText" Text="Control center" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#92A0B8" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <Button

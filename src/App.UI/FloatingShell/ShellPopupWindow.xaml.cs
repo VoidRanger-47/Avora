@@ -172,7 +172,7 @@ public sealed partial class ShellPopupWindow : Window
         ShellPopupKind.Battery => (336, 260),
         ShellPopupKind.Calendar => (344, 430),
         ShellPopupKind.Notifications => (356, 480),
-        ShellPopupKind.Overview => (916, 528),
+        ShellPopupKind.Overview => (924, 536),
         ShellPopupKind.Wallpaper => (590, 320),
         ShellPopupKind.Updates => (400, 290),
         ShellPopupKind.Shortcuts => (960, 518),
@@ -302,6 +302,9 @@ public sealed partial class ShellPopupWindow : Window
 
         if (isGlass)
         {
+            PopupHardShadow.Visibility = Visibility.Collapsed;
+            MinecraftGrassStripHost.Visibility = Visibility.Collapsed;
+            PopupCapsule.Margin = new Thickness(8);
             PopupCapsule.Background = new SolidColorBrush(Colors.Transparent);
             PopupCapsule.BorderBrush = null;
             PopupCapsule.BorderThickness = new Thickness(0);
@@ -316,17 +319,128 @@ public sealed partial class ShellPopupWindow : Window
         {
             PopupLiquidLens.Visibility = Visibility.Collapsed;
             PopupLiquidLens.Source = null;
+
+            var hardOff = p.HardShadowOffset;
+            if (hardOff > 0.5)
+            {
+                PopupHardShadow.Visibility = Visibility.Visible;
+                PopupHardShadow.CornerRadius = new CornerRadius(p.CapsuleRadius);
+                PopupHardShadow.Margin = new Thickness(8 + hardOff, 8 + hardOff, Math.Max(2, 8 - hardOff), Math.Max(2, 8 - hardOff));
+                PopupCapsule.Margin = new Thickness(8, 8, 8 + hardOff, 8 + hardOff);
+            }
+            else
+            {
+                PopupHardShadow.Visibility = Visibility.Collapsed;
+                PopupCapsule.Margin = new Thickness(8);
+            }
+
+            if (p.HubLayout == AvoraHubLayoutKind.Minecraft)
+            {
+                if (MinecraftGrassStripHost.Children.Count == 0)
+                {
+                    MinecraftGrassStripHost.Children.Add(AvoraHubWidgets.BuildMinecraftGrassStrip(54));
+                }
+                MinecraftGrassStripHost.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                MinecraftGrassStripHost.Visibility = Visibility.Collapsed;
+            }
+
             PopupCapsule.Background = p.SurfaceBrush;
             PopupCapsule.BorderBrush = p.BorderBrush;
-            PopupCapsule.BorderThickness = new Thickness(1);
-            PopupCapsule.CornerRadius = new CornerRadius(Math.Clamp(p.CapsuleRadius, 10, 20));
+            PopupCapsule.BorderThickness = new Thickness(p.IsMinimalTheme ? (p.IsLight ? 0.8 : 0.0) : p.OuterBorderThickness);
+            PopupCapsule.CornerRadius = new CornerRadius(p.CapsuleRadius);
         }
-        HeaderIconContainer.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.AccentColor, 0.28));
-        HeaderIconGlyph.Foreground = p.SecondaryBrush;
+
+        // Theme-authentic header chrome for every Island look/theme
+        HeaderRow.Margin = p.HubLayout == AvoraHubLayoutKind.Minecraft ? new Thickness(0, 6, 0, 0) : new Thickness(0);
+        HeaderIconContainer.CornerRadius = new CornerRadius(p.HubLayout switch
+        {
+            AvoraHubLayoutKind.Minecraft => 0,
+            AvoraHubLayoutKind.Arcade => 4,
+            AvoraHubLayoutKind.Neo => 6,
+            AvoraHubLayoutKind.Material => 16,
+            AvoraHubLayoutKind.Monochrome => 16,
+            _ => 10
+        });
+        HeaderIconContainer.Background = p.HubLayout is AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo
+            ? p.AccentBrush
+            : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.AccentColor, p.HubLayout == AvoraHubLayoutKind.Minimal ? 0.16 : 0.28));
+        HeaderIconContainer.BorderBrush = p.HubLayout is AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo
+            ? p.BorderBrush
+            : null;
+        HeaderIconContainer.BorderThickness = new Thickness(p.HubLayout is AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo ? 1.5 : 0);
+        HeaderIconGlyph.Foreground = p.HubLayout is AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo
+            ? p.AccentFgBrush
+            : p.SecondaryBrush;
+
+        HeaderTitleText.FontFamily = p.UseMono ? new FontFamily("Cascadia Mono, Consolas") : new FontFamily("Segoe UI Variable Text, Segoe UI");
+        HeaderTitleText.CharacterSpacing = p.HubLayout == AvoraHubLayoutKind.Monochrome ? 120 : (p.UseMono ? 60 : -10);
         HeaderTitleText.Foreground = p.PrimaryBrush;
+        HeaderSubtitleText.FontFamily = p.UseMono || p.HubLayout is AvoraHubLayoutKind.LiquidGlass or AvoraHubLayoutKind.Matte
+            ? new FontFamily("Cascadia Mono, Consolas")
+            : new FontFamily("Segoe UI Variable Text, Segoe UI");
         HeaderSubtitleText.Foreground = p.MutedBrush;
+
+        // Per-look header accent ornaments (red dot for Monochrome, stamp badge for Neo/Minecraft/Minimal, color pips for Arcade)
+        HeaderAccentDot.Visibility = p.HubLayout == AvoraHubLayoutKind.Monochrome ? Visibility.Visible : Visibility.Collapsed;
+        HeaderAccentDot.Background = p.AccentBrush;
+
+        HeaderColorPips.Children.Clear();
+        if (p.HubLayout == AvoraHubLayoutKind.Arcade)
+        {
+            HeaderColorPips.Visibility = Visibility.Visible;
+            foreach (var col in new[] { p.AccentColor, p.Accent2, p.Accent3, p.Accent4 })
+            {
+                HeaderColorPips.Children.Add(new Border
+                {
+                    Width = 7,
+                    Height = 7,
+                    CornerRadius = new CornerRadius(1),
+                    Background = new SolidColorBrush(col),
+                    BorderBrush = p.BorderBrush,
+                    BorderThickness = new Thickness(1)
+                });
+            }
+        }
+        else
+        {
+            HeaderColorPips.Visibility = Visibility.Collapsed;
+        }
+
+        if (p.HubLayout is AvoraHubLayoutKind.Neo or AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Minimal)
+        {
+            HeaderBadgePill.Visibility = Visibility.Visible;
+            HeaderBadgePill.CornerRadius = new CornerRadius(p.HubLayout == AvoraHubLayoutKind.Minecraft ? 0 : (p.HubLayout == AvoraHubLayoutKind.Neo ? 3 : 8));
+            HeaderBadgePill.Background = p.HubLayout == AvoraHubLayoutKind.Minimal ? p.PillIdleBrush : p.Accent2Brush;
+            HeaderBadgeText.Text = p.HubLayout switch
+            {
+                AvoraHubLayoutKind.Neo => "SYS.INDEX",
+                AvoraHubLayoutKind.Minecraft => "OVERWORLD",
+                _ => p.ThemeLabel.ToUpperInvariant()
+            };
+            HeaderBadgeText.Foreground = p.HubLayout == AvoraHubLayoutKind.Minimal
+                ? p.SecondaryBrush
+                : AvoraHubWidgets.InkBrushFor(p.Accent2);
+        }
+        else
+        {
+            HeaderBadgePill.Visibility = Visibility.Collapsed;
+        }
+
+        ClosePopupBtn.CornerRadius = new CornerRadius(p.HubLayout switch
+        {
+            AvoraHubLayoutKind.Minecraft => 0,
+            AvoraHubLayoutKind.Arcade => 4,
+            AvoraHubLayoutKind.Neo => 6,
+            AvoraHubLayoutKind.MicaQuiet => 7,
+            _ => 14
+        });
         ClosePopupBtn.Background = p.PillIdleBrush;
         ClosePopupBtn.Foreground = p.SecondaryBrush;
+        ClosePopupBtn.BorderBrush = p.HubLayout is AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo ? p.BorderBrush : null;
+        ClosePopupBtn.BorderThickness = new Thickness(p.HubLayout is AvoraHubLayoutKind.Minecraft or AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo ? 1.5 : 0);
 
         HeaderRow.Visibility = _currentKind == ShellPopupKind.Apps ? Visibility.Collapsed : Visibility.Visible;
         TopPinnedHost.Children.Clear();
@@ -409,9 +523,35 @@ public sealed partial class ShellPopupWindow : Window
                 break;
 
             case ShellPopupKind.Overview:
-                HeaderIconGlyph.Glyph = "\uE80A";
-                HeaderTitleText.Text = "Avora Hub";
-                HeaderSubtitleText.Text = $"Control center • {(useIslandLook ? wp.Name : _themeEngine.ActiveTheme.Name)}";
+                HeaderIconGlyph.Glyph = p.HubLayout switch
+                {
+                    AvoraHubLayoutKind.Arcade => "\uE7FC",
+                    AvoraHubLayoutKind.Minecraft => "\uE7B8",
+                    AvoraHubLayoutKind.Neo => "\uE943",
+                    AvoraHubLayoutKind.Monochrome => "\uE91F",
+                    _ => "\uE80A"
+                };
+                HeaderTitleText.Text = p.HubLayout switch
+                {
+                    AvoraHubLayoutKind.Arcade => "AVORA HUB // P1 DECK",
+                    AvoraHubLayoutKind.Neo => "AVORA_HUB",
+                    AvoraHubLayoutKind.Monochrome => "AVORA HUB",
+                    AvoraHubLayoutKind.Minecraft => "AVORA HUB [CRAFT]",
+                    _ => "Avora Hub"
+                };
+                HeaderSubtitleText.Text = p.HubLayout switch
+                {
+                    AvoraHubLayoutKind.Minimal => $"Flat material • {p.ThemeLabel}",
+                    AvoraHubLayoutKind.LiquidGlass => "Optical control center • Liquid Glass",
+                    AvoraHubLayoutKind.Material => "Expressive botanical control center",
+                    AvoraHubLayoutKind.MicaQuiet => "Windows 11 Quick Settings • Mica Quiet",
+                    AvoraHubLayoutKind.Matte => "Industrial studio console • Matte",
+                    AvoraHubLayoutKind.Arcade => "Retro deck • press triggers or hover controls",
+                    AvoraHubLayoutKind.Neo => "Blueprint control grid • modular index",
+                    AvoraHubLayoutKind.Monochrome => "OLED dot-matrix console",
+                    AvoraHubLayoutKind.Minecraft => "Inventory & jukebox • XP telemetry",
+                    _ => $"Control center • {(useIslandLook ? wp.Name : _themeEngine.ActiveTheme.Name)}"
+                };
                 await BuildAvoraHubUiAsync(p);
                 break;
 

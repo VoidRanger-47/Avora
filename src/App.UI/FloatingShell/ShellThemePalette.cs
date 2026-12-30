@@ -9,6 +9,20 @@ using WinPersonalization.Core.Models;
 
 namespace WinPersonalization.App.FloatingShell;
 
+internal enum AvoraHubLayoutKind
+{
+    LiquidGlass,
+    Material,
+    Arcade,
+    MicaQuiet,
+    Neo,
+    Monochrome,
+    Matte,
+    Minecraft,
+    Minimal,
+    WarmClassic
+}
+
 internal sealed class ResolvedShellPalette
 {
     public ResolvedShellPalette(
@@ -29,7 +43,16 @@ internal sealed class ResolvedShellPalette
         double capsuleRadius,
         Brush? customSurfaceBrush = null,
         Brush? customCardBrush = null,
-        Brush? customBorderBrush = null)
+        Brush? customBorderBrush = null,
+        AvoraHubLayoutKind hubLayout = AvoraHubLayoutKind.WarmClassic,
+        string themeLabel = "",
+        bool isMinimalTheme = false,
+        Color? accent2 = null,
+        Color? accent3 = null,
+        Color? accent4 = null,
+        double hardShadowOffset = 0.0,
+        bool useMono = false,
+        double cardRadius = 12.0)
     {
         IsLight = isLight;
         StylePreset = stylePreset;
@@ -49,16 +72,31 @@ internal sealed class ResolvedShellPalette
         _surfaceBrush = customSurfaceBrush;
         _cardBrush = customCardBrush;
         _borderBrush = customBorderBrush;
+        HubLayout = hubLayout;
+        ThemeLabel = themeLabel;
+        IsMinimalTheme = isMinimalTheme;
+        Accent2 = accent2 ?? secondaryAccentColor;
+        Accent3 = accent3 ?? accentColor;
+        Accent4 = accent4 ?? secondaryAccentColor;
+        HardShadowOffset = hardShadowOffset;
+        UseMono = useMono;
+        CardRadius = cardRadius;
     }
 
     public bool IsLight { get; }
     public ShellStylePreset StylePreset { get; }
+    public AvoraHubLayoutKind HubLayout { get; }
+    public string ThemeLabel { get; }
+    public bool IsMinimalTheme { get; }
     public Color SurfaceBg { get; }
     public Color CardBg { get; }
     public Color PillIdleBg { get; }
     public Color BorderColor { get; }
     public Color AccentColor { get; }
     public Color SecondaryAccentColor { get; }
+    public Color Accent2 { get; }
+    public Color Accent3 { get; }
+    public Color Accent4 { get; }
     public Color ReadableAccent { get; }
     public Color PrimaryText { get; }
     public Color SecondaryText { get; }
@@ -66,6 +104,9 @@ internal sealed class ResolvedShellPalette
     public Color AccentForeground { get; }
     public double OuterBorderThickness { get; }
     public double CapsuleRadius { get; }
+    public double HardShadowOffset { get; }
+    public bool UseMono { get; }
+    public double CardRadius { get; }
 
     private Brush? _surfaceBrush;
     private Brush? _cardBrush;
@@ -73,6 +114,9 @@ internal sealed class ResolvedShellPalette
     private Brush? _borderBrush;
     private SolidColorBrush? _accentBrush;
     private SolidColorBrush? _secondaryAccentBrush;
+    private SolidColorBrush? _accent2Brush;
+    private SolidColorBrush? _accent3Brush;
+    private SolidColorBrush? _accent4Brush;
     private SolidColorBrush? _readableAccentBrush;
     private SolidColorBrush? _primaryBrush;
     private SolidColorBrush? _secondaryBrush;
@@ -85,6 +129,9 @@ internal sealed class ResolvedShellPalette
     public Brush BorderBrush => _borderBrush ??= new SolidColorBrush(BorderColor);
     public SolidColorBrush AccentBrush => _accentBrush ??= new(AccentColor);
     public SolidColorBrush SecondaryAccentBrush => _secondaryAccentBrush ??= new(SecondaryAccentColor);
+    public SolidColorBrush Accent2Brush => _accent2Brush ??= new(Accent2);
+    public SolidColorBrush Accent3Brush => _accent3Brush ??= new(Accent3);
+    public SolidColorBrush Accent4Brush => _accent4Brush ??= new(Accent4);
     public SolidColorBrush ReadableAccentBrush => _readableAccentBrush ??= new(ReadableAccent);
     public SolidColorBrush PrimaryBrush => _primaryBrush ??= new(PrimaryText);
     public SolidColorBrush SecondaryBrush => _secondaryBrush ??= new(SecondaryText);
@@ -108,7 +155,17 @@ internal sealed class WindhawkOrbPalette
         int scalePercent,
         bool isLiquidGlassLook,
         Color? flatBorderColor = null,
-        double flatBorderThickness = 0.0)
+        double flatBorderThickness = 0.0,
+        string lookId = "None",
+        string themeId = "Obsidian",
+        bool isMinimalTheme = true,
+        Color? accent2 = null,
+        Color? accent3 = null,
+        Color? accent4 = null,
+        double hardShadowOffset = 0.0,
+        bool useMono = false,
+        double outerRadius = 18.0,
+        double cardRadius = 14.0)
     {
         Name = name;
         IsLight = isLight;
@@ -123,6 +180,16 @@ internal sealed class WindhawkOrbPalette
         IsLiquidGlassLook = isLiquidGlassLook;
         FlatBorderColor = flatBorderColor;
         FlatBorderThickness = flatBorderThickness;
+        LookId = lookId;
+        ThemeId = themeId;
+        IsMinimalTheme = isMinimalTheme;
+        Accent2 = accent2 ?? accent;
+        Accent3 = accent3 ?? accent;
+        Accent4 = accent4 ?? accent;
+        HardShadowOffset = hardShadowOffset;
+        UseMono = useMono;
+        OuterRadius = outerRadius;
+        CardRadius = cardRadius;
     }
 
     public string Name { get; }
@@ -131,6 +198,9 @@ internal sealed class WindhawkOrbPalette
     public Color BottomBg { get; }
     public Color CardBg { get; }
     public Color Accent { get; }
+    public Color Accent2 { get; }
+    public Color Accent3 { get; }
+    public Color Accent4 { get; }
     public Color TextPrimary { get; }
     public Color TextMuted { get; }
     public int OpacityPercent { get; }
@@ -138,6 +208,13 @@ internal sealed class WindhawkOrbPalette
     public bool IsLiquidGlassLook { get; }
     public Color? FlatBorderColor { get; }
     public double FlatBorderThickness { get; }
+    public string LookId { get; }
+    public string ThemeId { get; }
+    public bool IsMinimalTheme { get; }
+    public double HardShadowOffset { get; }
+    public bool UseMono { get; }
+    public double OuterRadius { get; }
+    public double CardRadius { get; }
 }
 
 internal static class ShellThemePalette
@@ -219,39 +296,76 @@ internal static class ShellThemePalette
     private static WindhawkOrbPalette BuildWindhawkOrbPalette(string themeId, string lookId, int opacity, int scale)
     {
         static Color Hex(int rgb) => Color.FromArgb(255, (byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
+        static Color ToWinUi(System.Drawing.Color c) => Color.FromArgb(255, c.R, c.G, c.B);
 
         // Exact Drapeo/Studio look overrides when look != None
-        if (!lookId.Equals("None", StringComparison.OrdinalIgnoreCase))
+        if (!lookId.Equals("None", StringComparison.OrdinalIgnoreCase) &&
+            Enum.TryParse<AvoraIslandLite.DrapeoLook>(lookId, ignoreCase: true, out var parsedLook) &&
+            AvoraIslandLite.DrapeoStyleSpec.Get(parsedLook) is { } spec)
         {
-            if (lookId.Equals("Material", StringComparison.OrdinalIgnoreCase))
-                return new("Material", false, Hex(0x20261D), Hex(0x161B14), Hex(0x252C20), Hex(0xC8E6B0), Hex(0xEDF2E8), Hex(0x7F8F76), opacity, scale, false);
-            if (lookId.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
-                return new("Arcade", false, Hex(0x171D29), Hex(0x10141E), Hex(0x1B2230), Hex(0xFF6FA8), Hex(0xF8FAFC), Hex(0x8A9BB5), opacity, scale, false, Hex(0x050608), 1.6);
-            if (lookId.Equals("Windows11", StringComparison.OrdinalIgnoreCase))
-                return new("Mica Quiet", false, Hex(0x24252A), Hex(0x1B1C20), Hex(0x2C2D31), Hex(0x9DB2CE), Hex(0xF4F5F7), Hex(0x8C929E), opacity, scale, false);
-            if (lookId.Equals("Neo", StringComparison.OrdinalIgnoreCase))
-                return new("Neo", false, Hex(0x1A1B2A), Hex(0x13131F), Hex(0x1F2032), Hex(0x76A9FF), Hex(0xF4F4FF), Hex(0x8E8CB6), opacity, scale, false, Hex(0x050508), 1.6);
-            if (lookId.Equals("Monochrome", StringComparison.OrdinalIgnoreCase))
-                return new("Monochrome", false, Hex(0x0D0D10), Hex(0x050507), Hex(0x121215), Hex(0xD71921), Hex(0xF5F5F7), Hex(0x787882), opacity, scale, false);
-            if (lookId.Equals("Matte", StringComparison.OrdinalIgnoreCase))
-                return new("Matte", false, Hex(0x202227), Hex(0x17181C), Hex(0x25272C), Hex(0x7FA6FF), Hex(0xECEEF2), Hex(0x808694), opacity, scale, false);
-            if (lookId.Equals("LiquidGlass", StringComparison.OrdinalIgnoreCase))
-                return new("Liquid Glass", false, Hex(0x222634), Hex(0x161924), Hex(0x383E52), Hex(0xFFFFFF), Hex(0xFFFFFF), Hex(0xBAC2D8), opacity, scale, true);
-            if (lookId.Equals("Minecraft", StringComparison.OrdinalIgnoreCase))
-                return new("Minecraft", false, Hex(0x242822), Hex(0x181A17), Hex(0x2D302B), Hex(0x5EA83A), Hex(0xF4F6EE), Hex(0x8D9481), opacity, scale, false, Hex(0x0B0C0A), 1.8);
+            var isGlass = parsedLook == AvoraIslandLite.DrapeoLook.LiquidGlass;
+            var hasHardBorder = spec.ShadowOffset > 0.0f || parsedLook == AvoraIslandLite.DrapeoLook.Minecraft;
+            Color? flatBorder = isGlass ? null : (hasHardBorder ? ToWinUi(spec.Border) : ToWinUi(spec.Border));
+            var borderW = isGlass ? 0.0 : (hasHardBorder ? spec.BorderWidth : 1.0);
+            var topBg = parsedLook switch
+            {
+                AvoraIslandLite.DrapeoLook.Material => Hex(0x20261D),
+                AvoraIslandLite.DrapeoLook.Arcade => Hex(0x171D29),
+                AvoraIslandLite.DrapeoLook.Windows11 => Hex(0x24252A),
+                AvoraIslandLite.DrapeoLook.Neo => Hex(0x1A1B2A),
+                AvoraIslandLite.DrapeoLook.Monochrome => Hex(0x0D0D10),
+                AvoraIslandLite.DrapeoLook.Matte => Hex(0x202227),
+                AvoraIslandLite.DrapeoLook.Minecraft => Hex(0x242822),
+                _ => ToWinUi(spec.OuterBg)
+            };
+            var botBg = parsedLook switch
+            {
+                AvoraIslandLite.DrapeoLook.Material => Hex(0x161B14),
+                AvoraIslandLite.DrapeoLook.Arcade => Hex(0x10141E),
+                AvoraIslandLite.DrapeoLook.Windows11 => Hex(0x1B1C20),
+                AvoraIslandLite.DrapeoLook.Neo => Hex(0x13131F),
+                AvoraIslandLite.DrapeoLook.Monochrome => Hex(0x050507),
+                AvoraIslandLite.DrapeoLook.Matte => Hex(0x17181C),
+                AvoraIslandLite.DrapeoLook.Minecraft => Hex(0x181A17),
+                _ => Hex(0x161924)
+            };
+            return new WindhawkOrbPalette(
+                spec.Name,
+                isLight: false,
+                topBg,
+                botBg,
+                ToWinUi(spec.CardBg),
+                ToWinUi(spec.Accent),
+                ToWinUi(spec.TextPrimary),
+                ToWinUi(spec.TextMuted),
+                opacity,
+                scale,
+                isGlass,
+                flatBorder,
+                borderW,
+                lookId: parsedLook.ToString(),
+                themeId: themeId,
+                isMinimalTheme: false,
+                accent2: ToWinUi(spec.Accent2),
+                accent3: ToWinUi(spec.Accent3),
+                accent4: ToWinUi(spec.Accent4),
+                hardShadowOffset: spec.ShadowOffset,
+                useMono: spec.UseMono,
+                outerRadius: spec.OuterRadius,
+                cardRadius: spec.CardRadius);
         }
 
         // Exact 8 Windhawk Dynamic Island flat-material palettes (verbatim from src/AvoraIslandLite/ThemesAndState.cs)
         return themeId.ToLowerInvariant() switch
         {
-            "graphite" => new("Graphite", false, Hex(0x222326), Hex(0x16171A), Hex(0x2C2F36), Hex(0x8AB4F8), Hex(0xF3F4F6), Hex(0x7E8492), opacity, scale, false),
-            "slate" => new("Slate", false, Hex(0x1D2532), Hex(0x121822), Hex(0x273243), Hex(0x60A5FA), Hex(0xEEF4FF), Hex(0x7487A5), opacity, scale, false),
-            "nord" => new("Nord", false, Hex(0x2E3440), Hex(0x232831), Hex(0x3B4252), Hex(0x88C0D0), Hex(0xECEFF4), Hex(0x8C96A8), opacity, scale, false),
-            "evergreen" => new("Evergreen", false, Hex(0x15261F), Hex(0x0E1915), Hex(0x1E342B), Hex(0x52C992), Hex(0xECF7F1), Hex(0x6F8E7F), opacity, scale, false),
-            "espresso" => new("Espresso", false, Hex(0x261E19), Hex(0x18120F), Hex(0x332822), Hex(0xE29E63), Hex(0xF7EFE7), Hex(0x8F7C6C), opacity, scale, false),
-            "plum" => new("Plum", false, Hex(0x251C2B), Hex(0x18111D), Hex(0x32263B), Hex(0xC896F2), Hex(0xF5EFF9), Hex(0x8B799B), opacity, scale, false),
-            "porcelain" => new("Porcelain", true, Hex(0xF7F7FA), Hex(0xECECF2), Hex(0xE0E0EA), Hex(0x0A66D9), Hex(0x141519), Hex(0x707582), opacity, scale, false),
-            _ => new("Obsidian", false, Hex(0x141418), Hex(0x09090C), Hex(0x1E1E25), Hex(0xFF6B5E), Hex(0xF5F5F7), Hex(0x71717E), opacity, scale, false)
+            "graphite" => new("Graphite", false, Hex(0x222326), Hex(0x16171A), Hex(0x2C2F36), Hex(0x8AB4F8), Hex(0xF3F4F6), Hex(0x7E8492), opacity, scale, false, lookId: "None", themeId: "Graphite", isMinimalTheme: true, accent2: Hex(0x9FB7D8), accent3: Hex(0x7AC7A0), accent4: Hex(0xE0B36B), outerRadius: 18, cardRadius: 14),
+            "slate" => new("Slate", false, Hex(0x1D2532), Hex(0x121822), Hex(0x273243), Hex(0x60A5FA), Hex(0xEEF4FF), Hex(0x7487A5), opacity, scale, false, lookId: "None", themeId: "Slate", isMinimalTheme: true, accent2: Hex(0x7CC4FF), accent3: Hex(0x52C992), accent4: Hex(0xE5B567), outerRadius: 18, cardRadius: 14),
+            "nord" => new("Nord", false, Hex(0x2E3440), Hex(0x232831), Hex(0x3B4252), Hex(0x88C0D0), Hex(0xECEFF4), Hex(0x8C96A8), opacity, scale, false, lookId: "None", themeId: "Nord", isMinimalTheme: true, accent2: Hex(0x81A1C1), accent3: Hex(0xA3BE8C), accent4: Hex(0xEBCB8B), outerRadius: 18, cardRadius: 14),
+            "evergreen" => new("Evergreen", false, Hex(0x15261F), Hex(0x0E1915), Hex(0x1E342B), Hex(0x52C992), Hex(0xECF7F1), Hex(0x6F8E7F), opacity, scale, false, lookId: "None", themeId: "Evergreen", isMinimalTheme: true, accent2: Hex(0x7FD1B2), accent3: Hex(0xE5C17B), accent4: Hex(0x8EC5E8), outerRadius: 18, cardRadius: 14),
+            "espresso" => new("Espresso", false, Hex(0x261E19), Hex(0x18120F), Hex(0x332822), Hex(0xE29E63), Hex(0xF7EFE7), Hex(0x8F7C6C), opacity, scale, false, lookId: "None", themeId: "Espresso", isMinimalTheme: true, accent2: Hex(0xD4B596), accent3: Hex(0x86B89A), accent4: Hex(0xE07A6B), outerRadius: 18, cardRadius: 14),
+            "plum" => new("Plum", false, Hex(0x251C2B), Hex(0x18111D), Hex(0x32263B), Hex(0xC896F2), Hex(0xF5EFF9), Hex(0x8B799B), opacity, scale, false, lookId: "None", themeId: "Plum", isMinimalTheme: true, accent2: Hex(0x9FB6F5), accent3: Hex(0xF09BB8), accent4: Hex(0x88D4B8), outerRadius: 18, cardRadius: 14),
+            "porcelain" => new("Porcelain", true, Hex(0xF7F7FA), Hex(0xECECF2), Hex(0xE0E0EA), Hex(0x0A66D9), Hex(0x141519), Hex(0x707582), opacity, scale, false, lookId: "None", themeId: "Porcelain", isMinimalTheme: true, accent2: Hex(0x1C7ED6), accent3: Hex(0x2B8A3E), accent4: Hex(0xD9480F), outerRadius: 18, cardRadius: 14),
+            _ => new("Obsidian", false, Hex(0x141418), Hex(0x09090C), Hex(0x1E1E25), Hex(0xFF6B5E), Hex(0xF5F5F7), Hex(0x71717E), opacity, scale, false, lookId: "None", themeId: "Obsidian", isMinimalTheme: true, accent2: Hex(0x8AB4F8), accent3: Hex(0x52C992), accent4: Hex(0xF2C97D), outerRadius: 18, cardRadius: 14)
         };
     }
 
@@ -354,53 +468,102 @@ internal static class ShellThemePalette
 
     public static ResolvedShellPalette ResolveFromWindhawkPalette(WindhawkOrbPalette wp)
     {
-        var style = wp.IsLiquidGlassLook
-            ? ShellStylePreset.Glass
-            : wp.Name.ToLowerInvariant() switch
-            {
-                "material" => ShellStylePreset.Material,
-                "arcade" => ShellStylePreset.Arcade,
-                "mica quiet" => ShellStylePreset.Windows11,
-                "neo" => ShellStylePreset.Neo,
-                "monochrome" => ShellStylePreset.Nothing,
-                "matte" => ShellStylePreset.Matte,
-                "minecraft" => ShellStylePreset.Minecraft,
-                _ => ShellStylePreset.Matte
-            };
-
         if (wp.IsLiquidGlassLook)
         {
             return BuildLiquidGlass(wp.IsLight);
         }
 
+        if (wp.IsMinimalTheme)
+        {
+            var minBorder = wp.IsLight
+                ? Color.FromArgb(46, 20, 21, 25)
+                : Color.FromArgb(0, 0, 0, 0);
+            var minPill = wp.IsLight
+                ? Color.FromArgb(20, 20, 21, 25)
+                : Color.FromArgb(26, wp.TextPrimary.R, wp.TextPrimary.G, wp.TextPrimary.B);
+            var minSecondary = ColorConversionHelper.Blend(wp.TextPrimary, wp.TextMuted, 0.42);
+            var minSurfaceBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.5, 0.0),
+                EndPoint = new Point(0.5, 1.0),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(wp.IsLight ? (byte)252 : (byte)248, wp.TopBg.R, wp.TopBg.G, wp.TopBg.B), Offset = 0.0 },
+                    new GradientStop { Color = Color.FromArgb(wp.IsLight ? (byte)252 : (byte)248, wp.BottomBg.R, wp.BottomBg.G, wp.BottomBg.B), Offset = 1.0 }
+                }
+            };
+            return Build(
+                wp.IsLight,
+                ShellStylePreset.Matte,
+                Color.FromArgb(248, wp.TopBg.R, wp.TopBg.G, wp.TopBg.B),
+                wp.CardBg,
+                minPill,
+                minBorder,
+                wp.Accent,
+                wp.Accent2,
+                wp.TextPrimary,
+                minSecondary,
+                wp.TextMuted,
+                wp.IsLight ? 0.8 : 0.0,
+                wp.OuterRadius,
+                customSurfaceBrush: minSurfaceBrush,
+                hubLayout: AvoraHubLayoutKind.Minimal,
+                themeLabel: wp.Name,
+                isMinimalTheme: true,
+                accent2: wp.Accent2,
+                accent3: wp.Accent3,
+                accent4: wp.Accent4,
+                hardShadowOffset: 0.0,
+                useMono: false,
+                cardRadius: wp.CardRadius);
+        }
+
+        var (style, hubLayout) = wp.LookId.ToLowerInvariant() switch
+        {
+            "material" => (ShellStylePreset.Material, AvoraHubLayoutKind.Material),
+            "arcade" => (ShellStylePreset.Arcade, AvoraHubLayoutKind.Arcade),
+            "windows11" => (ShellStylePreset.Windows11, AvoraHubLayoutKind.MicaQuiet),
+            "neo" => (ShellStylePreset.Neo, AvoraHubLayoutKind.Neo),
+            "monochrome" => (ShellStylePreset.Nothing, AvoraHubLayoutKind.Monochrome),
+            "matte" => (ShellStylePreset.Matte, AvoraHubLayoutKind.Matte),
+            "minecraft" => (ShellStylePreset.Minecraft, AvoraHubLayoutKind.Minecraft),
+            _ => (ShellStylePreset.Matte, AvoraHubLayoutKind.Matte)
+        };
+
         var borderCol = wp.FlatBorderColor
-            ?? ColorConversionHelper.Blend(wp.CardBg, wp.TextPrimary, wp.IsLight ? 0.16 : 0.12);
+            ?? ColorConversionHelper.Blend(wp.CardBg, wp.TextPrimary, wp.IsLight ? 0.16 : 0.14);
         var pillIdle = wp.IsLight
             ? Color.FromArgb(22, wp.TextPrimary.R, wp.TextPrimary.G, wp.TextPrimary.B)
-            : Color.FromArgb(26, wp.TextPrimary.R, wp.TextPrimary.G, wp.TextPrimary.B);
+            : (hubLayout == AvoraHubLayoutKind.Monochrome
+                ? Color.FromArgb(255, 22, 22, 26)
+                : Color.FromArgb(26, wp.TextPrimary.R, wp.TextPrimary.G, wp.TextPrimary.B));
         var secondaryText = ColorConversionHelper.Blend(wp.TextPrimary, wp.TextMuted, 0.42);
-        var radius = style switch
-        {
-            ShellStylePreset.Minecraft => 2.0,
-            ShellStylePreset.Arcade => 6.0,
-            ShellStylePreset.Neo => 9.0,
-            ShellStylePreset.Material => 18.0,
-            _ => 15.0
-        };
+        var borderThick = wp.HardShadowOffset > 0 || hubLayout == AvoraHubLayoutKind.Minecraft
+            ? Math.Max(1.8, wp.FlatBorderThickness)
+            : (wp.FlatBorderThickness > 0 ? Math.Min(1.2, wp.FlatBorderThickness) : 1.0);
         return Build(
             wp.IsLight,
             style,
-            Color.FromArgb(wp.IsLight ? (byte)248 : (byte)244, wp.TopBg.R, wp.TopBg.G, wp.TopBg.B),
+            Color.FromArgb(wp.IsLight ? (byte)250 : (byte)248, wp.TopBg.R, wp.TopBg.G, wp.TopBg.B),
             wp.CardBg,
             pillIdle,
             borderCol,
             wp.Accent,
-            wp.Accent,
+            wp.Accent2,
             wp.TextPrimary,
             secondaryText,
             wp.TextMuted,
-            wp.FlatBorderThickness > 0 ? Math.Min(1.5, wp.FlatBorderThickness) : 1.0,
-            radius);
+            borderThick,
+            wp.OuterRadius,
+            hubLayout: hubLayout,
+            themeLabel: wp.Name,
+            isMinimalTheme: false,
+            accent2: wp.Accent2,
+            accent3: wp.Accent3,
+            accent4: wp.Accent4,
+            hardShadowOffset: wp.HardShadowOffset,
+            useMono: wp.UseMono,
+            cardRadius: wp.CardRadius);
     }
 
     public static ResolvedShellPalette Resolve(ThemeManifest? theme, ShellStylePreset? explicitStyle = null)
@@ -709,12 +872,48 @@ internal static class ShellThemePalette
         double radius,
         Brush? customSurfaceBrush = null,
         Brush? customCardBrush = null,
-        Brush? customBorderBrush = null)
+        Brush? customBorderBrush = null,
+        AvoraHubLayoutKind? hubLayout = null,
+        string themeLabel = "",
+        bool isMinimalTheme = false,
+        Color? accent2 = null,
+        Color? accent3 = null,
+        Color? accent4 = null,
+        double? hardShadowOffset = null,
+        bool? useMono = null,
+        double? cardRadius = null)
     {
         var readableAccent = ColorConversionHelper.EnsureReadableAccent(accent, isLight);
         var accentFg = ColorConversionHelper.IsLightColor(accent)
             ? Color.FromArgb(255, 18, 22, 20)
             : Color.FromArgb(255, 248, 251, 255);
+        var resolvedLayout = hubLayout ?? style switch
+        {
+            ShellStylePreset.Glass => AvoraHubLayoutKind.LiquidGlass,
+            ShellStylePreset.Material => AvoraHubLayoutKind.Material,
+            ShellStylePreset.Arcade => AvoraHubLayoutKind.Arcade,
+            ShellStylePreset.Windows11 => AvoraHubLayoutKind.MicaQuiet,
+            ShellStylePreset.Neo => AvoraHubLayoutKind.Neo,
+            ShellStylePreset.Nothing => AvoraHubLayoutKind.Monochrome,
+            ShellStylePreset.Matte => AvoraHubLayoutKind.Matte,
+            ShellStylePreset.Minecraft => AvoraHubLayoutKind.Minecraft,
+            _ => AvoraHubLayoutKind.WarmClassic
+        };
+        var resolvedShadow = hardShadowOffset ?? (resolvedLayout is AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo ? 3.0 : (resolvedLayout == AvoraHubLayoutKind.Minecraft ? 2.0 : 0.0));
+        var resolvedMono = useMono ?? resolvedLayout is AvoraHubLayoutKind.Arcade or AvoraHubLayoutKind.Neo or AvoraHubLayoutKind.Monochrome or AvoraHubLayoutKind.Minecraft;
+        var resolvedCardRadius = cardRadius ?? resolvedLayout switch
+        {
+            AvoraHubLayoutKind.Minecraft => 0.0,
+            AvoraHubLayoutKind.Arcade => 5.0,
+            AvoraHubLayoutKind.Neo => 8.0,
+            AvoraHubLayoutKind.MicaQuiet => 9.0,
+            AvoraHubLayoutKind.Material => 18.0,
+            AvoraHubLayoutKind.LiquidGlass => AvoraDesignSystem.RadiusHubCard,
+            AvoraHubLayoutKind.Monochrome => 12.0,
+            AvoraHubLayoutKind.Minimal => 14.0,
+            _ => 12.0
+        };
+        var resolvedLabel = string.IsNullOrWhiteSpace(themeLabel) ? style.ToString() : themeLabel;
 
         return new ResolvedShellPalette(
             isLight,
@@ -734,7 +933,16 @@ internal static class ShellThemePalette
             radius,
             customSurfaceBrush,
             customCardBrush,
-            customBorderBrush);
+            customBorderBrush,
+            resolvedLayout,
+            resolvedLabel,
+            isMinimalTheme,
+            accent2,
+            accent3,
+            accent4,
+            resolvedShadow,
+            resolvedMono,
+            resolvedCardRadius);
     }
 
     public static void ApplyDropletOrbAppearance(
