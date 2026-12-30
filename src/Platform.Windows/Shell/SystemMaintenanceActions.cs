@@ -7,7 +7,7 @@ public sealed record DiskUsageSnapshot(double UsedPercent, string DriveLabel, st
 public sealed record RecycleBinSnapshot(long ItemCount, long TotalBytes, string SummaryText);
 
 /// <summary>
-/// Safe, documented Windows maintenance & Bento hub telemetry helpers
+/// Safe, documented Windows maintenance & Avora Hub telemetry helpers
 /// (System Drive usage, Uptime, Recycle Bin query/empty, Temp bytes inspect, safe WorkingSet trim).
 /// </summary>
 public static class SystemMaintenanceActions

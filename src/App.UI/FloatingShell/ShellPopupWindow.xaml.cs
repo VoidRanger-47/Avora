@@ -172,7 +172,7 @@ public sealed partial class ShellPopupWindow : Window
         ShellPopupKind.Battery => (336, 260),
         ShellPopupKind.Calendar => (344, 430),
         ShellPopupKind.Notifications => (356, 480),
-        ShellPopupKind.Overview => (880, 506),
+        ShellPopupKind.Overview => (916, 528),
         ShellPopupKind.Wallpaper => (590, 320),
         ShellPopupKind.Updates => (400, 290),
         ShellPopupKind.Shortcuts => (960, 518),
@@ -267,8 +267,8 @@ public sealed partial class ShellPopupWindow : Window
             renderRadius,
             isLight,
             -0.58f, -0.68f,
-            refractionStrength: 1.08f,
-            blurRadius: 5,
+            refractionStrength: 0.90f,
+            blurRadius: 12,
             screenX: capX,
             screenY: capY,
             screenW: (int)Math.Round(wDip * scale),
@@ -281,12 +281,22 @@ public sealed partial class ShellPopupWindow : Window
 
     private async Task RebuildContentAsync()
     {
-        var p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
-        var isGlass = p.StylePreset == ShellStylePreset.Glass
-                      || _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule;
-        if (isGlass && p.StylePreset != ShellStylePreset.Glass)
+        var wp = ShellThemePalette.LoadWindhawkOrbPalette();
+        var useIslandLook = !_islandService.IsUsingClassicGlass;
+        var isGlass = (useIslandLook && wp.IsLiquidGlassLook)
+                      || (!useIslandLook && _islandService.GetEffectiveConfig().VisualStyle == IslandVisualStyle.GlassCapsule);
+        ResolvedShellPalette p;
+        if (isGlass)
         {
             p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme, ShellStylePreset.Glass);
+        }
+        else if (useIslandLook)
+        {
+            p = ShellThemePalette.ResolveFromWindhawkPalette(wp);
+        }
+        else
+        {
+            p = ShellThemePalette.Resolve(_themeEngine.ActiveTheme);
         }
         RootGrid.RequestedTheme = p.Theme;
 
@@ -400,9 +410,9 @@ public sealed partial class ShellPopupWindow : Window
 
             case ShellPopupKind.Overview:
                 HeaderIconGlyph.Glyph = "\uE80A";
-                HeaderTitleText.Text = "Desktop Overview";
-                HeaderSubtitleText.Text = $"Unified hub • {_themeEngine.ActiveTheme.Name}";
-                await BuildOverviewBentoUiAsync(p);
+                HeaderTitleText.Text = "Avora Hub";
+                HeaderSubtitleText.Text = $"Control center • {(useIslandLook ? wp.Name : _themeEngine.ActiveTheme.Name)}";
+                await BuildAvoraHubUiAsync(p);
                 break;
 
             case ShellPopupKind.Wallpaper:
@@ -417,7 +427,7 @@ public sealed partial class ShellPopupWindow : Window
                 HeaderTitleText.Text = "Updates";
                 var updCount = _islandService.CachedWingetUpdates.Count;
                 HeaderSubtitleText.Text = updCount == 0 ? "All checked packages up to date" : $"{updCount} update{(updCount == 1 ? "" : "s")}";
-                ContentHost.Children.Add(BentoOverviewBuilder.BuildUpdatesUi(
+                ContentHost.Children.Add(AvoraHubBuilder.BuildUpdatesUi(
                     p, _islandService, _controller, RebuildContentAsync, AttachButtonMotion));
                 break;
 
@@ -1503,10 +1513,10 @@ public sealed partial class ShellPopupWindow : Window
         }
     }
 
-    private async Task BuildOverviewBentoUiAsync(ResolvedShellPalette p)
+    private async Task BuildAvoraHubUiAsync(ResolvedShellPalette p)
     {
         var settings = await _settingsStore.LoadAsync();
-        ContentHost.Children.Add(BentoOverviewBuilder.BuildBentoHub(
+        ContentHost.Children.Add(AvoraHubBuilder.BuildAvoraHub(
             p,
             _controller,
             _islandService,

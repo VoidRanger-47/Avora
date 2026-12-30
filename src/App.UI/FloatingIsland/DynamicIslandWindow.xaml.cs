@@ -440,8 +440,9 @@ public sealed partial class DynamicIslandWindow : Window
             LiquidLensImage.Visibility = Visibility.Visible;
             if (_isShowing && !_liquidRefreshTimer.IsRunning) _liquidRefreshTimer.Start();
             MediaCard.CornerRadius = new CornerRadius(18);
-            MediaCard.Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.IsLight ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 240, 244, 255), p.IsLight ? 0.24 : 0.14));
-            MediaCard.BorderBrush = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)155 : (byte)96, 255, 255, 255));
+            MediaCard.Background = AvoraDesignSystem.CreatePrimaryCardBrush(p.IsLight);
+            MediaCard.BorderBrush = AvoraDesignSystem.CreateFresnelBorderBrush(p.IsLight, hover: false);
+            MediaCard.BorderThickness = new Thickness(0.95);
         }
         else
         {
@@ -530,14 +531,24 @@ public sealed partial class DynamicIslandWindow : Window
 
         CompactTitleText.FontFamily = new FontFamily(string.IsNullOrWhiteSpace(cfg.FontFamily) ? "Segoe UI Variable Text" : cfg.FontFamily);
         CompactTitleText.FontSize = Math.Clamp(cfg.FontSize - 1, 10, 15);
-        CompactTitleText.Foreground = isLiquidGlass ? new SolidColorBrush(Colors.White) : primaryBrush;
-        CompactGlyphIcon.Foreground = isLiquidGlass ? new SolidColorBrush(Colors.White) : (cfg.FollowActiveTheme ? readableAccentBrush : iconBrush);
-        CompactUpdatesGlyph.Foreground = isLiquidGlass ? new SolidColorBrush(Colors.White) : iconBrush;
-        CompactIdleOrbOuter.Background = new SolidColorBrush(isLiquidGlass ? Color.FromArgb(46, 255, 255, 255) : ColorConversionHelper.WithOpacity(p.Accent, 0.28));
-        CompactIdleOrbOuter.BorderBrush = new SolidColorBrush(isLiquidGlass ? Color.FromArgb(140, 255, 255, 255) : ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.45));
-        CompactIdleOrbInner.Background = isLiquidGlass ? new SolidColorBrush(Colors.White) : readableAccentBrush;
-        CompactIdleDateBadge.Background = isLiquidGlass ? new SolidColorBrush(Color.FromArgb(52, 255, 255, 255)) : subtleChipBg;
-        CompactIdleDateText.Foreground = isLiquidGlass ? new SolidColorBrush(Color.FromArgb(240, 255, 255, 255)) : secondaryBrush;
+        var glassInk = new SolidColorBrush(p.IsLight ? AvoraDesignSystem.LightTextPrimary : AvoraDesignSystem.DarkTextPrimary);
+        var glassSubInk = new SolidColorBrush(p.IsLight ? AvoraDesignSystem.LightTextSecondary : AvoraDesignSystem.DarkTextSecondary);
+        CompactTitleText.Foreground = isLiquidGlass ? glassInk : primaryBrush;
+        CompactGlyphIcon.Foreground = isLiquidGlass ? glassInk : (cfg.FollowActiveTheme ? readableAccentBrush : iconBrush);
+        CompactUpdatesGlyph.Foreground = isLiquidGlass ? glassInk : iconBrush;
+        CompactIdleOrbOuter.Background = isLiquidGlass
+            ? AvoraDesignSystem.CreateControlWellBrush(p.IsLight)
+            : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.Accent, 0.28));
+        CompactIdleOrbOuter.BorderBrush = isLiquidGlass
+            ? AvoraDesignSystem.CreateFresnelBorderBrush(p.IsLight)
+            : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.ReadableAccent, 0.45));
+        CompactIdleOrbInner.Background = isLiquidGlass
+            ? new SolidColorBrush(p.IsLight ? AvoraDesignSystem.LightAccent : AvoraDesignSystem.DarkAccent)
+            : readableAccentBrush;
+        CompactIdleDateBadge.Background = isLiquidGlass
+            ? AvoraDesignSystem.CreateControlWellBrush(p.IsLight)
+            : subtleChipBg;
+        CompactIdleDateText.Foreground = isLiquidGlass ? glassSubInk : secondaryBrush;
 
         CompactExtraCountBadge.Background = accentFillBrush;
         CompactExtraCountText.Foreground = accentFillFgBrush;
@@ -800,8 +811,8 @@ public sealed partial class DynamicIslandWindow : Window
                 isLight,
                 _liquidLightX,
                 _liquidLightY,
-                refractionStrength: _isExpanded ? 1.15f : 1.35f,
-                blurRadius: _isExpanded ? 4 : 3,
+                refractionStrength: _isExpanded ? 0.94f : 1.18f,
+                blurRadius: _isExpanded ? 9 : 4,
                 screenX: AppWindow.Position.X,
                 screenY: AppWindow.Position.Y,
                 screenW: (int)Math.Round(pxW),

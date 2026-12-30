@@ -4,7 +4,7 @@
   const looks = [
     {
       name: 'Material', code: 'Look 01 / 08',
-      desc: 'Soft sage palettes and rounded bento surfaces built for calm all-day focus.',
+      desc: 'Soft sage palettes and rounded Avora Hub surfaces built for calm all-day focus.',
       bg: './assets/bg-material.jpg', img: './assets/look-material.png',
       k1: 'Corners', v1: 'Soft & round', k2: 'Visualizer', v2: 'Wavy line'
     },

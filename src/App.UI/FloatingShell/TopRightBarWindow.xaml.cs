@@ -273,11 +273,23 @@ public sealed partial class TopRightBarWindow : Window
         var ok = _liquidRenderer.RenderFromWallpaperRegion(
             normX, normY, normW, normH,
             64, 64, 31f, isLight, _isHovered ? -0.35f : -0.58f, _isHovered ? -0.45f : -0.68f,
-            refractionStrength: 1.45f, blurRadius: 3,
-            screenX: bounds.X, screenY: bounds.Y, screenW: bounds.Width, screenH: bounds.Height);
+            refractionStrength: 1.15f, blurRadius: 5,
+            screenX: bounds.X, screenY: bounds.Y, screenW: bounds.Width, screenH: bounds.Height,
+            autoAdaptInk: true);
         if (ok && _liquidRenderer.Bitmap is { } bmp && !ReferenceEquals(LiquidLensImage.Source, bmp))
         {
             LiquidLensImage.Source = bmp;
+        }
+        if (ok)
+        {
+            var darkInk = _liquidRenderer.PreferDarkInk;
+            var ink = darkInk ? AvoraDesignSystem.LightTextPrimary : AvoraDesignSystem.DarkTextPrimary;
+            var inkBrush = new SolidColorBrush(ink);
+            var trackBrush = new SolidColorBrush(Color.FromArgb(darkInk ? (byte)110 : (byte)135, ink.R, ink.G, ink.B));
+            SliderTrackTop.Background = trackBrush;
+            SliderTrackBottom.Background = trackBrush;
+            if (!_isHovered) SliderKnobTop.Fill = inkBrush;
+            SliderKnobBottom.Fill = inkBrush;
         }
     }
 

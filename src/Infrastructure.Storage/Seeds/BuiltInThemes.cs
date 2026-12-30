@@ -289,7 +289,7 @@ public static class BuiltInThemes
             {
                 Id = "look-matte-dark",
                 Name = "Matte Obsidian",
-                Description = "Low-glare matte charcoal (#1B1C1E) workspace with recessed bento cards, warm coral telemetry accents, and hairline dividers.",
+                Description = "Low-glare matte charcoal (#1B1C1E) workspace with recessed Avora Hub cards, warm coral telemetry accents, and hairline dividers.",
                 Author = "Built-in Look Style",
                 Version = "1.0.0",
                 Category = "Look Style",

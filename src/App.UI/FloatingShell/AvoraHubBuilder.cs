@@ -11,12 +11,12 @@ using WinPersonalization.Platform.Windowing;
 namespace WinPersonalization.App.FloatingShell;
 
 /// <summary>
-/// Builds the rich multi-column Bento Desktop Overview, Vertical Notification Center Drawer,
-/// and Winget App Updates popup matching the cohesive Wabi-sabi / Matte / Glass design system.
+/// Builds the unified Avora Hub floating control centre, plus its Windows Updates sheet,
+/// using the shared <see cref="AvoraDesignSystem"/> 5-tier Liquid Glass material hierarchy.
 /// </summary>
-internal static class BentoOverviewBuilder
+internal static class AvoraHubBuilder
 {
-    public static UIElement BuildBentoHub(
+    public static UIElement BuildAvoraHub(
         ResolvedShellPalette p,
         DesktopShellController controller,
         DynamicIslandService islandService,
@@ -27,31 +27,36 @@ internal static class BentoOverviewBuilder
         Func<Task> rebuildAsync,
         Action<FrameworkElement> attachMotion)
     {
-        var bento = new Grid { ColumnSpacing = 12 };
-        bento.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(174) });
-        bento.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bento.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(284) });
+        var isGlass = p.StylePreset == ShellStylePreset.Glass;
+        var hub = new Grid { ColumnSpacing = 12 };
+        hub.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(178) });
+        hub.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        hub.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(290) });
 
-        // ── COLUMN 1: Profile Card + App Shortcuts Rail ─────────────────────────────────────
+        // ── COLUMN 1: Profile Identity Card + Quick Launcher Rail ────────────────────────────
         var col1 = new StackPanel { Spacing = 10 };
 
-        var profileCard = Card(p, 14);
-        var profStack = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
+        var profileCard = GlassCard(p, 14, elevated: true, isGlass: isGlass);
+        var profStack = new StackPanel { Spacing = 7, HorizontalAlignment = HorizontalAlignment.Center };
         var avatar = new Border
         {
             Width = 52,
             Height = 52,
-            CornerRadius = new CornerRadius(14),
-            Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.SecondaryAccentColor, 0.28)),
-            BorderBrush = new SolidColorBrush(p.SecondaryAccentColor),
+            CornerRadius = new CornerRadius(15),
+            Background = isGlass
+                ? AvoraDesignSystem.CreateControlWellBrush(p.IsLight)
+                : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.SecondaryAccentColor, 0.28)),
+            BorderBrush = isGlass
+                ? AvoraDesignSystem.CreateFresnelBorderBrush(p.IsLight, hover: true)
+                : new SolidColorBrush(p.SecondaryAccentColor),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        var initial = string.IsNullOrWhiteSpace(Environment.UserName) ? "U" : Environment.UserName[..1].ToUpperInvariant();
+        var initial = string.IsNullOrWhiteSpace(Environment.UserName) ? "A" : Environment.UserName[..1].ToUpperInvariant();
         avatar.Child = new TextBlock
         {
             Text = initial,
-            FontSize = 22,
+            FontSize = 21,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = p.PrimaryBrush,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -61,7 +66,7 @@ internal static class BentoOverviewBuilder
         profStack.Children.Add(new TextBlock
         {
             Text = Environment.UserName,
-            FontSize = 14,
+            FontSize = 13.5,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = p.PrimaryBrush,
             HorizontalAlignment = HorizontalAlignment.Center
@@ -69,13 +74,14 @@ internal static class BentoOverviewBuilder
         profStack.Children.Add(new TextBlock
         {
             Text = $"@{Environment.MachineName.ToLowerInvariant()}",
-            FontSize = 10.5,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 10,
             Foreground = p.MutedBrush,
             HorizontalAlignment = HorizontalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         });
 
-        var quickCircleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
+        var quickCircleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
         void AddProfCircle(string tip, string glyph, Action act)
         {
             var b = new Button
@@ -84,10 +90,10 @@ internal static class BentoOverviewBuilder
                 Height = 30,
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(15),
-                Background = p.PillIdleBrush,
+                Background = ControlBg(p, isGlass),
                 Foreground = p.SecondaryBrush,
-                BorderBrush = p.BorderBrush,
-                BorderThickness = new Thickness(1),
+                BorderBrush = ControlBorder(p, isGlass),
+                BorderThickness = new Thickness(0.9),
                 Content = new FontIcon { Glyph = glyph, FontSize = 11.5 }
             };
             ToolTipService.SetToolTip(b, tip);
@@ -98,13 +104,14 @@ internal static class BentoOverviewBuilder
 
         AddProfCircle("Toggle Dark / Light", p.IsLight ? "\uE708" : "\uE706", () => _ = controller.ToggleLightDarkThemeAsync());
         AddProfCircle("Wallpapers & Styles", "\uEB9F", () => _ = switchPopupAsync(ShellPopupKind.Wallpaper, anchorBounds));
-        AddProfCircle("Open Studio Settings", "\uE713", () => { hidePopup(); controller.BringStudioToFront(); });
+        AddProfCircle("Open Avora Studio", "\uE713", () => { hidePopup(); controller.BringStudioToFront(); });
         profStack.Children.Add(quickCircleRow);
-        profileCard.Child = profStack;
+        profileCard.Child = WrapWithSpecular(profStack, p.IsLight, isGlass);
         col1.Children.Add(profileCard);
 
-        var appsCard = Card(p, 10);
-        var appsStack = new StackPanel { Spacing = 6 };
+        var appsCard = GlassCard(p, 10, elevated: false, isGlass: isGlass);
+        var appsStack = new StackPanel { Spacing = 5, Margin = new Thickness(0, 2, 0, 0) };
+        appsStack.Children.Add(Eyebrow(p, "WORKSPACE"));
         var railApps = new (string Label, string Glyph, string Target)[]
         {
             ("Browser", "\uE774", "https://"),
@@ -120,27 +127,28 @@ internal static class BentoOverviewBuilder
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(10, 6, 10, 6),
-                CornerRadius = new CornerRadius(10),
-                Background = p.PillIdleBrush,
+                Padding = new Thickness(10, 6.5, 10, 6.5),
+                CornerRadius = new CornerRadius(AvoraDesignSystem.RadiusControl),
+                Background = ControlBg(p, isGlass),
                 Foreground = p.PrimaryBrush,
-                BorderThickness = new Thickness(0)
+                BorderBrush = isGlass ? new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)55 : (byte)28, 255, 255, 255)) : null,
+                BorderThickness = new Thickness(isGlass ? 0.75 : 0)
             };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
             row.Children.Add(new FontIcon { Glyph = app.Glyph, FontSize = 12, Foreground = p.ReadableAccentBrush });
-            row.Children.Add(new TextBlock { Text = app.Label, FontSize = 11.5 });
+            row.Children.Add(new TextBlock { Text = app.Label, FontSize = 11.5, FontWeight = Microsoft.UI.Text.FontWeights.Medium });
             btn.Content = row;
             btn.Click += (_, _) => { hidePopup(); WindowsSystemShellActions.LaunchShellTarget(app.Target); };
             attachMotion(btn);
             appsStack.Children.Add(btn);
         }
 
-        appsCard.Child = appsStack;
+        appsCard.Child = WrapWithSpecular(appsStack, p.IsLight, isGlass);
         col1.Children.Add(appsCard);
         Grid.SetColumn(col1, 0);
-        bento.Children.Add(col1);
+        hub.Children.Add(col1);
 
-        // ── COLUMN 2: Clock + Weather | Dual Sliders + Organic Media + Links ─────────────────
+        // ── COLUMN 2: Clock + Weather | Dual Sliders + Media Player + Links ──────────────────
         var col2 = new StackPanel { Spacing = 10 };
 
         var topGrid = new Grid { ColumnSpacing = 10 };
@@ -149,21 +157,23 @@ internal static class BentoOverviewBuilder
 
         var clockWeatherStack = new StackPanel { Spacing = 10 };
 
-        // Flip-style Clock Card
+        // Sculpted Flip-Style Clock Card
         var now = DateTime.Now;
         var hourStr = settings.DesktopShell.Use24HourClock ? now.ToString("HH") : now.ToString("hh");
         var minStr = now.ToString("mm");
         var amPmStr = settings.DesktopShell.Use24HourClock ? "24H" : now.ToString("tt");
-        var clockCard = Card(p, 11);
+        var clockCard = GlassCard(p, 12, elevated: true, isGlass: isGlass);
         var clockRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
 
         Border MakeTimeDigit(string txt, bool accented) => new()
         {
-            Padding = new Thickness(10, 6, 10, 6),
+            Padding = new Thickness(11, 6, 11, 6),
             CornerRadius = new CornerRadius(10),
-            Background = accented ? p.AccentBrush : p.PillIdleBrush,
-            BorderBrush = p.BorderBrush,
-            BorderThickness = new Thickness(1),
+            Background = accented
+                ? (isGlass ? AvoraDesignSystem.CreatePrimaryButtonBrush(p.IsLight) : p.AccentBrush)
+                : ControlBg(p, isGlass),
+            BorderBrush = ControlBorder(p, isGlass),
+            BorderThickness = new Thickness(0.9),
             Child = new TextBlock
             {
                 Text = txt,
@@ -178,22 +188,26 @@ internal static class BentoOverviewBuilder
         clockRow.Children.Add(new TextBlock { Text = ":", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = p.MutedBrush, VerticalAlignment = VerticalAlignment.Center });
         clockRow.Children.Add(MakeTimeDigit(minStr, accented: false));
 
-        var dateCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
-        dateCol.Children.Add(new TextBlock { Text = $"{now:ddd} • {amPmStr}".ToUpperInvariant(), FontSize = 9.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.MutedBrush });
+        var dateCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        dateCol.Children.Add(Eyebrow(p, $"{now:ddd} • {amPmStr}".ToUpperInvariant()));
         dateCol.Children.Add(new TextBlock { Text = now.ToString("MMM dd").ToUpperInvariant(), FontSize = 13.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.PrimaryBrush });
         clockRow.Children.Add(dateCol);
-        clockCard.Child = clockRow;
+        clockCard.Child = WrapWithSpecular(clockRow, p.IsLight, isGlass);
         clockWeatherStack.Children.Add(clockCard);
 
         // Weather & Location Card
-        var weatherCard = Card(p, 12);
-        var weatherRow = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, ColumnSpacing = 10 };
+        var weatherCard = GlassCard(p, 12, elevated: false, isGlass: isGlass);
+        var weatherRow = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, ColumnSpacing = 11 };
         var weatherIconBox = new Border
         {
             Width = 42,
             Height = 42,
             CornerRadius = new CornerRadius(11),
-            Background = p.AccentBrush,
+            Background = isGlass
+                ? AvoraDesignSystem.CreatePrimaryButtonBrush(p.IsLight)
+                : p.AccentBrush,
+            BorderBrush = ControlBorder(p, isGlass),
+            BorderThickness = new Thickness(0.8),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FontIcon { Glyph = "\uE753", FontSize = 18, Foreground = p.AccentFgBrush }
         };
@@ -202,18 +216,18 @@ internal static class BentoOverviewBuilder
         tempLine.Children.Add(new TextBlock { Text = settings.DesktopShell.WeatherTempLabel, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Light, Foreground = p.PrimaryBrush });
         tempLine.Children.Add(new TextBlock { Text = settings.DesktopShell.WeatherConditionLabel, FontSize = 11.5, Foreground = p.SecondaryBrush, VerticalAlignment = VerticalAlignment.Center });
         weatherInfo.Children.Add(tempLine);
-        weatherInfo.Children.Add(new TextBlock { Text = $"Location: {settings.DesktopShell.WeatherCityLabel}", FontSize = 10.5, Foreground = p.MutedBrush, TextTrimming = TextTrimming.CharacterEllipsis });
+        weatherInfo.Children.Add(new TextBlock { Text = settings.DesktopShell.WeatherCityLabel, FontSize = 10.5, Foreground = p.MutedBrush, TextTrimming = TextTrimming.CharacterEllipsis });
         Grid.SetColumn(weatherInfo, 1);
         weatherRow.Children.Add(weatherIconBox);
         weatherRow.Children.Add(weatherInfo);
-        weatherCard.Child = weatherRow;
+        weatherCard.Child = WrapWithSpecular(weatherRow, p.IsLight, isGlass);
         clockWeatherStack.Children.Add(weatherCard);
 
         Grid.SetColumn(clockWeatherStack, 0);
         topGrid.Children.Add(clockWeatherStack);
 
-        // Dual Vertical Pill Sliders (Volume + Brightness)
-        var slidersCard = Card(p, 10);
+        // Dual Vertical Sliders (Volume + Brightness)
+        var slidersCard = GlassCard(p, 10, elevated: true, isGlass: isGlass);
         var slidersGrid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, ColumnSpacing = 8 };
 
         var curVol = MasterAudioAndBrightnessService.GetMasterVolumePercent() ?? 50;
@@ -230,7 +244,7 @@ internal static class BentoOverviewBuilder
                 Minimum = 0,
                 Maximum = 100,
                 Value = initialVal,
-                Height = 98,
+                Height = 96,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
             ToolTipService.SetToolTip(slider, tip);
@@ -251,14 +265,14 @@ internal static class BentoOverviewBuilder
         Grid.SetColumn(brightCol, 1);
         slidersGrid.Children.Add(volCol);
         slidersGrid.Children.Add(brightCol);
-        slidersCard.Child = slidersGrid;
+        slidersCard.Child = WrapWithSpecular(slidersGrid, p.IsLight, isGlass);
         Grid.SetColumn(slidersCard, 1);
         topGrid.Children.Add(slidersCard);
         col2.Children.Add(topGrid);
 
-        // Organic Waveform Media Card inside Bento
+        // Organic Waveform Media Player Card
         var media = islandService.MediaProvider.Current;
-        var mediaCard = Card(p, 12);
+        var mediaCard = GlassCard(p, 12, elevated: true, isGlass: isGlass);
         var mediaGrid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, ColumnSpacing = 12 };
 
         var artBox = new Border
@@ -266,19 +280,31 @@ internal static class BentoOverviewBuilder
             Width = 66,
             Height = 66,
             CornerRadius = new CornerRadius(12),
-            Background = new SolidColorBrush(ColorConversionHelper.WithOpacity(p.AccentColor, 0.28)),
-            BorderBrush = p.BorderBrush,
-            BorderThickness = new Thickness(1),
-            Child = new FontIcon { Glyph = "\uE8D6", FontSize = 20, Foreground = p.SecondaryBrush }
+            Background = isGlass
+                ? AvoraDesignSystem.CreateControlWellBrush(p.IsLight)
+                : new SolidColorBrush(ColorConversionHelper.WithOpacity(p.AccentColor, 0.28)),
+            BorderBrush = ControlBorder(p, isGlass),
+            BorderThickness = new Thickness(0.9),
+            Child = new FontIcon { Glyph = "\uE8D6", FontSize = 20, Foreground = p.ReadableAccentBrush }
         };
         mediaGrid.Children.Add(artBox);
 
         var mediaRight = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         var titleRow = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
-        var titleStack = new StackPanel { Spacing = 0 };
+        var titleStack = new StackPanel { Spacing = 1 };
         titleStack.Children.Add(new TextBlock { Text = media.HasActiveSession ? media.Title : "No Media Playing", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.PrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
         titleStack.Children.Add(new TextBlock { Text = media.HasActiveSession ? (string.IsNullOrWhiteSpace(media.Artist) ? media.SourceAppId : media.Artist) : "Start Spotify or browser media", FontSize = 10.5, Foreground = p.MutedBrush, TextTrimming = TextTrimming.CharacterEllipsis });
-        var lyricsBtn = new Button { Content = "Lyrics", Padding = new Thickness(8, 3, 8, 3), FontSize = 10.5, CornerRadius = new CornerRadius(7), Background = p.PillIdleBrush, Foreground = p.SecondaryBrush, BorderThickness = new Thickness(0) };
+        var lyricsBtn = new Button
+        {
+            Content = "Lyrics",
+            Padding = new Thickness(9, 3, 9, 3),
+            FontSize = 10.5,
+            CornerRadius = new CornerRadius(AvoraDesignSystem.RadiusChip),
+            Background = ControlBg(p, isGlass),
+            Foreground = p.SecondaryBrush,
+            BorderBrush = ControlBorder(p, isGlass),
+            BorderThickness = new Thickness(0.8)
+        };
         lyricsBtn.Click += (_, _) => { hidePopup(); controller.ShowLyricsOverlay(); };
         attachMotion(lyricsBtn);
         Grid.SetColumn(lyricsBtn, 1);
@@ -287,14 +313,14 @@ internal static class BentoOverviewBuilder
         mediaRight.Children.Add(titleRow);
 
         var frac = media.Duration.TotalSeconds > 1 ? Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1) : 0.32;
-        var waveBg = p.IsLight ? Color.FromArgb(65, 56, 54, 48) : Color.FromArgb(68, 240, 232, 224);
-        var waveFg = p.IsLight ? Color.FromArgb(240, 56, 54, 48) : p.ReadableAccent;
+        var waveBg = p.IsLight ? Color.FromArgb(62, 42, 56, 76) : Color.FromArgb(62, 214, 228, 250);
+        var waveFg = p.IsLight ? p.ReadableAccent : p.AccentColor;
         mediaRight.Children.Add(WaveformPathHelper.BuildOrganicWaveform(248, 20, frac, media.IsPlaying ? 0.45 : 0.0, waveFg, waveBg));
 
         var transportRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-        var prevBtn = new Button { Content = "\uE892", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), Width = 28, Height = 26, Padding = new Thickness(0), CornerRadius = new CornerRadius(8), Background = p.PillIdleBrush, Foreground = p.PrimaryBrush, BorderThickness = new Thickness(0) };
-        var playBtn = new Button { Content = media.IsPlaying ? "\uE769" : "\uE768", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), Width = 32, Height = 26, Padding = new Thickness(0), CornerRadius = new CornerRadius(8), Background = p.AccentBrush, Foreground = p.AccentFgBrush, BorderThickness = new Thickness(0) };
-        var nextBtn = new Button { Content = "\uE893", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), Width = 28, Height = 26, Padding = new Thickness(0), CornerRadius = new CornerRadius(8), Background = p.PillIdleBrush, Foreground = p.PrimaryBrush, BorderThickness = new Thickness(0) };
+        var prevBtn = new Button { Content = "\uE892", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), Width = 28, Height = 26, Padding = new Thickness(0), CornerRadius = new CornerRadius(8), Background = ControlBg(p, isGlass), Foreground = p.PrimaryBrush, BorderBrush = ControlBorder(p, isGlass), BorderThickness = new Thickness(0.8) };
+        var playBtn = new Button { Content = media.IsPlaying ? "\uE769" : "\uE768", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), Width = 34, Height = 26, Padding = new Thickness(0), CornerRadius = new CornerRadius(8), Background = isGlass ? AvoraDesignSystem.CreatePrimaryButtonBrush(p.IsLight) : p.AccentBrush, Foreground = p.AccentFgBrush, BorderThickness = new Thickness(0) };
+        var nextBtn = new Button { Content = "\uE893", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), Width = 28, Height = 26, Padding = new Thickness(0), CornerRadius = new CornerRadius(8), Background = ControlBg(p, isGlass), Foreground = p.PrimaryBrush, BorderBrush = ControlBorder(p, isGlass), BorderThickness = new Thickness(0.8) };
         prevBtn.Click += async (_, _) => await islandService.MediaProvider.PreviousTrackAsync();
         playBtn.Click += async (_, _) => await islandService.MediaProvider.TogglePlayPauseAsync();
         nextBtn.Click += async (_, _) => await islandService.MediaProvider.NextTrackAsync();
@@ -306,13 +332,13 @@ internal static class BentoOverviewBuilder
 
         Grid.SetColumn(mediaRight, 1);
         mediaGrid.Children.Add(mediaRight);
-        mediaCard.Child = mediaGrid;
+        mediaCard.Child = WrapWithSpecular(mediaGrid, p.IsLight, isGlass);
         col2.Children.Add(mediaCard);
 
         // Quick Links Strip
-        var linksCard = Card(p, 10);
-        var linksStack = new StackPanel { Spacing = 6 };
-        linksStack.Children.Add(new TextBlock { Text = "LINKS", FontSize = 9.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.MutedBrush });
+        var linksCard = GlassCard(p, 10, elevated: false, isGlass: isGlass);
+        var linksStack = new StackPanel { Spacing = 7, Margin = new Thickness(0, 2, 0, 0) };
+        linksStack.Children.Add(Eyebrow(p, "QUICK LINKS"));
         var linksRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var quickLinks = new (string Tip, string Glyph, bool Accent, Action Act)[]
         {
@@ -320,8 +346,8 @@ internal static class BentoOverviewBuilder
             ("Terminal", "\uE756", false, () => { hidePopup(); WindowsSystemShellActions.LaunchShellTarget("wt.exe"); }),
             ("Screen Snip", "\uE722", true, () => { hidePopup(); WindowsSystemShellActions.LaunchShellTarget("ms-screenclip:"); }),
             ("Files", "\uE8B7", false, () => { hidePopup(); WindowsSystemShellActions.LaunchShellTarget("explorer.exe"); }),
-            ("App Dock", "\uE80A", false, () => { hidePopup(); }),
-            ("Studio", "\uE790", false, () => { hidePopup(); controller.BringStudioToFront(); })
+            ("Close Hub", "\uE80A", false, () => { hidePopup(); }),
+            ("Avora Studio", "\uE790", false, () => { hidePopup(); controller.BringStudioToFront(); })
         };
         foreach (var l in quickLinks)
         {
@@ -331,10 +357,10 @@ internal static class BentoOverviewBuilder
                 Height = 34,
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(17),
-                Background = l.Accent ? p.AccentBrush : p.PillIdleBrush,
+                Background = l.Accent ? (isGlass ? AvoraDesignSystem.CreatePrimaryButtonBrush(p.IsLight) : p.AccentBrush) : ControlBg(p, isGlass),
                 Foreground = l.Accent ? p.AccentFgBrush : p.PrimaryBrush,
-                BorderBrush = p.BorderBrush,
-                BorderThickness = new Thickness(1),
+                BorderBrush = ControlBorder(p, isGlass),
+                BorderThickness = new Thickness(0.9),
                 Content = new FontIcon { Glyph = l.Glyph, FontSize = 13 }
             };
             ToolTipService.SetToolTip(lb, l.Tip);
@@ -343,18 +369,18 @@ internal static class BentoOverviewBuilder
             linksRow.Children.Add(lb);
         }
         linksStack.Children.Add(linksRow);
-        linksCard.Child = linksStack;
+        linksCard.Child = WrapWithSpecular(linksStack, p.IsLight, isGlass);
         col2.Children.Add(linksCard);
 
         Grid.SetColumn(col2, 1);
-        bento.Children.Add(col2);
+        hub.Children.Add(col2);
 
-        // ── COLUMN 3: Quick Actions 2x3 + Segmented LED Telemetry + Up Next Tasks ─────────
+        // ── COLUMN 3: Quick Actions 2x3 + Segmented LED Telemetry + Up Next Tasks ───────────
         var col3 = new StackPanel { Spacing = 10 };
 
-        var qaCard = Card(p, 11);
-        var qaStack = new StackPanel { Spacing = 8 };
-        qaStack.Children.Add(new TextBlock { Text = "Quick actions", FontSize = 11.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.SecondaryBrush });
+        var qaCard = GlassCard(p, 11, elevated: false, isGlass: isGlass);
+        var qaStack = new StackPanel { Spacing = 8, Margin = new Thickness(0, 2, 0, 0) };
+        qaStack.Children.Add(Eyebrow(p, "QUICK ACTIONS"));
 
         var qaGrid = new Grid { RowSpacing = 6, ColumnSpacing = 6 };
         qaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -406,9 +432,9 @@ internal static class BentoOverviewBuilder
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(8, 7, 8, 7),
                 CornerRadius = new CornerRadius(10),
-                Background = p.PillIdleBrush,
-                BorderBrush = qa.Highlight ? p.AccentBrush : p.BorderBrush,
-                BorderThickness = new Thickness(1)
+                Background = ControlBg(p, isGlass),
+                BorderBrush = qa.Highlight ? p.AccentBrush : ControlBorder(p, isGlass),
+                BorderThickness = new Thickness(0.9)
             };
             var inner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
             inner.Children.Add(new Border
@@ -416,7 +442,7 @@ internal static class BentoOverviewBuilder
                 Width = 22,
                 Height = 22,
                 CornerRadius = new CornerRadius(6),
-                Background = qa.Highlight ? p.AccentBrush : p.CardBrush,
+                Background = qa.Highlight ? p.AccentBrush : (isGlass ? AvoraDesignSystem.CreateElevatedCardBrush(p.IsLight) : p.CardBrush),
                 Child = new FontIcon { Glyph = qa.Glyph, FontSize = 10.5, Foreground = qa.Highlight ? p.AccentFgBrush : p.SecondaryBrush }
             });
             var textCol = new StackPanel { Spacing = 0 };
@@ -432,23 +458,23 @@ internal static class BentoOverviewBuilder
         }
 
         qaStack.Children.Add(qaGrid);
-        qaCard.Child = qaStack;
+        qaCard.Child = WrapWithSpecular(qaStack, p.IsLight, isGlass);
         col3.Children.Add(qaCard);
 
         // Segmented LED System Telemetry (CPU / RAM / DISK)
         var t = islandService.SharedMonitor.LatestSnapshot;
         var disk = SystemMaintenanceActions.GetSystemDiskUsage();
-        var vitalsCard = Card(p, 11);
+        var vitalsCard = GlassCard(p, 11, elevated: false, isGlass: isGlass);
         var vitalsStack = new StackPanel { Spacing = 7 };
         vitalsStack.Children.Add(BuildSegmentedLedRow(p, "CPU", $"{t.CpuPercent:F0}%", t.CpuPercent / 100.0, warnAt: 0.78));
         vitalsStack.Children.Add(BuildSegmentedLedRow(p, "RAM", $"{t.RamPercent:F0}%", t.RamPercent / 100.0, warnAt: 0.85));
         vitalsStack.Children.Add(BuildSegmentedLedRow(p, "DISK", $"{disk.UsedPercent:F0}%", disk.UsedPercent / 100.0, warnAt: 0.88));
-        vitalsCard.Child = vitalsStack;
+        vitalsCard.Child = WrapWithSpecular(vitalsStack, p.IsLight, isGlass);
         col3.Children.Add(vitalsCard);
 
         // Up Next Tasks Card
         var openTasks = settings.DesktopShell.Tasks.Where(x => !x.IsCompleted).ToList();
-        var tasksCard = Card(p, 11);
+        var tasksCard = GlassCard(p, 11, elevated: true, isGlass: isGlass);
         var tasksBtn = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -457,14 +483,16 @@ internal static class BentoOverviewBuilder
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0)
         };
-        var tasksStack = new StackPanel { Spacing = 4 };
+        var tasksStack = new StackPanel { Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
         var taskHdr = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
-        taskHdr.Children.Add(new TextBlock { Text = "UP NEXT", FontSize = 9.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.MutedBrush, VerticalAlignment = VerticalAlignment.Center });
+        taskHdr.Children.Add(Eyebrow(p, "UP NEXT"));
         var countPill = new Border
         {
-            Padding = new Thickness(6, 2, 6, 2),
+            Padding = new Thickness(7, 2, 7, 2),
             CornerRadius = new CornerRadius(6),
-            Background = p.PillIdleBrush,
+            Background = ControlBg(p, isGlass),
+            BorderBrush = ControlBorder(p, isGlass),
+            BorderThickness = new Thickness(0.75),
             Child = new TextBlock { Text = openTasks.Count > 0 ? $"{openTasks.Count} open" : "All clear", FontSize = 9.5, Foreground = p.PrimaryBrush }
         };
         Grid.SetColumn(countPill, 1);
@@ -480,13 +508,14 @@ internal static class BentoOverviewBuilder
         });
         tasksBtn.Content = tasksStack;
         tasksBtn.Click += async (_, _) => await switchPopupAsync(ShellPopupKind.TasksTimer, anchorBounds);
-        tasksCard.Child = tasksBtn;
+        attachMotion(tasksBtn);
+        tasksCard.Child = WrapWithSpecular(tasksBtn, p.IsLight, isGlass);
         col3.Children.Add(tasksCard);
 
         Grid.SetColumn(col3, 2);
-        bento.Children.Add(col3);
+        hub.Children.Add(col3);
 
-        return bento;
+        return hub;
     }
 
     public static UIElement BuildUpdatesUi(
@@ -496,13 +525,14 @@ internal static class BentoOverviewBuilder
         Func<Task> rebuildAsync,
         Action<FrameworkElement> attachMotion)
     {
+        var isGlass = p.StylePreset == ShellStylePreset.Glass;
         var stack = new StackPanel { Spacing = 10 };
         var items = islandService.CachedWingetUpdates;
         var selectedIds = new HashSet<string>(items.Select(x => x.PackageId), StringComparer.OrdinalIgnoreCase);
 
         if (items.Count == 0)
         {
-            var emptyCard = Card(p, 16);
+            var emptyCard = GlassCard(p, 16, elevated: true, isGlass: isGlass);
             var inner = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
             inner.Children.Add(new FontIcon { Glyph = "\uE777", FontSize = 20, Foreground = p.SecondaryBrush, HorizontalAlignment = HorizontalAlignment.Center });
             inner.Children.Add(new TextBlock { Text = "No pending app updates cached", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = p.PrimaryBrush, HorizontalAlignment = HorizontalAlignment.Center });
@@ -510,7 +540,7 @@ internal static class BentoOverviewBuilder
             {
                 Content = "Scan via Windows winget",
                 CornerRadius = new CornerRadius(10),
-                Background = p.AccentBrush,
+                Background = isGlass ? AvoraDesignSystem.CreatePrimaryButtonBrush(p.IsLight) : p.AccentBrush,
                 Foreground = p.AccentFgBrush,
                 BorderThickness = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -524,12 +554,12 @@ internal static class BentoOverviewBuilder
             };
             attachMotion(checkBtn);
             inner.Children.Add(checkBtn);
-            emptyCard.Child = inner;
+            emptyCard.Child = WrapWithSpecular(inner, p.IsLight, isGlass);
             stack.Children.Add(emptyCard);
             return stack;
         }
 
-        var listCard = Card(p, 10);
+        var listCard = GlassCard(p, 10, elevated: false, isGlass: isGlass);
         var listStack = new StackPanel { Spacing = 6 };
         foreach (var item in items.Take(6))
         {
@@ -545,7 +575,7 @@ internal static class BentoOverviewBuilder
             row.Children.Add(meta);
             listStack.Children.Add(row);
         }
-        listCard.Child = listStack;
+        listCard.Child = WrapWithSpecular(listStack, p.IsLight, isGlass);
         stack.Children.Add(listCard);
 
         var btnGrid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, ColumnSpacing = 8 };
@@ -554,17 +584,17 @@ internal static class BentoOverviewBuilder
             Content = $"Update selected ({selectedIds.Count})",
             HorizontalAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(12),
-            Background = p.PillIdleBrush,
+            Background = ControlBg(p, isGlass),
             Foreground = p.PrimaryBrush,
-            BorderBrush = p.BorderBrush,
-            BorderThickness = new Thickness(1)
+            BorderBrush = ControlBorder(p, isGlass),
+            BorderThickness = new Thickness(0.9)
         };
         var allBtn = new Button
         {
             Content = "Update all",
             HorizontalAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(12),
-            Background = p.AccentBrush,
+            Background = isGlass ? AvoraDesignSystem.CreatePrimaryButtonBrush(p.IsLight) : p.AccentBrush,
             Foreground = p.AccentFgBrush,
             BorderThickness = new Thickness(0)
         };
@@ -618,7 +648,8 @@ internal static class BentoOverviewBuilder
         row.Children.Add(new TextBlock
         {
             Text = label,
-            FontSize = 10,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 9.5,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = p.MutedBrush,
             VerticalAlignment = VerticalAlignment.Center
@@ -626,8 +657,10 @@ internal static class BentoOverviewBuilder
 
         const int totalBars = 12;
         var litBars = (int)Math.Round(Math.Clamp(normalized, 0, 1) * totalBars);
-        var activeColor = normalized >= warnAt ? p.AccentBrush : new SolidColorBrush(p.SecondaryText);
-        var idleColor = p.PillIdleBrush;
+        var activeColor = normalized >= warnAt ? p.AccentBrush : p.ReadableAccentBrush;
+        var idleColor = p.StylePreset == ShellStylePreset.Glass
+            ? new SolidColorBrush(p.IsLight ? Color.FromArgb(44, 24, 42, 68) : Color.FromArgb(42, 224, 238, 255))
+            : p.PillIdleBrush;
 
         var segStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         for (var i = 0; i < totalBars; i++)
@@ -635,8 +668,8 @@ internal static class BentoOverviewBuilder
             segStack.Children.Add(new Border
             {
                 Width = 6,
-                Height = 14,
-                CornerRadius = new CornerRadius(2),
+                Height = 13,
+                CornerRadius = new CornerRadius(2.5),
                 Background = i < litBars ? activeColor : idleColor
             });
         }
@@ -658,14 +691,46 @@ internal static class BentoOverviewBuilder
         return row;
     }
 
-    private static Border Card(ResolvedShellPalette p, double padding) => new()
+    private static TextBlock Eyebrow(ResolvedShellPalette p, string text) => new()
     {
-        Padding = new Thickness(padding),
-        CornerRadius = new CornerRadius(p.StylePreset == ShellStylePreset.Glass ? 16 : Math.Clamp(p.CapsuleRadius - 2, 8, 16)),
-        Background = p.StylePreset == ShellStylePreset.Glass
-            ? new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)76 : (byte)36, 255, 255, 255))
-            : p.CardBrush,
-        BorderBrush = p.BorderBrush,
-        BorderThickness = new Thickness(p.OuterBorderThickness)
+        Text = text,
+        FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+        FontSize = 9.5,
+        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+        CharacterSpacing = 110,
+        Foreground = p.MutedBrush,
+        VerticalAlignment = VerticalAlignment.Center
     };
+
+    private static Brush ControlBg(ResolvedShellPalette p, bool isGlass) =>
+        isGlass ? AvoraDesignSystem.CreateControlWellBrush(p.IsLight) : p.PillIdleBrush;
+
+    private static Brush ControlBorder(ResolvedShellPalette p, bool isGlass) =>
+        isGlass ? AvoraDesignSystem.CreateFresnelBorderBrush(p.IsLight, hover: false) : p.BorderBrush;
+
+    private static UIElement WrapWithSpecular(UIElement content, bool isLight, bool isGlass)
+    {
+        if (!isGlass) return content;
+        var g = new Grid();
+        g.Children.Add(content);
+        g.Children.Add(AvoraDesignSystem.CreateTopSpecularHairline(isLight, insetHorizontal: 8));
+        return g;
+    }
+
+    private static Border GlassCard(ResolvedShellPalette p, double padding, bool elevated, bool isGlass)
+    {
+        var border = new Border { Padding = new Thickness(padding) };
+        if (isGlass)
+        {
+            AvoraDesignSystem.ApplyGlassCard(border, p.IsLight, elevated: elevated, radius: AvoraDesignSystem.RadiusHubCard);
+        }
+        else
+        {
+            border.CornerRadius = new CornerRadius(Math.Clamp(p.CapsuleRadius - 2, 8, 16));
+            border.Background = p.CardBrush;
+            border.BorderBrush = p.BorderBrush;
+            border.BorderThickness = new Thickness(p.OuterBorderThickness);
+        }
+        return border;
+    }
 }

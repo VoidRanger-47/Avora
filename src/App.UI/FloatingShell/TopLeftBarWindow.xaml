@@ -48,7 +48,7 @@
             PointerCaptureLost="Orb_PointerCaptureLost"
             PointerWheelChanged="Orb_PointerWheelChanged"
             RightTapped="Orb_RightTapped"
-            ToolTipService.ToolTip="Left Hub (Scroll: Vitals • Timer • AI • Snap)"
+            ToolTipService.ToolTip="Avora Hub Left (Scroll: Vitals • Timer • AI • Snap)"
             AutomationProperties.Name="System Vitals, Timer, AI and Window Snap Hub">
 
             <Grid>

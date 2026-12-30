@@ -364,7 +364,7 @@ namespace AvoraIslandLite
             return new RectangleF(r.X + dx + inset, r.Y + dy + inset, Math.Max(4f, r.Width - inset * 2f), Math.Max(4f, r.Height - inset * 2f));
         }
 
-        // Signature Drapeo Bento Dashboard tab inside AvoraIsland!
+        // Signature Avora Hub Dashboard tab inside AvoraIsland!
         public static void DrawDashTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
         {
             var pal = ctx.Pal;

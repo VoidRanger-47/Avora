@@ -226,7 +226,7 @@ public sealed partial class HomePage : Page
 
     private void HomeRootStack_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var narrow = e.NewSize.Width > 0 && e.NewSize.Width < 840;
+        var narrow = e.NewSize.Width > 0 && e.NewSize.Width < 980;
         var minimal = e.NewSize.Width > 0 && e.NewSize.Width < 544;
         var compactStage = e.NewSize.Width > 0 && e.NewSize.Width < 500;
         HomeRootStack.Padding = minimal

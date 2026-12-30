@@ -326,7 +326,7 @@ namespace AvoraIslandLite
             {
                 switch (tab)
                 {
-                    case IslandTab.Dash: // 2x2 Bento grid
+                    case IslandTab.Dash: // 2x2 Avora Hub grid
                         g.DrawRectangle(pen, cx - 4.5f, cy - 4.5f, 3.6f, 3.6f);
                         g.DrawRectangle(pen, cx + 0.9f, cy - 4.5f, 3.6f, 3.6f);
                         g.DrawRectangle(pen, cx - 4.5f, cy + 0.9f, 3.6f, 3.6f);

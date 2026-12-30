@@ -94,7 +94,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Use 24-Hour Clock Format" Style="{StaticResource StudioBodyStrongStyle}" />
-                            <TextBlock Text="Applies 24-hour time across Top Bar, Dynamic Island, Calendar, and Bento Overview." Style="{StaticResource StudioCaptionStyle}" />
+                            <TextBlock Text="Applies 24-hour time across Top Bar, Dynamic Island, Calendar, and Avora Hub." Style="{StaticResource StudioCaptionStyle}" />
                         </StackPanel>
                         <ToggleSwitch x:Name="Use24HourClockToggle" Grid.Column="1" Toggled="ShellToggle_Toggled" />
                     </Grid>

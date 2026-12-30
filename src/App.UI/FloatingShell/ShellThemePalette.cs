@@ -352,6 +352,57 @@ internal static class ShellThemePalette
         _ => preferLight ? "daylight-paper" : "obsidian-linear"
     };
 
+    public static ResolvedShellPalette ResolveFromWindhawkPalette(WindhawkOrbPalette wp)
+    {
+        var style = wp.IsLiquidGlassLook
+            ? ShellStylePreset.Glass
+            : wp.Name.ToLowerInvariant() switch
+            {
+                "material" => ShellStylePreset.Material,
+                "arcade" => ShellStylePreset.Arcade,
+                "mica quiet" => ShellStylePreset.Windows11,
+                "neo" => ShellStylePreset.Neo,
+                "monochrome" => ShellStylePreset.Nothing,
+                "matte" => ShellStylePreset.Matte,
+                "minecraft" => ShellStylePreset.Minecraft,
+                _ => ShellStylePreset.Matte
+            };
+
+        if (wp.IsLiquidGlassLook)
+        {
+            return BuildLiquidGlass(wp.IsLight);
+        }
+
+        var borderCol = wp.FlatBorderColor
+            ?? ColorConversionHelper.Blend(wp.CardBg, wp.TextPrimary, wp.IsLight ? 0.16 : 0.12);
+        var pillIdle = wp.IsLight
+            ? Color.FromArgb(22, wp.TextPrimary.R, wp.TextPrimary.G, wp.TextPrimary.B)
+            : Color.FromArgb(26, wp.TextPrimary.R, wp.TextPrimary.G, wp.TextPrimary.B);
+        var secondaryText = ColorConversionHelper.Blend(wp.TextPrimary, wp.TextMuted, 0.42);
+        var radius = style switch
+        {
+            ShellStylePreset.Minecraft => 2.0,
+            ShellStylePreset.Arcade => 6.0,
+            ShellStylePreset.Neo => 9.0,
+            ShellStylePreset.Material => 18.0,
+            _ => 15.0
+        };
+        return Build(
+            wp.IsLight,
+            style,
+            Color.FromArgb(wp.IsLight ? (byte)248 : (byte)244, wp.TopBg.R, wp.TopBg.G, wp.TopBg.B),
+            wp.CardBg,
+            pillIdle,
+            borderCol,
+            wp.Accent,
+            wp.Accent,
+            wp.TextPrimary,
+            secondaryText,
+            wp.TextMuted,
+            wp.FlatBorderThickness > 0 ? Math.Min(1.5, wp.FlatBorderThickness) : 1.0,
+            radius);
+    }
+
     public static ResolvedShellPalette Resolve(ThemeManifest? theme, ShellStylePreset? explicitStyle = null)
     {
         var rawBg = ColorConversionHelper.ParseHexColor(theme?.Colors.Surface, Color.FromArgb(255, 9, 37, 28));
@@ -569,54 +620,21 @@ internal static class ShellThemePalette
 
     private static ResolvedShellPalette BuildLiquidGlass(bool isLight)
     {
-        // Luminous iOS 26 clear-neutral frosted glass (no murky blue cast) so wallpaper glows right through.
-        var surfaceColor = isLight ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(46, 236, 240, 255);
-        var cardColor = isLight ? Color.FromArgb(68, 255, 255, 255) : Color.FromArgb(44, 242, 244, 255);
-        var pillIdleColor = isLight ? Color.FromArgb(72, 255, 255, 255) : Color.FromArgb(40, 255, 255, 255);
-        var borderColor = isLight ? Color.FromArgb(228, 255, 255, 255) : Color.FromArgb(186, 255, 255, 255);
-        var accent = isLight ? Color.FromArgb(255, 18, 22, 30) : Color.FromArgb(255, 250, 250, 252);
-        var secondaryAccent = isLight ? Color.FromArgb(255, 52, 199, 89) : Color.FromArgb(255, 48, 209, 88);
-        var primary = isLight ? Color.FromArgb(255, 16, 16, 22) : Color.FromArgb(255, 255, 255, 255);
-        var secondary = isLight ? Color.FromArgb(255, 48, 48, 62) : Color.FromArgb(255, 236, 238, 248);
-        var muted = isLight ? Color.FromArgb(255, 88, 88, 108) : Color.FromArgb(255, 198, 202, 220);
+        // Unified Avora Design System Liquid Glass: smoked sapphire-obsidian dark / glacier-porcelain light
+        // with whisper-thin Fresnel rims — zero flat milky white cards or double-thick borders.
+        var surfaceColor = isLight ? AvoraDesignSystem.LightChromeMid : AvoraDesignSystem.DarkChromeMid;
+        var cardColor = isLight ? AvoraDesignSystem.LightPrimaryCardMid : AvoraDesignSystem.DarkPrimaryCardMid;
+        var pillIdleColor = isLight ? AvoraDesignSystem.LightControlBot : AvoraDesignSystem.DarkControlBot;
+        var borderColor = isLight ? Color.FromArgb(196, 255, 255, 255) : Color.FromArgb(108, 214, 232, 255);
+        var accent = isLight ? AvoraDesignSystem.LightAccent : AvoraDesignSystem.DarkAccent;
+        var secondaryAccent = isLight ? AvoraDesignSystem.LightAccent2 : AvoraDesignSystem.DarkAccent2;
+        var primary = isLight ? AvoraDesignSystem.LightTextPrimary : AvoraDesignSystem.DarkTextPrimary;
+        var secondary = isLight ? AvoraDesignSystem.LightTextSecondary : AvoraDesignSystem.DarkTextSecondary;
+        var muted = isLight ? AvoraDesignSystem.LightTextMuted : AvoraDesignSystem.DarkTextMuted;
 
-        var surfaceBrush = new LinearGradientBrush
-        {
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(1, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = isLight ? Color.FromArgb(118, 255, 255, 255) : Color.FromArgb(76, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(52, 248, 248, 255) : Color.FromArgb(28, 228, 232, 255), Offset = 0.48 },
-                new GradientStop { Color = isLight ? Color.FromArgb(92, 255, 242, 255) : Color.FromArgb(58, 244, 228, 255), Offset = 1.0 }
-            }
-        };
-
-        var cardBrush = new LinearGradientBrush
-        {
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(1, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = isLight ? Color.FromArgb(112, 255, 255, 255) : Color.FromArgb(66, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = isLight ? Color.FromArgb(48, 246, 248, 255) : Color.FromArgb(28, 232, 236, 255), Offset = 0.52 },
-                new GradientStop { Color = isLight ? Color.FromArgb(84, 255, 244, 255) : Color.FromArgb(52, 244, 230, 255), Offset = 1.0 }
-            }
-        };
-
-        // Double-sided iOS 26 specular Fresnel rim: bright top-left -> sheer middle -> bright bottom-right!
-        var rimBrush = new LinearGradientBrush
-        {
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(1, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = Color.FromArgb(245, 255, 255, 255), Offset = 0.0 },
-                new GradientStop { Color = Color.FromArgb(48, 255, 255, 255), Offset = 0.36 },
-                new GradientStop { Color = Color.FromArgb(44, 220, 234, 255), Offset = 0.64 },
-                new GradientStop { Color = Color.FromArgb(215, 255, 248, 255), Offset = 1.0 }
-            }
-        };
+        var surfaceBrush = AvoraDesignSystem.CreateShellChromeBrush(isLight);
+        var cardBrush = AvoraDesignSystem.CreatePrimaryCardBrush(isLight);
+        var rimBrush = AvoraDesignSystem.CreateFresnelBorderBrush(isLight, hover: false);
 
         return Build(
             isLight,
@@ -630,8 +648,8 @@ internal static class ShellThemePalette
             primary,
             secondary,
             muted,
-            1.0,
-            22,
+            0.95,
+            AvoraDesignSystem.RadiusHubOuter,
             surfaceBrush,
             cardBrush,
             rimBrush);
@@ -787,9 +805,13 @@ internal static class ShellThemePalette
             rim.GradientStops.Add(new GradientStop { Color = Color.FromArgb(26, 255, 255, 255), Offset = 1.0 });
         }
 
-        capsule.Background = bg;
-        capsule.BorderBrush = rim;
-        capsule.BorderThickness = new Thickness(isGlass ? 1.15 : 1.0);
+        capsule.Background = isGlass
+            ? AvoraDesignSystem.CreateOrbGlassBodyBrush(p.IsLight, isHovered)
+            : bg;
+        capsule.BorderBrush = isGlass
+            ? AvoraDesignSystem.CreateFresnelBorderBrush(p.IsLight, isHovered)
+            : rim;
+        capsule.BorderThickness = new Thickness(isGlass ? 0.95 : 1.0);
 
         innerRing.BorderBrush = new SolidColorBrush(
             isGlass

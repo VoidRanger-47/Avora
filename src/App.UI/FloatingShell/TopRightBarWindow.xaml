@@ -48,7 +48,7 @@
             PointerCaptureLost="Orb_PointerCaptureLost"
             PointerWheelChanged="Orb_PointerWheelChanged"
             RightTapped="Orb_RightTapped"
-            ToolTipService.ToolTip="Control Center (Scroll: Wi-Fi • Volume • Battery • Focus | Right-click: Notifications)"
+            ToolTipService.ToolTip="Avora Hub (Scroll: Wi-Fi • Volume • Battery • Focus | Right-click: Notifications)"
             AutomationProperties.Name="Control Center">
 
             <Grid>

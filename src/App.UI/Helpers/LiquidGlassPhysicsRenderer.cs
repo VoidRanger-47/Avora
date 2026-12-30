@@ -45,7 +45,9 @@ internal sealed class LiquidGlassPhysicsRenderer
     private WriteableBitmap? _bitmap;
 
     public WriteableBitmap? Bitmap => _bitmap;
-    public (byte R, byte G, byte B) LastAverageColor { get; private set; } = (28, 36, 48);
+    public (byte R, byte G, byte B) LastAverageColor { get; private set; } = (18, 24, 38);
+    public float LastAverageLuma { get; private set; } = 30f;
+    public bool PreferDarkInk => LastAverageLuma >= 152f;
 
     /// <summary>
     /// Preloads/refreshes the user's current Windows wallpaper asynchronously into the shared cache.
@@ -149,7 +151,8 @@ internal sealed class LiquidGlassPhysicsRenderer
         int screenX = 0,
         int screenY = 0,
         int screenW = 0,
-        int screenH = 0)
+        int screenH = 0,
+        bool autoAdaptInk = false)
     {
         if (renderW < 8 || renderH < 8) return false;
 
@@ -184,13 +187,21 @@ internal sealed class LiquidGlassPhysicsRenderer
 
         _blurW = renderW;
         _blurH = renderH;
+        var isLarge = Math.Min(renderW, renderH) >= 120;
         if (blurRadius > 0)
         {
-            var r = Math.Clamp(blurRadius, 1, 8);
+            var r = Math.Clamp(blurRadius, 1, 16);
+            var r2 = Math.Max(1, (int)Math.Round(r * 0.85));
             BoxBlurH(_downBuf, _blurTemp, renderW, renderH, r);
             BoxBlurV(_blurTemp, _blurBuf, renderW, renderH, r);
-            BoxBlurH(_blurBuf, _blurTemp, renderW, renderH, Math.Max(1, r - 1));
-            BoxBlurV(_blurTemp, _blurBuf, renderW, renderH, Math.Max(1, r - 1));
+            BoxBlurH(_blurBuf, _blurTemp, renderW, renderH, r2);
+            BoxBlurV(_blurTemp, _blurBuf, renderW, renderH, r2);
+            if (isLarge)
+            {
+                var r3 = Math.Max(1, (int)Math.Round(r * 0.72));
+                BoxBlurH(_blurBuf, _blurTemp, renderW, renderH, r3);
+                BoxBlurV(_blurTemp, _blurBuf, renderW, renderH, r3);
+            }
         }
         else
         {
@@ -199,7 +210,8 @@ internal sealed class LiquidGlassPhysicsRenderer
 
         _hasBackdrop = true;
         UpdateAverageColor(_blurBuf, renderW, renderH);
-        RenderOpticalPass(renderW, renderH, cornerRadiusPx, isLight, lightNx, lightNy, refractionStrength);
+        var effectiveLight = autoAdaptInk ? PreferDarkInk : isLight;
+        RenderOpticalPass(renderW, renderH, cornerRadiusPx, effectiveLight, lightNx, lightNy, refractionStrength);
         return true;
     }
 
@@ -223,7 +235,11 @@ internal sealed class LiquidGlassPhysicsRenderer
         }
         if (count > 0)
         {
-            LastAverageColor = ((byte)(sr / count), (byte)(sg / count), (byte)(sb / count));
+            var r = (byte)(sr / count);
+            var g = (byte)(sg / count);
+            var b = (byte)(sb / count);
+            LastAverageColor = (r, g, b);
+            LastAverageLuma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
         }
     }
 
@@ -478,15 +494,27 @@ internal sealed class LiquidGlassPhysicsRenderer
         var h2Len = MathF.Sqrt(h2x * h2x + h2y * h2y + h2z * h2z);
         h2x /= h2Len; h2y /= h2Len; h2z /= h2Len;
 
-        var dispScale = bezel * 0.48f * refractionStrength;
+        var isLargeSurface = Math.Min(w, h) >= 120;
+        var dispScale = bezel * (isLargeSurface ? 0.34f : 0.44f) * refractionStrength;
         var src = _blurBuf;
         var sw = _blurW;
         var sh = _blurH;
         var dst = _outBuf;
 
+        // Unified Avora sapphire-obsidian dark / glacier-porcelain light optical absorption.
+        // Eliminates ghosted text bleed-through and flat grey fog while keeping live colour warmth.
+        var veil = isLight
+            ? (isLargeSurface ? 0.64f : 0.34f)
+            : (isLargeSurface ? 0.62f : 0.30f);
+        var veilR = isLight ? 246f : 13f;
+        var veilG = isLight ? 249f : 18f;
+        var veilB = isLight ? 255f : 30f;
+
         for (var y = 0; y < h; y++)
         {
             var py = y + 0.5f - hh;
+            var nyNorm = y / Math.Max(1f, h - 1f);
+            var domeShade = 1.0f + (0.5f - nyNorm) * (isLight ? 0.07f : 0.13f);
             for (var x = 0; x < w; x++)
             {
                 var px = x + 0.5f - hw;
@@ -533,81 +561,80 @@ internal sealed class LiquidGlassPhysicsRenderer
                 // Convex quarter-circle liquid lens profile
                 var depth = Math.Clamp(-d, 0f, bezel);
                 var u = 1f - depth / bezel;
-                var slope = u * u * (2.3f - 1.3f * u);
-                var nx = gx * slope * 0.90f;
-                var ny = gy * slope * 0.90f;
-                var nz = MathF.Sqrt(MathF.Max(0.05f, 1f - nx * nx - ny * ny));
+                var slope = u * u * (2.2f - 1.2f * u);
+                var nx = gx * slope * 0.86f;
+                var ny = gy * slope * 0.86f;
+                var nz = MathF.Sqrt(MathF.Max(0.06f, 1f - nx * nx - ny * ny));
 
-                // Snell's Law refraction + RGB chromatic dispersion + gentle convex magnification
-                var magX = px * (1f - 0.045f * (1f - u)) + hw;
-                var magY = py * (1f - 0.045f * (1f - u)) + hh;
+                // Subtle Snell's-law refraction + restrained RGB chromatic dispersion
+                var mag = 1f - (isLargeSurface ? 0.016f : 0.042f) * (1f - u);
+                var magX = px * mag + hw;
+                var magY = py * mag + hh;
                 var refractMag = slope * dispScale;
 
-                var refR = SampleChannel(src, sw, sh, magX - gx * refractMag * 0.78f, magY - gy * refractMag * 0.78f, 2);
+                var refR = SampleChannel(src, sw, sh, magX - gx * refractMag * 0.84f, magY - gy * refractMag * 0.84f, 2);
                 var refG = SampleChannel(src, sw, sh, magX - gx * refractMag * 1.00f, magY - gy * refractMag * 1.00f, 1);
-                var refB = SampleChannel(src, sw, sh, magX - gx * refractMag * 1.26f, magY - gy * refractMag * 1.26f, 0);
+                var refB = SampleChannel(src, sw, sh, magX - gx * refractMag * 1.18f, magY - gy * refractMag * 1.18f, 0);
 
-                // iOS 26 clarity & vibrant color transmission boost
+                // Controlled vibrancy boost so coloured apps/wallpapers breathe softly beneath glass
                 var luma = 0.2126f * refR + 0.7152f * refG + 0.0722f * refB;
-                var sat = 1.45f;
+                var sat = isLargeSurface ? 1.18f : 1.32f;
                 refR = Math.Clamp(luma + (refR - luma) * sat, 0f, 255f);
                 refG = Math.Clamp(luma + (refG - luma) * sat, 0f, 255f);
                 refB = Math.Clamp(luma + (refB - luma) * sat, 0f, 255f);
 
-                // Crisp clear-neutral iOS 26 glass veil (high transmission, NOT milky/foggy)
-                var veil = isLight ? 0.14f : 0.07f;
-                var cr = refR * (1f - veil) + 248f * veil;
-                var cg = refG * (1f - veil) + 248f * veil;
-                var cb = refB * (1f - veil) + 255f * veil;
+                // Adaptive optical absorption veil (preserves contrast on both bright & dark desktops)
+                var cr = (refR * (1f - veil) + veilR * veil) * domeShade;
+                var cg = (refG * (1f - veil) + veilG * veil) * domeShade;
+                var cb = (refB * (1f - veil) + veilB * veil) * domeShade;
 
-                // Schlick Fresnel grazing-angle reflection (strictly favors curved rim, keeps text center crystal clear)
-                var fresnel = 0.03f + 0.97f * MathF.Pow(1f - nz, 4.4f);
-
-                // Dual-lobe Blinn-Phong specular reflection, masked to the curved glass bevel so
-                // moving the pointer over the center NEVER blows out white text beneath it!
-                var bevelMask = Math.Clamp(u * u * 1.4f, 0f, 1f);
+                // Schlick Fresnel grazing-angle reflection + bevel-masked Blinn-Phong highlights
+                var fresnel = 0.02f + 0.98f * MathF.Pow(1f - nz, 4.6f);
+                var bevelMask = Math.Clamp(u * u * 1.25f, 0f, 1f);
                 var nDotH1 = MathF.Max(0f, nx * h1x + ny * h1y + nz * h1z);
                 var nDotH2 = MathF.Max(0f, nx * h2x + ny * h2y + nz * h2z);
-                var spec1 = (MathF.Pow(nDotH1, 36f) * 0.30f + MathF.Pow(nDotH1, 10f) * 0.05f) * bevelMask;
-                var spec2 = MathF.Pow(nDotH2, 24f) * 0.18f * bevelMask;
+                var spec1 = (MathF.Pow(nDotH1, 40f) * 0.24f + MathF.Pow(nDotH1, 12f) * 0.04f) * bevelMask;
+                var spec2 = MathF.Pow(nDotH2, 28f) * 0.14f * bevelMask;
 
-                // Razor-thin iOS 26 double-sided specular rim hugging the exact curved SDF edge
-                var rimDist = d + 0.9f;
-                var rimBand = MathF.Exp(-(rimDist * rimDist) * 2.2f);
+                // Whisper-thin double-sided Fresnel edge glint (never thick opaque white rings!)
+                var rimDist = d + 0.85f;
+                var rimBand = MathF.Exp(-(rimDist * rimDist) * 2.9f);
                 var rimDir1 = MathF.Max(0f, gx * l1x + gy * l1y);
                 var rimDir2 = MathF.Max(0f, gx * l2x + gy * l2y);
-                var rimGlow = rimBand * (0.20f + 0.80f * (rimDir1 * 1.15f + rimDir2 * 0.85f));
+                var rimGlow = rimBand * (0.14f + 0.72f * (rimDir1 * 1.05f + rimDir2 * 0.72f));
 
-                // Subtle chromatic dispersion halo inside bevel edge (never milky)
-                var innerBevel = MathF.Exp(-((d + 2.2f) * (d + 2.2f)) * 0.65f) * 0.09f;
+                var innerBevel = MathF.Exp(-((d + 2.0f) * (d + 2.0f)) * 0.78f) * (isLargeSurface ? 0.045f : 0.075f);
+                var rimStrength = isLight ? 0.62f : 0.56f;
 
-                var whiteAdd = (fresnel * 0.18f + spec1 + spec2 + rimGlow * 0.92f) * 255f;
-                cr += whiteAdd + innerBevel * 195f;
-                cg += whiteAdd + innerBevel * 226f;
-                cb += whiteAdd + innerBevel * 255f;
+                var whiteAdd = (fresnel * 0.13f + spec1 + spec2 + rimGlow * rimStrength) * 255f;
+                cr += whiteAdd + innerBevel * 190f;
+                cg += whiteAdd + innerBevel * 218f;
+                cb += whiteAdd + innerBevel * 252f;
 
-                // Delicate top curved liquid meniscus sheen
-                var topNorm = (y + 0.5f) / Math.Max(3f, h * 0.15f);
-                var topArc = MathF.Exp(-(topNorm * topNorm)) * (1f - u * 0.35f) * 0.05f;
+                // Subtle top curved meniscus sheen
+                var topNorm = (y + 0.5f) / Math.Max(3f, h * 0.14f);
+                var topArc = MathF.Exp(-(topNorm * topNorm)) * (1f - u * 0.40f) * (isLight ? 0.055f : 0.038f);
                 cr += topArc * 255f;
                 cg += topArc * 255f;
                 cb += topArc * 255f;
 
-                // Keep the flat text-reading interior comfortably readable without crushing vivid background colors
-                if (!isLight && rimBand < 0.25f)
+                // Hard interior contrast guard for Dark glass over bright browser/app windows
+                if (!isLight && rimBand < 0.22f)
                 {
                     var lumOut = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb;
-                    if (lumOut > 210f)
+                    if (lumOut > 128f)
                     {
-                        var cap = 210f / lumOut;
+                        var cap = 128f / lumOut;
                         cr *= cap;
                         cg *= cap;
                         cb *= cap;
                     }
                 }
 
-                // True translucent optical glass interior (0.68 dark / 0.74 light so live background colors shine through!)
-                var glassAlpha = Math.Clamp(coverage * (isLight ? 0.74f : 0.68f) + rimBand * coverage * 0.26f, 0f, 1f);
+                var baseAlpha = isLargeSurface
+                    ? (isLight ? 0.96f : 0.95f)
+                    : (isLight ? 0.88f : 0.86f);
+                var glassAlpha = Math.Clamp(coverage * baseAlpha + rimBand * coverage * 0.16f, 0f, 1f);
                 dst[oIdx] = (byte)Math.Clamp(cb * glassAlpha, 0f, 255f);
                 dst[oIdx + 1] = (byte)Math.Clamp(cg * glassAlpha, 0f, 255f);
                 dst[oIdx + 2] = (byte)Math.Clamp(cr * glassAlpha, 0f, 255f);
