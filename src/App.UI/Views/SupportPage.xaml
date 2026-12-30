@@ -147,13 +147,13 @@
                                     CornerRadius="8"
                                     Padding="14,7"
                                     Content="Open Page"
-                                    Tag="https://buymeacoffee.com/voidranger47"
+                                    Tag="https://buymeacoffee.com/voidranger_47"
                                     Click="OpenLink_Click" />
                                 <Button
                                     CornerRadius="8"
                                     Padding="10,7"
                                     ToolTipService.ToolTip="Copy HTTPS link"
-                                    Tag="https://buymeacoffee.com/voidranger47"
+                                    Tag="https://buymeacoffee.com/voidranger_47"
                                     Click="CopyLink_Click">
                                     <FontIcon Glyph="&#xE8C8;" FontSize="13" />
                                 </Button>
