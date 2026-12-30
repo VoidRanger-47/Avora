@@ -152,7 +152,7 @@ Optional packaging script: `powershell -ExecutionPolicy Bypass -File scripts/bui
 
 ---
 
-## Support (Optional)
+## Support 
 
 Every feature in Avora stays 100% free and unlocked. Optional external support links:
 [GitHub Sponsors](https://github.com/sponsors/VoidRanger-47) &middot; [Ko-fi](https://ko-fi.com/voidranger47) &middot; [Buy Me a Coffee](https://buymeacoffee.com/voidranger_47)
