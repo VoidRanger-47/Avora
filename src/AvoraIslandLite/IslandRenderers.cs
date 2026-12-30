@@ -35,6 +35,13 @@ namespace AvoraIslandLite
         public float ClockPulse;
         public IslandTab Tab;
         public DrapeoStyleSpec DrapeoSpec;
+        public string HoverId;
+        public string PressedId;
+        public Dictionary<string, float> HoverMix;
+        public string QaToastId;
+        public string QaToastText;
+        public float QaToastAlpha;
+        public bool KineticOpen;
     }
 
     internal static class IslandRenderers

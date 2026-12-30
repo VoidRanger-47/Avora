@@ -95,7 +95,94 @@ public sealed class DesktopShellController : IDisposable
     private static extern bool IsWindowVisible(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    private const uint WM_APP_RELOAD_SETTINGS = 0x800E;
+
+    [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect lpRect);
+
+    public void RefreshIslandStyleOnShell()
+    {
+        ShellThemePalette.InvalidateWindhawkOrbPaletteCache();
+        var theme = _themeEngine.ActiveTheme;
+        _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.ApplyTheme(theme));
+        _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.ApplyTheme(theme));
+        _popupWindow?.DispatcherQueue.TryEnqueue(() => _popupWindow.RefreshTheme(theme));
+    }
+
+    public static (string Look, string? Theme) MapPresetToIslandLookAndTheme(ShellStylePreset preset, bool isLight) => preset switch
+    {
+        ShellStylePreset.Material => ("Material", null),
+        ShellStylePreset.Arcade => ("Arcade", null),
+        ShellStylePreset.Windows11 => ("Windows11", null),
+        ShellStylePreset.Neo => ("Neo", null),
+        ShellStylePreset.Nothing => ("Monochrome", null),
+        ShellStylePreset.Matte => ("Matte", null),
+        ShellStylePreset.Glass => ("LiquidGlass", null),
+        ShellStylePreset.Minecraft => ("Minecraft", null),
+        ShellStylePreset.WabiSabi => isLight ? ("None", "Porcelain") : ("None", "Espresso"),
+        ShellStylePreset.ForestAmber => isLight ? ("None", "Porcelain") : ("None", "Evergreen"),
+        _ => isLight ? ("None", "Porcelain") : ("None", "Obsidian")
+    };
+
+    public static void PushIslandLookAndTheme(string look, string? theme = null)
+    {
+        try
+        {
+            var iniPath = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AvoraIslandLite",
+                "settings.ini");
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var files = new List<string>();
+            var tasks = new List<string>();
+            if (File.Exists(iniPath))
+            {
+                foreach (var line in File.ReadAllLines(iniPath))
+                {
+                    var eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    var k = line[..eq].Trim();
+                    var v = line[(eq + 1)..].Trim();
+                    if (k == "file") files.Add(v);
+                    else if (k == "task") tasks.Add(v);
+                    else dict[k] = v;
+                }
+            }
+
+            var changed = false;
+            if (!dict.TryGetValue("look", out var prevLook) || !string.Equals(prevLook, look, StringComparison.OrdinalIgnoreCase))
+            {
+                dict["look"] = look;
+                changed = true;
+            }
+            if (!string.IsNullOrEmpty(theme) &&
+                (!dict.TryGetValue("theme", out var prevTheme) || !string.Equals(prevTheme, theme, StringComparison.OrdinalIgnoreCase)))
+            {
+                dict["theme"] = theme;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(iniPath)!);
+                var sb = new System.Text.StringBuilder();
+                foreach (var kv in dict) sb.AppendLine($"{kv.Key}={kv.Value}");
+                foreach (var f in files) sb.AppendLine($"file={f}");
+                foreach (var tk in tasks) sb.AppendLine($"task={tk}");
+                File.WriteAllText(iniPath, sb.ToString());
+                ShellThemePalette.InvalidateWindhawkOrbPaletteCache();
+
+                var hwnd = FindWindowW("AvoraIslandLiteWnd", null);
+                if (hwnd != IntPtr.Zero)
+                {
+                    PostMessageW(hwnd, WM_APP_RELOAD_SETTINGS, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+        }
+        catch { }
+    }
 
     public bool TryGetIslandBoundsPx(out int leftPx, out int rightPx, out int topPx, out double scale, out int compactHeightPx)
     {
@@ -140,17 +227,15 @@ public sealed class DesktopShellController : IDisposable
 
         _themeEngine.ActiveThemeChanged += (_, theme) =>
         {
+            if (!_isInitialized) return;
             var detectedPreset = ShellThemePalette.DetectPreset(theme);
-            var backdrop = detectedPreset switch
-            {
-                ShellStylePreset.Glass => AppBackdropKind.Acrylic,
-                ShellStylePreset.Windows11 => AppBackdropKind.Mica,
-                _ => AppBackdropKind.Solid
-            };
+            var isLight = ShellThemePalette.Resolve(theme).IsLight;
+            var (look, minTheme) = MapPresetToIslandLookAndTheme(detectedPreset, isLight);
+            var currentIslandTheme = minTheme ?? AvoraIslandLite.IslandSettings.Load().Theme.ToString();
+            PushIslandLookAndTheme(look, minTheme);
             _studioWindow?.DispatcherQueue.TryEnqueue(() =>
             {
-                _appearanceService.ApplyAppearance(_appearanceService.CurrentThemeMode, backdrop);
-                _appearanceService.ApplyStyleTokens(detectedPreset);
+                _appearanceService.ApplyIslandLookAndTheme(look, currentIslandTheme, overrideLightMode: isLight);
             });
             _topLeftWindow?.DispatcherQueue.TryEnqueue(() => _topLeftWindow.ApplyTheme(theme));
             _topRightWindow?.DispatcherQueue.TryEnqueue(() => _topRightWindow.ApplyTheme(theme));
@@ -351,8 +436,11 @@ public sealed class DesktopShellController : IDisposable
         };
         await _settingsStore.SaveAsync(settings);
 
-        _appearanceService.ApplyAppearance(settings.General.ApplicationTheme, settings.General.WindowBackdrop);
-        _appearanceService.ApplyStyleTokens(preset);
+        var (look, minTheme) = MapPresetToIslandLookAndTheme(preset, resolvedLight);
+        var currentIslandTheme = minTheme ?? AvoraIslandLite.IslandSettings.Load().Theme.ToString();
+        PushIslandLookAndTheme(look, minTheme);
+        _appearanceService.ApplyIslandLookAndTheme(look, currentIslandTheme, overrideLightMode: resolvedLight);
+        RefreshIslandStyleOnShell();
 
         if (applyGeneratedWallpaper)
         {
@@ -411,8 +499,11 @@ public sealed class DesktopShellController : IDisposable
         settings.Personalization.ActiveThemeId = targetThemeId;
         await _settingsStore.SaveAsync(settings);
 
-        _appearanceService.ApplyAppearance(appMode, settings.General.WindowBackdrop);
-        _appearanceService.ApplyStyleTokens(palette.StylePreset);
+        var (look, minTheme) = MapPresetToIslandLookAndTheme(palette.StylePreset, nextLight);
+        var currentIslandTheme = minTheme ?? AvoraIslandLite.IslandSettings.Load().Theme.ToString();
+        PushIslandLookAndTheme(look, minTheme);
+        _appearanceService.ApplyIslandLookAndTheme(look, currentIslandTheme, overrideLightMode: nextLight);
+        RefreshIslandStyleOnShell();
         var styleLabel = palette.StylePreset == ShellStylePreset.Glass ? "iOS Liquid Glass" : palette.StylePreset.ToString();
         ShowBriefDesktopToast($"{styleLabel} ({(nextLight ? "Light" : "Dark")})");
     }
@@ -427,8 +518,12 @@ public sealed class DesktopShellController : IDisposable
         settings.General.ApplicationTheme = isLight ? AppThemeMode.Light : AppThemeMode.Dark;
         settings.Personalization.ActiveThemeId = theme.Id;
         await _settingsStore.SaveAsync(settings);
-        _appearanceService.ApplyAppearance(settings.General.ApplicationTheme, settings.General.WindowBackdrop);
-        _appearanceService.ApplyStyleTokens(ShellThemePalette.DetectPreset(theme));
+        var preset = ShellThemePalette.DetectPreset(theme);
+        var (look, minTheme) = MapPresetToIslandLookAndTheme(preset, isLight);
+        var currentIslandTheme = minTheme ?? AvoraIslandLite.IslandSettings.Load().Theme.ToString();
+        PushIslandLookAndTheme(look, minTheme);
+        _appearanceService.ApplyIslandLookAndTheme(look, currentIslandTheme, overrideLightMode: isLight);
+        RefreshIslandStyleOnShell();
     }
 
     public async Task ApplyImageWallpaperAsync(string imagePath)

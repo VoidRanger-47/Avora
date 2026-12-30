@@ -45,11 +45,22 @@ public sealed partial class MainWindow : Window
         _services.NavigationService.Navigated += OnNavigated;
         _services.ThemeEngine.ActiveThemeChanged += (_, theme) =>
         {
-            DispatcherQueue.TryEnqueue(() => TitleBarActiveThemeText.Text = $"Active: {theme.Name}");
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                TitleBarActiveThemeText.Text = $"Active: {_services.AppearanceService.ActiveIslandStyleLabel ?? theme.Name}";
+            });
         };
         _services.ThemeEngine.PreviewThemeChanged += (_, theme) =>
         {
             DispatcherQueue.TryEnqueue(() => TitleBarActiveThemeText.Text = $"Preview: {theme.Name}");
+        };
+        _services.AppearanceService.IslandStyleApplied += (_, label) =>
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                TitleBarActiveThemeText.Text = $"Active: {label}";
+                UpdateTitleBarIslandPill(_services.DynamicIslandService.IsIslandVisible);
+            });
         };
         _services.DynamicIslandService.VisibilityChanged += (_, visible) =>
         {
@@ -65,9 +76,10 @@ public sealed partial class MainWindow : Window
             hotkeys.RegisterDefaultHotkeys();
         }
 
-        // Host callbacks so the embedded Island's right-click menu restores Studio from tray or cleanly exits everything.
+        // Host callbacks so the embedded Island's right-click menu restores Studio from tray, syncs themes, or cleanly exits everything.
         AvoraIslandLite.Program.OpenStudioRequested = () => DispatcherQueue.TryEnqueue(ShowFromTray);
         AvoraIslandLite.Program.QuitAllRequested = () => DispatcherQueue.TryEnqueue(TerminateAllAvora);
+        AvoraIslandLite.Program.ThemeChanged = (look, theme) => DispatcherQueue.TryEnqueue(() => ApplyIslandThemeToHubAndShell(look, theme));
 
         _trayIcon = new Services.SystemTrayIconService();
         _trayIcon.OpenStudioRequested += () => DispatcherQueue.TryEnqueue(ShowFromTray);
@@ -272,7 +284,7 @@ public sealed partial class MainWindow : Window
             knownHeight: RootShellGrid.ActualHeight > 0 ? RootShellGrid.ActualHeight : 760);
         await _viewModel.InitializeAsync();
 
-        TitleBarActiveThemeText.Text = $"Active: {_services.ThemeEngine.ActiveTheme.Name}";
+        TitleBarActiveThemeText.Text = $"Active: {_services.AppearanceService.ActiveIslandStyleLabel ?? _services.ThemeEngine.ActiveTheme.Name}";
         UpdateTitleBarIslandPill(_services.DynamicIslandService.IsIslandVisible);
         SelectNavItem("Home");
         _services.NavigationService.NavigateTo("Home");
@@ -298,7 +310,7 @@ public sealed partial class MainWindow : Window
                             && stylePreset == ShellStylePreset.WabiSabi);
                     var applyWallpaper = args.Any(a => string.Equals(a, "--apply-wallpaper", StringComparison.OrdinalIgnoreCase));
                     await _services.DesktopShell.ApplyLookStyleAsync(stylePreset, lightMode: preferLight, applyGeneratedWallpaper: applyWallpaper);
-                    TitleBarActiveThemeText.Text = $"Active: {_services.ThemeEngine.ActiveTheme.Name}";
+                    TitleBarActiveThemeText.Text = $"Active: {_services.AppearanceService.ActiveIslandStyleLabel ?? _services.ThemeEngine.ActiveTheme.Name}";
                 }
                 else if (args[i].Equals("--open-popup", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
                          Enum.TryParse<Services.ShellPopupKind>(args[i + 1], ignoreCase: true, out var popupKind) &&
@@ -372,6 +384,107 @@ public sealed partial class MainWindow : Window
 
         _services.Logger.Info(nameof(MainWindow), $"AUDIT_PAGES_OK visited={tags.Length} islandVisible={_services.DynamicIslandService.IsIslandVisible}");
         TerminateAllAvora();
+    }
+
+    private void ApplyIslandThemeToHubAndShell(string look, string theme)
+    {
+        FloatingShell.ShellThemePalette.InvalidateWindhawkOrbPaletteCache();
+        _services.AppearanceService.ApplyIslandLookAndTheme(look, theme);
+        var label = _services.AppearanceService.ActiveIslandStyleLabel ?? theme;
+        TitleBarActiveThemeText.Text = $"Active: {label}";
+        UpdateTitleBarIslandPill(_services.DynamicIslandService.IsIslandVisible);
+        _services.DesktopShell?.RefreshIslandStyleOnShell();
+    }
+
+    public void ApplyShellChrome(
+        Windows.UI.Color rootBg,
+        Windows.UI.Color paneBg,
+        Windows.UI.Color contentBg,
+        Windows.UI.Color dividerColor,
+        bool isLight)
+    {
+        var reqTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
+        RootShellGrid.RequestedTheme = reqTheme;
+        RootNavigationView.RequestedTheme = reqTheme;
+        ContentFrame.RequestedTheme = reqTheme;
+
+        var paneBrush = new SolidColorBrush(paneBg);
+        var contentBrush = new SolidColorBrush(contentBg);
+        RootShellGrid.Background = new SolidColorBrush(rootBg);
+        RootNavigationView.Background = contentBrush;
+        ContentFrame.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+        // Directly update WinUI 3's internal NavigationView SplitView pane & content host so
+        // Light <-> Dark and Acrylic <-> Solid switches take effect immediately without stale brushes.
+        if (FindVisualDescendantByName(RootNavigationView, "RootSplitView") is SplitView splitView)
+        {
+            splitView.PaneBackground = paneBrush;
+            splitView.Background = contentBrush;
+            if (splitView.Content is FrameworkElement svContent)
+            {
+                SetElementBackground(svContent, contentBrush);
+            }
+            if (splitView.Pane is FrameworkElement svPane)
+            {
+                SetElementBackground(svPane, paneBrush);
+            }
+        }
+        if (FindVisualDescendantByName(RootNavigationView, "PaneRoot") is FrameworkElement paneRoot)
+        {
+            SetElementBackground(paneRoot, paneBrush);
+        }
+        if (FindVisualDescendantByName(RootNavigationView, "PaneContentGrid") is FrameworkElement paneContent)
+        {
+            SetElementBackground(paneContent, paneBrush);
+        }
+        if (FindVisualDescendantByName(RootNavigationView, "ContentGrid") is FrameworkElement contentGrid)
+        {
+            SetElementBackground(contentGrid, contentBrush);
+        }
+        if (FindVisualDescendantByName(RootNavigationView, "ContentRoot") is FrameworkElement contentRoot)
+        {
+            SetElementBackground(contentRoot, contentBrush);
+        }
+
+        // Also update the active page's RequestedTheme and direct ScrollViewer transparent backing.
+        if (ContentFrame.Content is FrameworkElement page)
+        {
+            page.RequestedTheme = reqTheme;
+            if (page is Page p)
+            {
+                p.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+                if (p.Content is FrameworkElement pc)
+                {
+                    SetElementBackground(pc, new SolidColorBrush(Microsoft.UI.Colors.Transparent));
+                }
+            }
+        }
+    }
+
+    private static void SetElementBackground(FrameworkElement el, Brush brush)
+    {
+        if (el is Panel panel) panel.Background = brush;
+        else if (el is Border border) border.Background = brush;
+        else if (el is Control ctrl) ctrl.Background = brush;
+    }
+
+    private static DependencyObject? FindVisualDescendantByName(DependencyObject root, string targetName)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement fe && fe.Name == targetName)
+            {
+                return child;
+            }
+            var found = FindVisualDescendantByName(child, targetName);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+        return null;
     }
 
     private void UpdateTitleBarIslandPill(bool visible)
@@ -462,6 +575,15 @@ public sealed partial class MainWindow : Window
     private async void OnNavigated(object? sender, string pageTag)
     {
         SelectNavItem(pageTag);
+        if (ContentFrame.Content is FrameworkElement page)
+        {
+            var isLight = _services.AppearanceService.CurrentThemeMode == AppThemeMode.Light;
+            page.RequestedTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
+            if (page is Page p)
+            {
+                p.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            }
+        }
         var settings = await _services.SettingsStore.LoadAsync();
         _ = AccessibilityAuditHelper.ApplyAndAuditTree(RootShellGrid, settings.Accessibility);
     }

@@ -26,6 +26,7 @@ public sealed partial class DynamicIslandPage : Page
     private async void OnPageLoaded(object sender, RoutedEventArgs e)
     {
         App.Services.DynamicIslandService.VisibilityChanged += OnLiveVisibilityChanged;
+        App.Services.AppearanceService.IslandStyleApplied += OnIslandStyleApplied;
         if (App.Services.DesktopShell is not null)
         {
             App.Services.DesktopShell.ModuleVisibilityChanged += OnModuleVisibilityChanged;
@@ -36,10 +37,31 @@ public sealed partial class DynamicIslandPage : Page
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
         App.Services.DynamicIslandService.VisibilityChanged -= OnLiveVisibilityChanged;
+        App.Services.AppearanceService.IslandStyleApplied -= OnIslandStyleApplied;
         if (App.Services.DesktopShell is not null)
         {
             App.Services.DesktopShell.ModuleVisibilityChanged -= OnModuleVisibilityChanged;
         }
+    }
+
+    private void OnIslandStyleApplied(object? sender, string label)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var prev = _isBinding;
+            _isBinding = true;
+            try
+            {
+                var s = AvoraIslandLite.IslandSettings.Load();
+                SelectComboByTagOrContent(DrapeoLookCombo, s.Look.ToString());
+                SelectComboByContent(MinimalThemeCombo, s.Theme.ToString());
+                StatusFooterText.Text = $"Island & Studio Hub synced: {label}.";
+            }
+            finally
+            {
+                _isBinding = prev;
+            }
+        });
     }
 
     private void OnModuleVisibilityChanged(object? sender, EventArgs e)
@@ -958,6 +980,17 @@ public sealed partial class DynamicIslandPage : Page
     {
         if (!IsLoaded || _isBinding) return;
         SaveAndPushLiteTaskbarSettings(CustomTaskbarToggle.IsOn);
+        if (ReferenceEquals(sender, DrapeoLookCombo))
+        {
+            var lookStr = (DrapeoLookCombo.SelectedItem as ComboBoxItem)?.Tag as string
+                          ?? (DrapeoLookCombo.SelectedItem as ComboBoxItem)?.Content as string
+                          ?? "None";
+            var themeStr = (MinimalThemeCombo.SelectedItem as ComboBoxItem)?.Content as string ?? "Obsidian";
+            FloatingShell.ShellThemePalette.InvalidateWindhawkOrbPaletteCache();
+            App.Services.AppearanceService.ApplyIslandLookAndTheme(lookStr, themeStr);
+            App.Services.DesktopShell?.RefreshIslandStyleOnShell();
+            StatusFooterText.Text = $"Applied style across Island & Hub: {App.Services.AppearanceService.ActiveIslandStyleLabel ?? lookStr}.";
+        }
     }
 
     private void MinimalThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -968,7 +1001,12 @@ public sealed partial class DynamicIslandPage : Page
         finally { _isBinding = false; }
         SaveAndPushLiteTaskbarSettings(false);
         if (MinimalThemeCombo.SelectedItem is ComboBoxItem { Content: string mt })
-            StatusFooterText.Text = $"Applied Minimal AvoraIsland theme: {mt}.";
+        {
+            FloatingShell.ShellThemePalette.InvalidateWindhawkOrbPaletteCache();
+            App.Services.AppearanceService.ApplyIslandLookAndTheme("None", mt);
+            App.Services.DesktopShell?.RefreshIslandStyleOnShell();
+            StatusFooterText.Text = $"Applied Minimal theme across Island & Hub: {mt}.";
+        }
     }
 
     private async void PreviewGenie_Click(object sender, RoutedEventArgs e)

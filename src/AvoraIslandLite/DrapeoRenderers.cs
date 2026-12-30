@@ -289,6 +289,30 @@ namespace AvoraIslandLite
                 g.FillPath(fb, fp);
         }
 
+        private static float GetHoverMix(RenderContext ctx, string id)
+        {
+            if (ctx.HoverMix != null && ctx.HoverMix.TryGetValue(id, out float v)) return v;
+            return ctx.HoverId == id ? 1f : 0f;
+        }
+
+        private static Color LiftColor(Color c, float amount)
+        {
+            int d = (int)Math.Round(amount);
+            return Color.FromArgb(c.A,
+                Math.Max(0, Math.Min(255, c.R + d)),
+                Math.Max(0, Math.Min(255, c.G + d)),
+                Math.Max(0, Math.Min(255, c.B + d)));
+        }
+
+        private static RectangleF ApplyInteractiveRect(RectangleF r, float hoverT, bool pressed, float baseShadow, out float effShadow)
+        {
+            float dy = pressed ? 1.5f : (-1.6f * hoverT);
+            float dx = pressed ? Math.Min(1.5f, baseShadow * 0.7f) : 0f;
+            float inset = pressed ? 1.1f : (-0.7f * hoverT);
+            effShadow = pressed ? 0f : (baseShadow + hoverT * 0.8f);
+            return new RectangleF(r.X + dx + inset, r.Y + dy + inset, Math.Max(4f, r.Width - inset * 2f), Math.Max(4f, r.Height - inset * 2f));
+        }
+
         // Signature Drapeo Bento Dashboard tab inside AvoraIsland!
         public static void DrawDashTab(Graphics g, RectangleF b, RenderContext ctx, DrapeoStyleSpec spec)
         {
@@ -318,9 +342,13 @@ namespace AvoraIslandLite
                 float vbW = 70f;
                 float qaW = b.Width - clockW - wxW - vbW - gap * 3f;
 
-                // 1) Styled Clock Card (Drapeo colored hour pill : minute dark pill + DAY/DATE badge)
+                // 1) Styled Clock Card (click opens Calendar tab!)
                 var clkRect = new RectangleF(b.X, b.Y, clockW, r1H);
-                DrawSurfaceCard(g, clkRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                float clkHov = GetHoverMix(ctx, "dash:calendar");
+                bool clkPrs = ctx.PressedId == "dash:calendar";
+                Color clkBorder = clkHov > 0.05f ? Color.FromArgb(Math.Min(255, 110 + (int)(clkHov * 145)), ac2) : border;
+                DrawSurfaceCard(g, clkRect, rad, LiftColor(cardFill, clkHov * (clkPrs ? -6 : 9)), clkBorder, Math.Max(bw, clkHov > 0.05f ? 1.4f : 0f), sh, glassRim, isGlass);
+                ctx.Hits.Add(new HitRegion(clkRect, "dash:calendar"));
                 var now = DateTime.Now;
                 string hrStr = ctx.Settings.Use12Hour ? now.ToString("hh") : now.ToString("HH");
                 var hrBox = new RectangleF(clkRect.X + 10f, clkRect.Y + 12f, 52f, 44f);
@@ -347,9 +375,13 @@ namespace AvoraIslandLite
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString(now.ToString("ddd • MMM dd").ToUpperInvariant(), ctx.FontMicro, db, dtPill, sf);
 
-                // 2) Weather Card (square colored icon tile + temp + city)
+                // 2) Weather Card (click opens Weather tab!)
                 var wxRect = new RectangleF(clkRect.Right + gap, b.Y, wxW, r1H);
-                DrawSurfaceCard(g, wxRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                float wxHov = GetHoverMix(ctx, "dash:weather");
+                bool wxPrs = ctx.PressedId == "dash:weather";
+                Color wxBorder = wxHov > 0.05f ? Color.FromArgb(Math.Min(255, 110 + (int)(wxHov * 145)), ac2) : border;
+                DrawSurfaceCard(g, wxRect, rad, LiftColor(cardFill, wxHov * (wxPrs ? -6 : 9)), wxBorder, Math.Max(bw, wxHov > 0.05f ? 1.4f : 0f), sh, glassRim, isGlass);
+                ctx.Hits.Add(new HitRegion(wxRect, "dash:weather"));
                 var wxTile = new RectangleF(wxRect.X + 10f, wxRect.Y + 12f, 42f, 42f);
                 DrawSurfaceCard(g, wxTile, Math.Min(10f, rad), ac2, border, bw > 1f ? 1.4f : 0f, sh > 0f ? 2f : 0f, false, false);
                 IslandRenderers.DrawWeatherGlyph(g, new RectangleF(wxTile.X + 6f, wxTile.Y + 6f, 30f, 30f), ctx.Weather.Condition, ctx.Phase);
@@ -368,38 +400,68 @@ namespace AvoraIslandLite
                 int vPct = muted ? 0 : (int)Math.Round(vol * 100f);
                 var volBar = new RectangleF(vbRect.X + 6f, vbRect.Y + 10f, 27f, r1H - 20f);
                 var brtBar = new RectangleF(vbRect.Right - 33f, vbRect.Y + 10f, 27f, r1H - 20f);
-                DrawMiniVertBar(g, volBar, vPct, ac1, cardFill, ctx.FontMicro, "dash:vol", false, muted);
-                DrawMiniVertBar(g, brtBar, ctx.LastBrightPct, ac3, cardFill, ctx.FontMicro, "dash:bright", true, false);
+                DrawMiniVertBar(g, volBar, vPct, LiftColor(ac1, GetHoverMix(ctx, "dash:vol") * 22f), cardFill, ctx.FontMicro, "dash:vol", false, muted, GetHoverMix(ctx, "dash:vol") > 0.05f);
+                DrawMiniVertBar(g, brtBar, ctx.LastBrightPct, LiftColor(ac3, GetHoverMix(ctx, "dash:bright") * 22f), cardFill, ctx.FontMicro, "dash:bright", true, false, GetHoverMix(ctx, "dash:bright") > 0.05f);
                 ctx.Hits.Add(new HitRegion(volBar, "dash:vol"));
                 ctx.Hits.Add(new HitRegion(brtBar, "dash:bright"));
 
-                // 4) Quick Actions 2x2 Grid (Real working actions!)
+                // 4) Quick Actions 2x2 Grid (Animated hover/press/feedback!)
                 var qaRect = new RectangleF(vbRect.Right + gap, b.Y, qaW, r1H);
                 DrawSurfaceCard(g, qaRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
-                string[] qaLabels = { "Clean RAM", "Clr Cache", "Focus 25m", "Kinetic" };
+                string focusLabel = ctx.FocusRunning
+                    ? string.Format("■ {0:00}:{1:00}", (int)ctx.FocusRemaining.TotalMinutes, ctx.FocusRemaining.Seconds)
+                    : "Focus 25m";
+                string[] qaLabels = {
+                    "Clean RAM",
+                    "Clr Cache",
+                    focusLabel,
+                    ctx.KineticOpen ? "Close K." : "Kinetic"
+                };
                 string[] qaIds = { "qa:ram", "qa:tmp", "qa:focus", "qa:kinetic" };
-                Color[] qaCols = { ac2, ac3, ac1, ac4 };
+                Color[] qaCols = {
+                    ac2,
+                    ac3,
+                    ctx.FocusRunning ? Color.FromArgb(255, 255, 112, 67) : ac1,
+                    ctx.KineticOpen ? LiftColor(ac4, 28f) : ac4
+                };
                 float qw = (qaRect.Width - 20f) * 0.5f;
                 float qh = (qaRect.Height - 22f) * 0.5f;
                 for (int i = 0; i < 4; i++)
                 {
                     int row = i / 2, col = i % 2;
-                    var qr = new RectangleF(qaRect.X + 7f + col * (qw + 6f), qaRect.Y + 8f + row * (qh + 6f), qw, qh);
-                    DrawSurfaceCard(g, qr, Math.Min(8f, rad), qaCols[i], border, bw > 1f ? 1.4f : 0f, sh > 0f ? 2f : 0f, false, false);
-                    Color fg = IsLight(qaCols[i]) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
+                    string qid = qaIds[i];
+                    var baseQr = new RectangleF(qaRect.X + 7f + col * (qw + 6f), qaRect.Y + 8f + row * (qh + 6f), qw, qh);
+                    float hov = GetHoverMix(ctx, qid);
+                    bool prs = ctx.PressedId == qid;
+                    bool isToast = ctx.QaToastId == qid && ctx.QaToastAlpha > 0.02f;
+                    bool isLive = (qid == "qa:focus" && ctx.FocusRunning) || (qid == "qa:kinetic" && ctx.KineticOpen);
+                    float effSh;
+                    var qr = ApplyInteractiveRect(baseQr, hov, prs, sh > 0f ? 2f : 0f, out effSh);
+                    Color baseCol = qaCols[i];
+                    if (isToast) baseCol = LiftColor(Color.FromArgb(255, 58, 196, 108), ctx.QaToastAlpha * 18f);
+                    else if (prs) baseCol = LiftColor(baseCol, -24f);
+                    else if (hov > 0.01f) baseCol = LiftColor(baseCol, 22f * hov);
+                    Color qBorder = isLive ? Color.FromArgb(235, 255, 255, 255) : (hov > 0.05f ? Color.FromArgb(140 + (int)(hov * 115), 255, 255, 255) : border);
+                    float qBw = (isLive || hov > 0.05f) ? Math.Max(1.6f, bw > 1f ? 1.6f : 1.4f) : (bw > 1f ? 1.4f : 0f);
+                    DrawSurfaceCard(g, qr, Math.Min(8f, rad), baseCol, qBorder, qBw, effSh, false, false);
+                    string drawLabel = isToast && !string.IsNullOrEmpty(ctx.QaToastText) ? ctx.QaToastText : qaLabels[i];
+                    Color fg = IsLight(baseCol) ? Color.FromArgb(255, 16, 18, 22) : Color.White;
                     using (var tb = new SolidBrush(fg))
-                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        g.DrawString(qaLabels[i], ctx.FontMicro, tb, qr, sf);
-                    ctx.Hits.Add(new HitRegion(qr, qaIds[i]));
+                    using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        g.DrawString(drawLabel, ctx.FontMicro, tb, qr, sf);
+                    ctx.Hits.Add(new HitRegion(baseQr, qid));
                 }
 
-                // Row 2 (Remaining height ~100): Mini Media Card + Look Visualizer | System Meters (CPU/RAM/DISK)
+                // Row 2 (Remaining height ~100): Mini Media Card + Transport Controls + Look Visualizer | System Meters (CPU/RAM/DISK)
                 float r2Y = b.Y + r1H + gap;
                 float r2H = b.Bottom - r2Y;
                 float mediaW = b.Width - 178f - gap;
 
                 var mRect = new RectangleF(b.X, r2Y, mediaW, r2H);
-                DrawSurfaceCard(g, mRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                float mHov = GetHoverMix(ctx, "dash:media");
+                Color mBorder = mHov > 0.05f ? Color.FromArgb(Math.Min(255, 110 + (int)(mHov * 145)), ac1) : border;
+                DrawSurfaceCard(g, mRect, rad, LiftColor(cardFill, mHov * 7f), mBorder, Math.Max(bw, mHov > 0.05f ? 1.4f : 0f), sh, glassRim, isGlass);
+                ctx.Hits.Add(new HitRegion(mRect, "dash:media"));
                 var art = new RectangleF(mRect.X + 10f, mRect.Y + 11f, r2H - 22f, r2H - 22f);
                 DrawSurfaceCard(g, art, spec != null && spec.Look == DrapeoLook.Material ? 20f : Math.Min(10f, rad), ac1, border, bw > 1f ? 1.5f : 0f, 0f, false, false);
                 using (var mf = new SolidBrush(IsLight(ac1) ? Color.FromArgb(255, 18, 20, 24) : Color.White))
@@ -417,17 +479,51 @@ namespace AvoraIslandLite
                 DrapeoLook effLook = (spec != null && spec.Look != DrapeoLook.None) ? spec.Look : DrapeoLook.Matte;
                 DrawLookVisualizer(g, new RectangleF(mx, mRect.Y + 46f, mw, 22f), pct, ctx.Phase, effLook, ac1, pal.TextMuted);
 
-                // Mini Play/Prev/Next + Kinetic launch button
-                var kBtn = new RectangleF(mRect.Right - 64f, mRect.Bottom - 26f, 52f, 18f);
-                DrawSurfaceCard(g, kBtn, 8f, Color.FromArgb(40, ac2), ac2, 1f, 0f, false, false);
-                using (var kb = new SolidBrush(ac2))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    g.DrawString("Kinetic", ctx.FontMicro, kb, kBtn, sf);
-                ctx.Hits.Add(new HitRegion(kBtn, "qa:kinetic"));
+                // Mini Transport Controls (Prev / Play-Pause / Next) + Kinetic pill
+                string[] trIds = { "media:prev", "media:play", "media:next" };
+                string[] trIcons = { "‹", playing && ctx.AudioPeak > 0.015f ? "❚❚" : "▶", "›" };
+                float tx = mx;
+                float ty = mRect.Bottom - 27f;
+                for (int i = 0; i < 3; i++)
+                {
+                    float tw = i == 1 ? 28f : 22f;
+                    var baseTr = new RectangleF(tx, ty, tw, 19f);
+                    float tHov = GetHoverMix(ctx, trIds[i]);
+                    bool tPrs = ctx.PressedId == trIds[i];
+                    bool tFlash = ctx.QaToastId == trIds[i] && ctx.QaToastAlpha > 0.05f;
+                    float effTSh;
+                    var tr = ApplyInteractiveRect(baseTr, tHov, tPrs, 0f, out effTSh);
+                    Color tBg = tFlash ? ac1 : (i == 1 ? Color.FromArgb(Math.Min(255, 65 + (int)(tHov * 75)), ac1) : Color.FromArgb(Math.Min(255, 36 + (int)(tHov * 58)), 255, 255, 255));
+                    Color tBd = tHov > 0.05f ? ac1 : Color.FromArgb(65, pal.TextMuted);
+                    DrawSurfaceCard(g, tr, Math.Min(7f, rad), tBg, tBd, 1f, 0f, false, false);
+                    Color tFg = tFlash && IsLight(ac1) ? Color.FromArgb(255, 16, 18, 22) : pal.TextPrimary;
+                    using (var tf = new SolidBrush(tFg))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        g.DrawString(trIcons[i], ctx.FontMicro, tf, tr, sf);
+                    ctx.Hits.Add(new HitRegion(baseTr, trIds[i]));
+                    tx += tw + 5f;
+                }
 
-                // System Meters Card (Drapeo CPU / RAM / DISK badges!)
+                var baseKBtn = new RectangleF(mRect.Right - 68f, mRect.Bottom - 27f, 56f, 19f);
+                float kHov = GetHoverMix(ctx, "qa:kinetic2");
+                bool kPrs = ctx.PressedId == "qa:kinetic2";
+                float effKSh;
+                var kBtn = ApplyInteractiveRect(baseKBtn, kHov, kPrs, 0f, out effKSh);
+                Color kBg = ctx.KineticOpen ? ac2 : Color.FromArgb(Math.Min(255, 42 + (int)(kHov * 80)), ac2);
+                DrawSurfaceCard(g, kBtn, Math.Min(8f, rad), kBg, ac2, kHov > 0.05f ? 1.5f : 1f, 0f, false, false);
+                Color kFg = ctx.KineticOpen ? (IsLight(ac2) ? Color.FromArgb(255, 16, 18, 22) : Color.White) : ac2;
+                using (var kb = new SolidBrush(kFg))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(ctx.KineticOpen ? "Close" : "Kinetic", ctx.FontMicro, kb, kBtn, sf);
+                ctx.Hits.Add(new HitRegion(baseKBtn, "qa:kinetic2"));
+
+                // System Meters Card (click opens Vitals tab!)
                 var sysRect = new RectangleF(mRect.Right + gap, r2Y, b.Width - mediaW - gap, r2H);
-                DrawSurfaceCard(g, sysRect, rad, cardFill, border, bw, sh, glassRim, isGlass);
+                float sysHov = GetHoverMix(ctx, "dash:vitals");
+                bool sysPrs = ctx.PressedId == "dash:vitals";
+                Color sysBorder = sysHov > 0.05f ? Color.FromArgb(Math.Min(255, 110 + (int)(sysHov * 145)), ac4) : border;
+                DrawSurfaceCard(g, sysRect, rad, LiftColor(cardFill, sysHov * (sysPrs ? -6 : 9)), sysBorder, Math.Max(bw, sysHov > 0.05f ? 1.4f : 0f), sh, glassRim, isGlass);
+                ctx.Hits.Add(new HitRegion(sysRect, "dash:vitals"));
                 string[] mlbl = { "CPU", "RAM", "DISK" };
                 float[] mval = { ctx.Telemetry.CpuPercent / 100f, ctx.Telemetry.RamPercent / 100f, 0.72f };
                 string[] mtxt = { ctx.Telemetry.CpuPercent + "%", ctx.Telemetry.RamPercent + "%", ((int)ctx.Telemetry.DiskFreeGb) + "G" };
@@ -451,11 +547,11 @@ namespace AvoraIslandLite
             finally { if (ownsNumFont) numFont.Dispose(); }
         }
 
-        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color cardBg, Font f, string id, bool isBrightness, bool isMuted)
+        private static void DrawMiniVertBar(Graphics g, RectangleF r, int pct, Color fill, Color cardBg, Font f, string id, bool isBrightness, bool isMuted, bool hovered = false)
         {
             bool lightCard = IsLight(cardBg);
             using (var tp = IslandRenderers.RoundedPath(r, 8f))
-            using (var tb = new SolidBrush(lightCard ? Color.FromArgb(26, 15, 23, 42) : Color.FromArgb(42, 255, 255, 255)))
+            using (var tb = new SolidBrush(lightCard ? Color.FromArgb(hovered ? 42 : 26, 15, 23, 42) : Color.FromArgb(hovered ? 64 : 42, 255, 255, 255)))
                 g.FillPath(tb, tp);
             int clamped = Math.Max(0, Math.Min(100, pct));
             float h = Math.Max(20f, r.Height * (clamped / 100f));
@@ -463,6 +559,12 @@ namespace AvoraIslandLite
             using (var fp = IslandRenderers.RoundedPath(fr, 8f))
             using (var fb = new SolidBrush(fill))
                 g.FillPath(fb, fp);
+            if (hovered)
+            {
+                using (var tp = IslandRenderers.RoundedPath(r, 8f))
+                using (var hp = new Pen(Color.FromArgb(190, 255, 255, 255), 1.3f))
+                    g.DrawPath(hp, tp);
+            }
 
             // Subtle top icon (volume speaker vs brightness sun) so both bars are instantly identifiable
             float icx = r.X + r.Width * 0.5f;

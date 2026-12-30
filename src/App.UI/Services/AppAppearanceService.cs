@@ -14,11 +14,18 @@ public sealed class AppAppearanceService : IAppAppearanceService
     private Window? _window;
     private FrameworkElement? _rootElement;
     private ShellStylePreset _currentPreset = ShellStylePreset.Nothing;
+    private AvoraIslandLite.DrapeoLook? _activeIslandLook;
+    private AvoraIslandLite.IslandThemeId? _activeIslandTheme;
+    private HubToneSet? _activeDarkTone;
+    private HubToneSet? _activeLightTone;
+    private bool _backdropInitialized;
 
     public AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.Dark;
     public AppBackdropKind CurrentBackdrop { get; private set; } = AppBackdropKind.Mica;
     public bool IsMicaSupported => MicaController.IsSupported();
     public bool IsAcrylicSupported => DesktopAcrylicController.IsSupported();
+    public string? ActiveIslandStyleLabel { get; private set; }
+    public event EventHandler<string>? IslandStyleApplied;
 
     public void AttachWindow(Window window, FrameworkElement rootElement)
     {
@@ -29,6 +36,7 @@ public sealed class AppAppearanceService : IAppAppearanceService
 
     public void ApplyAppearance(AppThemeMode themeMode, AppBackdropKind backdrop)
     {
+        var previousBackdrop = CurrentBackdrop;
         CurrentThemeMode = themeMode;
         CurrentBackdrop = backdrop;
 
@@ -42,8 +50,9 @@ public sealed class AppAppearanceService : IAppAppearanceService
             };
         }
 
-        if (_window is not null)
+        if (_window is not null && (!_backdropInitialized || previousBackdrop != backdrop))
         {
+            _backdropInitialized = true;
             _window.SystemBackdrop = backdrop switch
             {
                 AppBackdropKind.Mica when IsMicaSupported => new MicaBackdrop { Kind = MicaKind.Base },
@@ -56,7 +65,19 @@ public sealed class AppAppearanceService : IAppAppearanceService
         }
 
         // Re-sync global Fluent & DesignTokens brushes with the new Light/Dark theme mode.
-        ApplyStyleTokens(_currentPreset);
+        if (_activeIslandLook.HasValue && _activeIslandTheme.HasValue)
+        {
+            ApplyIslandLookAndThemeCore(_activeIslandLook.Value, _activeIslandTheme.Value, themeMode switch
+            {
+                AppThemeMode.Light => true,
+                AppThemeMode.Dark => false,
+                _ => null
+            }, raiseEvent: false);
+        }
+        else
+        {
+            ApplyStyleTokens(_currentPreset);
+        }
     }
 
     private sealed record HubToneSet(
@@ -86,62 +107,335 @@ public sealed class AppAppearanceService : IAppAppearanceService
     public void ApplyStyleTokens(ShellStylePreset preset)
     {
         _currentPreset = preset;
+        _activeIslandLook = null;
+        _activeIslandTheme = null;
+        var darkTone = ResolveToneSet(preset, isLight: false);
+        var lightTone = ResolveToneSet(preset, isLight: true);
+        ApplyToneSets(darkTone, lightTone);
+    }
+
+    public void ApplyIslandLookAndTheme(string lookName, string themeName, bool? overrideLightMode = null)
+    {
+        var look = Enum.TryParse<AvoraIslandLite.DrapeoLook>(lookName, ignoreCase: true, out var parsedLook)
+            ? parsedLook
+            : AvoraIslandLite.DrapeoLook.None;
+        var theme = Enum.TryParse<AvoraIslandLite.IslandThemeId>(themeName, ignoreCase: true, out var parsedTheme)
+            ? parsedTheme
+            : AvoraIslandLite.IslandThemeId.Obsidian;
+
+        ApplyIslandLookAndThemeCore(look, theme, overrideLightMode, raiseEvent: true);
+    }
+
+    private void ApplyIslandLookAndThemeCore(
+        AvoraIslandLite.DrapeoLook look,
+        AvoraIslandLite.IslandThemeId theme,
+        bool? overrideLightMode,
+        bool raiseEvent)
+    {
+        _activeIslandLook = look;
+        _activeIslandTheme = theme;
+        _currentPreset = MapLookToPreset(look);
+
+        var drapeoSpec = AvoraIslandLite.DrapeoStyleSpec.Get(look);
+        var minimalPal = AvoraIslandLite.ThemePalette.Get(theme);
+
+        var isLight = overrideLightMode ?? (drapeoSpec is null && minimalPal.IsLight);
+        var nextMode = isLight ? AppThemeMode.Light : AppThemeMode.Dark;
+        var nextBackdrop = look switch
+        {
+            AvoraIslandLite.DrapeoLook.LiquidGlass => AppBackdropKind.Acrylic,
+            AvoraIslandLite.DrapeoLook.Windows11 => AppBackdropKind.Mica,
+            _ => AppBackdropKind.Solid
+        };
+
+        var previousBackdrop = CurrentBackdrop;
+        CurrentThemeMode = nextMode;
+        CurrentBackdrop = nextBackdrop;
+
+        if (_rootElement is not null)
+        {
+            _rootElement.RequestedTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
+        }
+
+        if (_window is not null && (!_backdropInitialized || previousBackdrop != nextBackdrop))
+        {
+            _backdropInitialized = true;
+            _window.SystemBackdrop = nextBackdrop switch
+            {
+                AppBackdropKind.Mica when IsMicaSupported => new MicaBackdrop { Kind = MicaKind.Base },
+                AppBackdropKind.MicaAlt when IsMicaSupported => new MicaBackdrop { Kind = MicaKind.BaseAlt },
+                AppBackdropKind.Acrylic when IsAcrylicSupported => new DesktopAcrylicBackdrop(),
+                _ => null
+            };
+        }
+
+        HubToneSet darkTone;
+        HubToneSet lightTone;
+        string label;
+        if (drapeoSpec is not null)
+        {
+            darkTone = BuildToneFromDrapeo(drapeoSpec);
+            lightTone = ResolveToneSet(_currentPreset, isLight: true);
+            label = drapeoSpec.Name;
+        }
+        else if (minimalPal.IsLight)
+        {
+            darkTone = ResolveToneSet(ShellStylePreset.Nothing, isLight: false);
+            lightTone = BuildToneFromMinimal(minimalPal);
+            label = minimalPal.Name;
+        }
+        else
+        {
+            darkTone = BuildToneFromMinimal(minimalPal);
+            lightTone = ResolveToneSet(ShellStylePreset.Nothing, isLight: true);
+            label = minimalPal.Name;
+        }
+
+        ActiveIslandStyleLabel = label;
+        ApplyToneSets(darkTone, lightTone);
+
+        if (raiseEvent)
+        {
+            IslandStyleApplied?.Invoke(this, label);
+        }
+    }
+
+    private void ApplyToneSets(HubToneSet darkTone, HubToneSet lightTone)
+    {
+        _activeDarkTone = darkTone;
+        _activeLightTone = lightTone;
+
         var resources = Application.Current?.Resources;
         if (resources is null)
         {
             return;
         }
 
-        var darkTone = ResolveToneSet(preset, isLight: false);
-        var lightTone = ResolveToneSet(preset, isLight: true);
+        var isLightNow = IsEffectivelyLight();
+        var activeTone = isLightNow ? lightTone : darkTone;
+        var activeAccent = activeTone.Accent;
+        var activeBtnBg = activeTone.PrimaryBtnBg;
+        var activeBtnFg = activeTone.PrimaryBtnFg;
+        var contentBg = _window?.SystemBackdrop is null ? activeTone.RootFallback : Colors.Transparent;
+        var knobOn = ColorLuminance(activeAccent) > 0.56 ? Color.FromArgb(255, 16, 18, 20) : Colors.White;
 
-        var isLightNow = CurrentThemeMode == AppThemeMode.Light ||
-                         (CurrentThemeMode == AppThemeMode.System && _rootElement?.ActualTheme == ElementTheme.Light);
-        var activeAccent = isLightNow ? lightTone.Accent : darkTone.Accent;
-        var activeBtnBg = isLightNow ? lightTone.PrimaryBtnBg : darkTone.PrimaryBtnBg;
-        var activeBtnFg = isLightNow ? lightTone.PrimaryBtnFg : darkTone.PrimaryBtnFg;
-
-        // 1. Update global Fluent control accent brushes
+        // 1. Update global Fluent control accent & shell chrome brushes
         resources["SystemAccentColor"] = activeAccent;
-        SetSolidBrush(resources, "AccentFillColorDefaultBrush", activeAccent);
-        SetSolidBrush(resources, "AccentFillColorSecondaryBrush", Blend(activeAccent, Colors.White, 0.14));
-        SetSolidBrush(resources, "AccentFillColorTertiaryBrush", Blend(activeAccent, Colors.Black, 0.18));
-        SetSolidBrush(resources, "AccentButtonBackground", activeBtnBg);
-        SetSolidBrush(resources, "AccentButtonBackgroundPointerOver", isLightNow ? lightTone.PrimaryBtnHover : darkTone.PrimaryBtnHover);
-        SetSolidBrush(resources, "AccentButtonBackgroundPressed", Blend(activeBtnBg, activeBtnFg, 0.14));
-        SetSolidBrush(resources, "AccentButtonForeground", activeBtnFg);
-        SetSolidBrush(resources, "AccentButtonForegroundPointerOver", activeBtnFg);
-        SetSolidBrush(resources, "AccentButtonForegroundPressed", activeBtnFg);
-        SetSolidBrush(resources, "ToggleSwitchFillOn", activeAccent);
-        SetSolidBrush(resources, "ToggleSwitchFillOnPointerOver", Blend(activeAccent, Colors.White, 0.12));
-        SetSolidBrush(resources, "ToggleSwitchFillOnPressed", Blend(activeAccent, Colors.Black, 0.15));
-        SetSolidBrush(resources, "ToggleSwitchKnobFillOn", ColorLuminance(activeAccent) > 0.56 ? Color.FromArgb(255, 16, 18, 20) : Colors.White);
-        SetSolidBrush(resources, "SliderTrackValueFill", activeAccent);
-        SetSolidBrush(resources, "SliderTrackValueFillPointerOver", Blend(activeAccent, Colors.White, 0.12));
-        SetSolidBrush(resources, "SliderThumbBackground", activeBtnBg);
-        SetSolidBrush(resources, "SliderThumbBackgroundPointerOver", Colors.White);
-        SetSolidBrush(resources, "NavigationViewSelectionIndicatorForeground", activeAccent);
-        SetSolidBrush(resources, "NavigationViewDefaultPaneBackground", isLightNow ? lightTone.SurfacePrimary : darkTone.SurfacePrimary);
-        SetSolidBrush(resources, "NavigationViewExpandedPaneBackground", isLightNow ? lightTone.SurfacePrimary : darkTone.SurfacePrimary);
-        SetSolidBrush(resources, "NavigationViewTopPaneBackground", isLightNow ? lightTone.SurfacePrimary : darkTone.SurfacePrimary);
+        SetOrCreateSolidBrush(resources, "AccentFillColorDefaultBrush", activeAccent);
+        SetOrCreateSolidBrush(resources, "AccentFillColorSecondaryBrush", Blend(activeAccent, Colors.White, 0.14));
+        SetOrCreateSolidBrush(resources, "AccentFillColorTertiaryBrush", Blend(activeAccent, Colors.Black, 0.18));
+        SetOrCreateSolidBrush(resources, "AccentButtonBackground", activeBtnBg);
+        SetOrCreateSolidBrush(resources, "AccentButtonBackgroundPointerOver", activeTone.PrimaryBtnHover);
+        SetOrCreateSolidBrush(resources, "AccentButtonBackgroundPressed", Blend(activeBtnBg, activeBtnFg, 0.14));
+        SetOrCreateSolidBrush(resources, "AccentButtonForeground", activeBtnFg);
+        SetOrCreateSolidBrush(resources, "AccentButtonForegroundPointerOver", activeBtnFg);
+        SetOrCreateSolidBrush(resources, "AccentButtonForegroundPressed", activeBtnFg);
+        SetOrCreateSolidBrush(resources, "ToggleSwitchFillOn", activeAccent);
+        SetOrCreateSolidBrush(resources, "ToggleSwitchFillOnPointerOver", Blend(activeAccent, Colors.White, 0.12));
+        SetOrCreateSolidBrush(resources, "ToggleSwitchFillOnPressed", Blend(activeAccent, Colors.Black, 0.15));
+        SetOrCreateSolidBrush(resources, "ToggleSwitchKnobFillOn", knobOn);
+        SetOrCreateSolidBrush(resources, "SliderTrackValueFill", activeAccent);
+        SetOrCreateSolidBrush(resources, "SliderTrackValueFillPointerOver", Blend(activeAccent, Colors.White, 0.12));
+        SetOrCreateSolidBrush(resources, "SliderThumbBackground", activeBtnBg);
+        SetOrCreateSolidBrush(resources, "SliderThumbBackgroundPointerOver", Colors.White);
+        SetOrCreateSolidBrush(resources, "HyperlinkButtonForeground", activeAccent);
+        SetOrCreateSolidBrush(resources, "NavigationViewSelectionIndicatorForeground", activeAccent);
+        SetOrCreateSolidBrush(resources, "NavigationViewDefaultPaneBackground", activeTone.SurfacePrimary);
+        SetOrCreateSolidBrush(resources, "NavigationViewExpandedPaneBackground", activeTone.SurfacePrimary);
+        SetOrCreateSolidBrush(resources, "NavigationViewTopPaneBackground", activeTone.SurfacePrimary);
+        SetOrCreateSolidBrush(resources, "ApplicationPageBackgroundThemeBrush", contentBg);
+        SetOrCreateSolidBrush(resources, "NavigationViewContentBackground", contentBg);
+        SetOrCreateSolidBrush(resources, "NavigationViewItemBackgroundSelected", activeTone.AccentSubtle);
+        SetOrCreateSolidBrush(resources, "NavigationViewItemBackgroundSelectedPointerOver", WithAlpha(activeAccent, (byte)(isLightNow ? 42 : 52)));
+        SetOrCreateSolidBrush(resources, "NavigationViewItemBackgroundSelectedPressed", WithAlpha(activeAccent, (byte)(isLightNow ? 32 : 40)));
 
-        // 2. Update Dark & Light DesignTokens ThemeDictionaries dynamically
+        // 2. Update Dark & Light DesignTokens (and XamlControlsResources NavigationView chrome) ThemeDictionaries
         foreach (var dict in resources.MergedDictionaries)
         {
             if (dict.ThemeDictionaries.TryGetValue("Dark", out var darkObj) && darkObj is ResourceDictionary dark)
             {
-                ApplyToneSet(dark, darkTone);
+                if (dark.ContainsKey("StudioSurfacePrimaryBrush"))
+                {
+                    ApplyToneSet(dark, darkTone);
+                }
+                UpdateNavChromeIfPresent(dark, darkTone, _window?.SystemBackdrop is null ? darkTone.RootFallback : Colors.Transparent);
             }
 
             if (dict.ThemeDictionaries.TryGetValue("Light", out var lightObj) && lightObj is ResourceDictionary light)
             {
-                ApplyToneSet(light, lightTone);
+                if (light.ContainsKey("StudioSurfacePrimaryBrush"))
+                {
+                    ApplyToneSet(light, lightTone);
+                }
+                UpdateNavChromeIfPresent(light, lightTone, _window?.SystemBackdrop is null ? lightTone.RootFallback : Colors.Transparent);
             }
         }
 
         UpdatePanelFallback();
+        if (_window is MainWindow mw)
+        {
+            var rootBg = _window.SystemBackdrop is null ? activeTone.RootFallback : Colors.Transparent;
+            var paneBg = _window.SystemBackdrop is null
+                ? activeTone.SurfacePrimary
+                : WithAlpha(activeTone.SurfacePrimary, activeTone.SurfacePrimary.A);
+            mw.ApplyShellChrome(rootBg, paneBg, contentBg, activeTone.Divider, isLightNow);
+        }
         SyncTitleBarColors();
     }
+
+    private static void UpdateNavChromeIfPresent(ResourceDictionary dict, HubToneSet tone, Color contentBg)
+    {
+        TryMutateBrush(dict, "NavigationViewDefaultPaneBackground", tone.SurfacePrimary);
+        TryMutateBrush(dict, "NavigationViewExpandedPaneBackground", tone.SurfacePrimary);
+        TryMutateBrush(dict, "NavigationViewTopPaneBackground", tone.SurfacePrimary);
+        TryMutateBrush(dict, "NavigationViewContentBackground", contentBg);
+        TryMutateBrush(dict, "NavigationViewSelectionIndicatorForeground", tone.Accent);
+        TryMutateBrush(dict, "NavigationViewItemBackgroundSelected", tone.AccentSubtle);
+    }
+
+    private static ShellStylePreset MapLookToPreset(AvoraIslandLite.DrapeoLook look) => look switch
+    {
+        AvoraIslandLite.DrapeoLook.Material => ShellStylePreset.Material,
+        AvoraIslandLite.DrapeoLook.Arcade => ShellStylePreset.Arcade,
+        AvoraIslandLite.DrapeoLook.Windows11 => ShellStylePreset.Windows11,
+        AvoraIslandLite.DrapeoLook.Neo => ShellStylePreset.Neo,
+        AvoraIslandLite.DrapeoLook.Monochrome => ShellStylePreset.Nothing,
+        AvoraIslandLite.DrapeoLook.Matte => ShellStylePreset.Matte,
+        AvoraIslandLite.DrapeoLook.LiquidGlass => ShellStylePreset.Glass,
+        AvoraIslandLite.DrapeoLook.Minecraft => ShellStylePreset.Minecraft,
+        _ => ShellStylePreset.Nothing
+    };
+
+    private static HubToneSet BuildToneFromDrapeo(AvoraIslandLite.DrapeoStyleSpec spec)
+    {
+        var outer = ToWinUiColor(spec.OuterBg);
+        var card = ToWinUiColor(spec.CardBg);
+        var border = ToWinUiColor(spec.Border);
+        var accent = ToWinUiColor(spec.Accent);
+        var accent2 = ToWinUiColor(spec.Accent2);
+        var accent3 = ToWinUiColor(spec.Accent3);
+        var textPrimary = ToWinUiColor(spec.TextPrimary);
+        var textSecondary = ToWinUiColor(spec.TextSecondary);
+        var textMuted = ToWinUiColor(spec.TextMuted);
+
+        if (spec.GlassRim)
+        {
+            // Liquid Glass: translucent frosted shell matching the Island's Acrylic glass pill.
+            var glassAccent = accent2;
+            return new HubToneSet(
+                RootFallback: Blend(outer, Colors.Black, 0.25),
+                SurfacePrimary: WithAlpha(outer, 134),
+                SurfaceElevated: WithAlpha(card, 146),
+                SurfaceSubtle: WithAlpha(Colors.White, 28),
+                CardBorder: WithAlpha(Colors.White, 128),
+                CardBorderHover: WithAlpha(Colors.White, 218),
+                Divider: WithAlpha(Colors.White, 68),
+                TextPrimary: textPrimary,
+                TextSecondary: textSecondary,
+                TextMuted: textMuted,
+                Accent: glassAccent,
+                AccentSubtle: WithAlpha(glassAccent, 68),
+                PrimaryBtnBg: WithAlpha(Colors.White, 240),
+                PrimaryBtnFg: Blend(outer, Colors.Black, 0.35),
+                PrimaryBtnHover: Colors.White,
+                SuccessDot: ToWinUiColor(spec.Accent4),
+                BadgeOfficialBg: WithAlpha(ToWinUiColor(spec.Accent4), 56),
+                BadgeOfficialFg: textPrimary,
+                BadgeRegistryBg: WithAlpha(glassAccent, 64),
+                BadgeRegistryFg: textPrimary,
+                BadgeSimulatedBg: WithAlpha(accent3, 48),
+                BadgeSimulatedFg: textPrimary);
+        }
+
+        var canvas = Blend(outer, Colors.Black, spec.ShadowOffset > 0f ? 0.28 : 0.22);
+        var strongBorder = spec.BorderWidth >= 1.5f;
+        var cardBorder = strongBorder ? border : WithAlpha(border, 235);
+        var cardBorderHover = strongBorder ? WithAlpha(accent, 230) : Blend(border, accent, 0.55);
+        var divider = strongBorder ? Blend(card, Colors.White, 0.14) : WithAlpha(Blend(border, textPrimary, 0.18), 115);
+        var btnFg = ColorLuminance(accent) > 0.54 ? Blend(outer, Colors.Black, 0.65) : Colors.White;
+
+        return new HubToneSet(
+            RootFallback: canvas,
+            SurfacePrimary: outer,
+            SurfaceElevated: card,
+            SurfaceSubtle: WithAlpha(textPrimary, 18),
+            CardBorder: cardBorder,
+            CardBorderHover: cardBorderHover,
+            Divider: divider,
+            TextPrimary: textPrimary,
+            TextSecondary: textSecondary,
+            TextMuted: textMuted,
+            Accent: accent,
+            AccentSubtle: WithAlpha(accent, 42),
+            PrimaryBtnBg: accent,
+            PrimaryBtnFg: btnFg,
+            PrimaryBtnHover: Blend(accent, Colors.White, 0.16),
+            SuccessDot: spec.Look == AvoraIslandLite.DrapeoLook.Monochrome ? accent : accent2,
+            BadgeOfficialBg: WithAlpha(accent2, 38),
+            BadgeOfficialFg: Blend(accent2, Colors.White, 0.62),
+            BadgeRegistryBg: WithAlpha(accent, 44),
+            BadgeRegistryFg: Blend(accent, Colors.White, 0.68),
+            BadgeSimulatedBg: WithAlpha(accent3, 34),
+            BadgeSimulatedFg: Blend(accent3, Colors.White, 0.68));
+    }
+
+    private static HubToneSet BuildToneFromMinimal(AvoraIslandLite.ThemePalette pal)
+    {
+        var topBg = ToWinUiColor(pal.TopBg);
+        var botBg = ToWinUiColor(pal.BottomBg);
+        var cardBg = ToWinUiColor(pal.CardBg);
+        var accent = ToWinUiColor(pal.Accent);
+        var textPrimary = ToWinUiColor(pal.TextPrimary);
+        var textSecondary = ToWinUiColor(pal.TextSecondary);
+        var textMuted = ToWinUiColor(pal.TextMuted);
+        var isLight = pal.IsLight;
+
+        var border = Blend(cardBg, textPrimary, isLight ? 0.15 : 0.12);
+        var divider = WithAlpha(Blend(topBg, textPrimary, 0.22), (byte)(isLight ? 90 : 75));
+        var btnFg = ColorLuminance(accent) > 0.56 ? Blend(botBg, Colors.Black, 0.72) : Colors.White;
+
+        return new HubToneSet(
+            RootFallback: botBg,
+            SurfacePrimary: topBg,
+            SurfaceElevated: cardBg,
+            SurfaceSubtle: WithAlpha(textPrimary, (byte)(isLight ? 14 : 18)),
+            CardBorder: WithAlpha(border, (byte)(isLight ? 190 : 210)),
+            CardBorderHover: WithAlpha(Blend(border, accent, 0.6), 235),
+            Divider: divider,
+            TextPrimary: textPrimary,
+            TextSecondary: textSecondary,
+            TextMuted: textMuted,
+            Accent: accent,
+            AccentSubtle: WithAlpha(accent, (byte)(isLight ? 30 : 42)),
+            PrimaryBtnBg: accent,
+            PrimaryBtnFg: btnFg,
+            PrimaryBtnHover: isLight ? Blend(accent, Colors.Black, 0.12) : Blend(accent, Colors.White, 0.14),
+            SuccessDot: accent,
+            BadgeOfficialBg: WithAlpha(textPrimary, (byte)(isLight ? 16 : 22)),
+            BadgeOfficialFg: textPrimary,
+            BadgeRegistryBg: WithAlpha(accent, (byte)(isLight ? 30 : 42)),
+            BadgeRegistryFg: isLight ? Blend(accent, Colors.Black, 0.28) : Blend(accent, Colors.White, 0.65),
+            BadgeSimulatedBg: WithAlpha(textSecondary, (byte)(isLight ? 20 : 26)),
+            BadgeSimulatedFg: textSecondary);
+    }
+
+    private bool IsEffectivelyLight() =>
+        CurrentThemeMode == AppThemeMode.Light ||
+        (CurrentThemeMode == AppThemeMode.System && _rootElement?.ActualTheme == ElementTheme.Light);
+
+    private HubToneSet GetActiveTone()
+    {
+        var isLight = IsEffectivelyLight();
+        if (isLight && _activeLightTone is not null) return _activeLightTone;
+        if (!isLight && _activeDarkTone is not null) return _activeDarkTone;
+        return ResolveToneSet(_currentPreset, isLight);
+    }
+
+    private static Color ToWinUiColor(System.Drawing.Color c, byte? alpha = null) =>
+        Color.FromArgb(alpha ?? c.A, c.R, c.G, c.B);
+
+    private static Color WithAlpha(Color c, byte alpha) =>
+        Color.FromArgb(alpha, c.R, c.G, c.B);
 
     private static void ApplyToneSet(ResourceDictionary dict, HubToneSet tone)
     {
@@ -670,6 +964,26 @@ public sealed class AppAppearanceService : IAppAppearanceService
         }
     }
 
+    private static void SetOrCreateSolidBrush(ResourceDictionary dict, string key, Color color)
+    {
+        if (dict.TryGetValue(key, out var value) && value is SolidColorBrush brush)
+        {
+            brush.Color = color;
+        }
+        else
+        {
+            dict[key] = new SolidColorBrush(color);
+        }
+    }
+
+    private static void TryMutateBrush(ResourceDictionary dict, string key, Color color)
+    {
+        if (dict.TryGetValue(key, out var value) && value is SolidColorBrush brush)
+        {
+            brush.Color = color;
+        }
+    }
+
     private void UpdatePanelFallback()
     {
         if (_window is null || _rootElement is not Panel panel)
@@ -679,9 +993,7 @@ public sealed class AppAppearanceService : IAppAppearanceService
 
         if (_window.SystemBackdrop is null)
         {
-            var isLight = CurrentThemeMode == AppThemeMode.Light ||
-                          (CurrentThemeMode == AppThemeMode.System && _rootElement.ActualTheme == ElementTheme.Light);
-            var tone = ResolveToneSet(_currentPreset, isLight);
+            var tone = GetActiveTone();
             panel.Background = new SolidColorBrush(tone.RootFallback);
         }
         else
@@ -698,55 +1010,18 @@ public sealed class AppAppearanceService : IAppAppearanceService
         }
 
         var titleBar = _window.AppWindow.TitleBar;
-        var isDark = _rootElement.ActualTheme == ElementTheme.Dark;
-        var isGlass = _currentPreset == ShellStylePreset.Glass;
+        var tone = GetActiveTone();
 
         titleBar.BackgroundColor = Colors.Transparent;
         titleBar.InactiveBackgroundColor = Colors.Transparent;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
-        if (isGlass)
-        {
-            if (isDark)
-            {
-                titleBar.ButtonForegroundColor = Color.FromArgb(255, 247, 251, 255);
-                titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 255, 255, 255);
-                titleBar.ButtonHoverBackgroundColor = Color.FromArgb(46, 148, 212, 255);
-                titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 200, 234, 255);
-                titleBar.ButtonPressedBackgroundColor = Color.FromArgb(72, 10, 132, 255);
-                titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 152, 184, 218);
-            }
-            else
-            {
-                titleBar.ButtonForegroundColor = Color.FromArgb(255, 13, 22, 34);
-                titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 0, 102, 204);
-                titleBar.ButtonHoverBackgroundColor = Color.FromArgb(52, 190, 224, 255);
-                titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 0, 122, 255);
-                titleBar.ButtonPressedBackgroundColor = Color.FromArgb(64, 0, 122, 255);
-                titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 88, 110, 136);
-            }
-
-            return;
-        }
-
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Color.FromArgb(255, 246, 246, 248);
-            titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 255, 255, 255);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(28, 255, 255, 255);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 255, 255, 255);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(64, 215, 25, 32);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 130, 130, 140);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Color.FromArgb(255, 12, 12, 14);
-            titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 0, 0, 0);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 0, 0, 0);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 215, 25, 32);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(44, 215, 25, 32);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 110, 110, 118);
-        }
+        titleBar.ButtonForegroundColor = tone.TextPrimary;
+        titleBar.ButtonHoverForegroundColor = tone.TextPrimary;
+        titleBar.ButtonHoverBackgroundColor = WithAlpha(tone.TextPrimary, (byte)(IsEffectivelyLight() ? 24 : 30));
+        titleBar.ButtonPressedForegroundColor = tone.TextPrimary;
+        titleBar.ButtonPressedBackgroundColor = tone.AccentSubtle;
+        titleBar.ButtonInactiveForegroundColor = tone.TextMuted;
     }
 }

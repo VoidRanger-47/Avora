@@ -21,6 +21,7 @@ namespace AvoraIslandLite
     {
         public static Action OpenStudioRequested;
         public static Action QuitAllRequested;
+        public static Action<string, string> ThemeChanged;
 
 #if !AVORA_HOSTED
         [STAThread]
@@ -183,6 +184,12 @@ namespace AvoraIslandLite
         private int _lastBrightPct = 70;
         private string _dragSliderId;
         private RectangleF _dragSliderRect;
+        private string _hoverId;
+        private string _pressedId;
+        private readonly Dictionary<string, float> _hoverMix = new Dictionary<string, float>();
+        private string _qaToastId;
+        private string _qaToastText;
+        private float _qaToastAlpha;
         private long _lastBrightWriteQpc;
         private readonly object _brightWriteLock = new object();
         private int _pendingBrightWrite = -1;
@@ -610,36 +617,64 @@ namespace AvoraIslandLite
                             {
                                 _dragSliderId = sid;
                                 _dragSliderRect = sRect;
+                                _pressedId = sid;
                                 Native.SetCapture(hWnd);
                                 ApplySliderAt(sid, sRect, xDip, yDip, false);
                                 return IntPtr.Zero;
+                            }
+                            string hid = FindTopHitId(xDip, yDip);
+                            if (hid != null)
+                            {
+                                _pressedId = hid;
+                                _hoverId = hid;
+                                StartAnim();
+                                RenderFrame();
                             }
                         }
                         return IntPtr.Zero;
                     }
 
                 case Native.WM_MOUSEMOVE:
-                    if (_dragSliderId != null)
                     {
-                        int x = (short)(lParam.ToInt64() & 0xFFFF);
-                        int y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+                        int mx = (short)(lParam.ToInt64() & 0xFFFF);
+                        int my = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
                         float sc = EffScale();
-                        ApplySliderAt(_dragSliderId, _dragSliderRect, x / sc, y / sc, false);
+                        if (_dragSliderId != null)
+                        {
+                            ApplySliderAt(_dragSliderId, _dragSliderRect, mx / sc, my / sc, false);
+                            return IntPtr.Zero;
+                        }
+                        bool changed = false;
+                        if (!_trackingLeave)
+                        {
+                            var tme = new Native.TRACKMOUSEEVENT { cbSize = (uint)Marshal.SizeOf(typeof(Native.TRACKMOUSEEVENT)), dwFlags = Native.TME_LEAVE, hwndTrack = hWnd };
+                            Native.TrackMouseEvent(ref tme);
+                            _trackingLeave = true;
+                            _hovering = true;
+                            changed = true;
+                        }
+                        if (_expanded)
+                        {
+                            string newHover = FindTopHitId(mx / sc, my / sc);
+                            if (newHover != _hoverId)
+                            {
+                                _hoverId = newHover;
+                                if (newHover != null && !_hoverMix.ContainsKey(newHover))
+                                    _hoverMix[newHover] = 0f;
+                                StartAnim();
+                                changed = true;
+                            }
+                        }
+                        if (changed) RenderFrame();
                         return IntPtr.Zero;
                     }
-                    if (!_trackingLeave)
-                    {
-                        var tme = new Native.TRACKMOUSEEVENT { cbSize = (uint)Marshal.SizeOf(typeof(Native.TRACKMOUSEEVENT)), dwFlags = Native.TME_LEAVE, hwndTrack = hWnd };
-                        Native.TrackMouseEvent(ref tme);
-                        _trackingLeave = true;
-                        _hovering = true;
-                        RenderFrame();
-                    }
-                    return IntPtr.Zero;
 
                 case Native.WM_MOUSELEAVE:
                     _trackingLeave = false;
                     _hovering = false;
+                    _hoverId = null;
+                    _pressedId = null;
+                    if (_expanded) StartAnim();
                     RenderFrame();
                     return IntPtr.Zero;
 
@@ -648,6 +683,7 @@ namespace AvoraIslandLite
                         int x = (short)(lParam.ToInt64() & 0xFFFF);
                         int y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
                         float sc = EffScale();
+                        _pressedId = null;
                         if (_dragSliderId != null)
                         {
                             string sid = _dragSliderId;
@@ -663,6 +699,7 @@ namespace AvoraIslandLite
 
                 case Native.WM_CAPTURECHANGED:
                     _dragSliderId = null;
+                    _pressedId = null;
                     return IntPtr.Zero;
 
                 case Native.WM_RBUTTONUP:
@@ -816,6 +853,8 @@ namespace AvoraIslandLite
                     {
                         var fresh = IslandSettings.Load();
                         bool wasPinned = _settings.PinExpanded;
+                        var prevLook = _settings.Look;
+                        var prevTheme = _settings.Theme;
                         _settings.Look = fresh.Look;
                         _settings.Theme = fresh.Theme;
                         _settings.Material = fresh.Material;
@@ -860,6 +899,8 @@ namespace AvoraIslandLite
                         SyncAutoHideTimer();
                         StartAnim();
                         RenderFrame();
+                        if ((prevLook != _settings.Look || prevTheme != _settings.Theme) && Program.ThemeChanged != null)
+                            Program.ThemeChanged(_settings.Look.ToString(), _settings.Theme.ToString());
                         return IntPtr.Zero;
                     }
 
@@ -948,6 +989,24 @@ namespace AvoraIslandLite
             });
         }
 
+        private string FindTopHitId(float xDip, float yDip)
+        {
+            for (int i = _hits.Count - 1; i >= 0; i--)
+            {
+                if (_hits[i].Rect.Contains(xDip, yDip)) return _hits[i].Id;
+            }
+            return null;
+        }
+
+        private void TriggerQaToast(string id, string text)
+        {
+            _qaToastId = id;
+            _qaToastText = text;
+            _qaToastAlpha = 1.0f;
+            StartAnim();
+            RenderFrame();
+        }
+
         private bool FindSliderHit(float xDip, float yDip, out string id, out RectangleF rect)
         {
             for (int i = _hits.Count - 1; i >= 0; i--)
@@ -1016,9 +1075,13 @@ namespace AvoraIslandLite
                     RenderFrame();
                     return;
                 }
-                if (h.Id == "media:prev") { Native.SendMediaKey(Native.VK_MEDIA_PREV_TRACK); _lyrics.TrackStartUtc = DateTime.UtcNow; return; }
-                if (h.Id == "media:play") { Native.SendMediaKey(Native.VK_MEDIA_PLAY_PAUSE); return; }
-                if (h.Id == "media:next") { Native.SendMediaKey(Native.VK_MEDIA_NEXT_TRACK); _lyrics.TrackStartUtc = DateTime.UtcNow; return; }
+                if (h.Id == "dash:calendar") { _tab = IslandTab.Calendar; RenderFrame(); return; }
+                if (h.Id == "dash:weather") { _tab = IslandTab.Weather; KickWeatherAndAqi(); RenderFrame(); return; }
+                if (h.Id == "dash:media") { _tab = IslandTab.Media; RenderFrame(); return; }
+                if (h.Id == "dash:vitals") { _tab = IslandTab.Vitals; _telemetry.Sample(); RenderFrame(); return; }
+                if (h.Id == "media:prev") { Native.SendMediaKey(Native.VK_MEDIA_PREV_TRACK); _lyrics.TrackStartUtc = DateTime.UtcNow; TriggerQaToast("media:prev", ""); return; }
+                if (h.Id == "media:play") { Native.SendMediaKey(Native.VK_MEDIA_PLAY_PAUSE); TriggerQaToast("media:play", ""); return; }
+                if (h.Id == "media:next") { Native.SendMediaKey(Native.VK_MEDIA_NEXT_TRACK); _lyrics.TrackStartUtc = DateTime.UtcNow; TriggerQaToast("media:next", ""); return; }
                 if (h.Id == "media:mute" || h.Id == "media:vol") { CoreAudioHelper.ToggleOutputMute(); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
                 if (h.Id == "bright:down" || h.Id == "bright:up")
                 {
@@ -1032,20 +1095,47 @@ namespace AvoraIslandLite
                 }
                 if (h.Id == "vol:down") { CoreAudioHelper.AdjustOutputVolume(-0.08f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
                 if (h.Id == "vol:up") { CoreAudioHelper.AdjustOutputVolume(0.08f); _lastVolScalar = CoreAudioHelper.GetOutputVolume(out _lastVolMuted); RenderFrame(); return; }
-                if (h.Id == "qa:ram") { Native.TrimMemory(); _telemetry.Sample(); RenderFrame(); return; }
+                if (h.Id == "qa:ram")
+                {
+                    long beforeMb = 0, afterMb = 0;
+                    try { using (var p = Process.GetCurrentProcess()) beforeMb = p.WorkingSet64 / (1024 * 1024); } catch { }
+                    Native.TrimMemory();
+                    _telemetry.Sample();
+                    try { using (var p = Process.GetCurrentProcess()) afterMb = p.WorkingSet64 / (1024 * 1024); } catch { }
+                    long freed = Math.Max(0, beforeMb - afterMb);
+                    TriggerQaToast("qa:ram", freed > 0 ? ("✓ -" + freed + " MB") : "✓ Clean");
+                    return;
+                }
                 if (h.Id == "qa:tmp")
                 {
                     int fc; long bc;
                     LyricsEngine.ClearCache(out fc, out bc);
-                    RenderFrame(); return;
+                    TriggerQaToast("qa:tmp", fc > 0 ? ("✓ -" + fc + " files") : "✓ Clean");
+                    return;
                 }
-                if (h.Id == "qa:focus" || h.Id == "focus:start") { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(25); RenderFrame(); return; }
+                if (h.Id == "qa:focus")
+                {
+                    if (_focusRunning)
+                    {
+                        _focusRunning = false;
+                        TriggerQaToast("qa:focus", "Stopped");
+                    }
+                    else
+                    {
+                        _focusRunning = true;
+                        _focusEndUtc = DateTime.UtcNow.AddMinutes(25);
+                        TriggerQaToast("qa:focus", "✓ 25m ON");
+                    }
+                    return;
+                }
+                if (h.Id == "focus:start") { _focusRunning = true; _focusEndUtc = DateTime.UtcNow.AddMinutes(25); RenderFrame(); return; }
                 if (h.Id == "focus:stop") { _focusRunning = false; RenderFrame(); return; }
-                if (h.Id == "qa:kinetic")
+                if (h.Id == "qa:kinetic" || h.Id == "qa:kinetic2")
                 {
                     var spec = DrapeoStyleSpec.Get(_settings.Look);
                     Color ac = spec != null ? spec.Accent : ThemePalette.Get(_settings.Theme).Accent;
-                    _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, ac, null);
+                    _kinetic.Toggle(_nowPlayingTitle, _nowPlayingSrc, _lyrics, _settings.LyricsOffsetMs, ac, delegate { RequestAsyncRefresh(); });
+                    TriggerQaToast(h.Id, _kinetic.IsOpen ? "✓ Open" : "Closed");
                     return;
                 }
                 if (h.Id == "task:add")
@@ -1189,12 +1279,37 @@ namespace AvoraIslandLite
 
             if (_lastVolToastAlpha > 0f) _lastVolToastAlpha = Math.Max(0f, _lastVolToastAlpha - dt * 0.65f);
             if (_lastBrightToastAlpha > 0f) _lastBrightToastAlpha = Math.Max(0f, _lastBrightToastAlpha - dt * 0.65f);
+            if (_qaToastAlpha > 0f) _qaToastAlpha = Math.Max(0f, _qaToastAlpha - dt * 0.72f);
+
+            bool hoverAnimating = false;
+            if (_hoverMix.Count > 0)
+            {
+                var keys = new List<string>(_hoverMix.Keys);
+                float hStep = Math.Min(1f, dt * 14f);
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    string key = keys[i];
+                    float tgt = (key == _hoverId) ? 1f : 0f;
+                    float cur = _hoverMix[key];
+                    float next = cur + (tgt - cur) * hStep;
+                    if (Math.Abs(tgt - next) < 0.015f)
+                    {
+                        if (tgt <= 0f) _hoverMix.Remove(key);
+                        else _hoverMix[key] = 1f;
+                    }
+                    else
+                    {
+                        _hoverMix[key] = next;
+                        hoverAnimating = true;
+                    }
+                }
+            }
 
             RenderFrame();
 
             bool sizeSettled = Math.Abs(targetW - _curW) < 0.25f && Math.Abs(targetH - _curH) < 0.25f && Math.Abs(_velW) < 0.6f && Math.Abs(_velH) < 0.6f;
             bool audioLive = _settings.ShowSpectrum && _audioPeak > 0.015f;
-            bool activeAnim = audioLive || _lastVolToastAlpha > 0.01f || _lastBrightToastAlpha > 0.01f || _clockPulse > 0.01f || (_settings.ShowTransferRings && _downloads.HasActive);
+            bool activeAnim = audioLive || hoverAnimating || _pressedId != null || _qaToastAlpha > 0.01f || _lastVolToastAlpha > 0.01f || _lastBrightToastAlpha > 0.01f || _clockPulse > 0.01f || (_settings.ShowTransferRings && _downloads.HasActive);
             if (sizeSettled && !activeAnim)
             {
                 _curW = targetW; _curH = targetH; _curR = targetR; _velW = 0f; _velH = 0f; _velR = 0f;
@@ -1518,6 +1633,13 @@ namespace AvoraIslandLite
             _ctx.ClockPulse = _clockPulse;
             _ctx.Tab = _tab;
             _ctx.DrapeoSpec = spec;
+            _ctx.HoverId = _hoverId;
+            _ctx.PressedId = _pressedId;
+            _ctx.HoverMix = _hoverMix;
+            _ctx.QaToastId = _qaToastId;
+            _ctx.QaToastText = _qaToastText;
+            _ctx.QaToastAlpha = _qaToastAlpha;
+            _ctx.KineticOpen = _kinetic != null && _kinetic.IsOpen;
         }
 
         private void ShowContextMenu()
@@ -1697,6 +1819,11 @@ namespace AvoraIslandLite
 
             _settings.Save();
             RenderFrame();
+            if ((cmd >= CMD_LOOK_BASE && cmd < CMD_LOOK_BASE + 9) || (cmd >= CMD_THEME_BASE && cmd < CMD_THEME_BASE + 8))
+            {
+                if (Program.ThemeChanged != null)
+                    Program.ThemeChanged(_settings.Look.ToString(), _settings.Theme.ToString());
+            }
         }
 
         private void SyncAutoHideTimer()

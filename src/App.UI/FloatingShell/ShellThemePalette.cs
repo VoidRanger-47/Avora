@@ -146,6 +146,15 @@ internal static class ShellThemePalette
     private static DateTime _liteSettingsMtimeUtc = DateTime.MinValue;
     private static WindhawkOrbPalette? _liteCachedPalette;
 
+    public static void InvalidateWindhawkOrbPaletteCache()
+    {
+        lock (LiteCacheLock)
+        {
+            _liteCachedPalette = null;
+            _liteSettingsMtimeUtc = DateTime.MinValue;
+        }
+    }
+
     public static DateTime GetLiteSettingsMtimeUtc()
     {
         try

@@ -22,13 +22,22 @@ public sealed partial class HomePage : Page
     private async void OnPageLoaded(object sender, RoutedEventArgs e)
     {
         App.Services.DynamicIslandService.VisibilityChanged += OnIslandVisibilityChanged;
+        App.Services.AppearanceService.IslandStyleApplied += OnIslandStyleApplied;
         await InitializePageAsync();
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
         App.Services.DynamicIslandService.VisibilityChanged -= OnIslandVisibilityChanged;
+        App.Services.AppearanceService.IslandStyleApplied -= OnIslandStyleApplied;
     }
+
+    private void OnIslandStyleApplied(object? sender, string label) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateModeSegmentHighlight();
+            UpdatePreviewBindings();
+        });
 
     private void OnIslandVisibilityChanged(object? sender, bool visible) =>
         DispatcherQueue.TryEnqueue(UpdateIslandButtonLabel);
@@ -74,11 +83,54 @@ public sealed partial class HomePage : Page
 
     private void UpdatePreviewBindings()
     {
-        ActiveThemeTitleText.Text = _viewModel.ActiveTheme.Name;
-        ActiveThemeCategoryText.Text = (_viewModel.ActiveTheme.Category ?? "Look").ToUpperInvariant();
+        var isl = AvoraIslandLite.IslandSettings.Load();
+        var drapeo = AvoraIslandLite.DrapeoStyleSpec.Get(isl.Look);
+        var minPal = AvoraIslandLite.ThemePalette.Get(isl.Theme);
+        var preview = _viewModel.ActiveTheme.Clone();
+
+        static string Hex(System.Drawing.Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+        if (drapeo is not null)
+        {
+            preview.Name = drapeo.Name;
+            preview.Category = "Studio Look";
+            preview.PreferredMode = ThemeModePreference.Dark;
+            preview.Colors.Background = Hex(drapeo.OuterBg);
+            preview.Colors.Surface = Hex(drapeo.OuterBg);
+            preview.Colors.Primary = Hex(drapeo.CardBg);
+            preview.Colors.Secondary = Hex(drapeo.CardBg);
+            preview.Colors.Accent = Hex(drapeo.GlassRim ? drapeo.Accent2 : drapeo.Accent);
+            preview.Colors.Text = Hex(drapeo.TextPrimary);
+            preview.WindowAppearance.BorderColor = Hex(drapeo.Border);
+            preview.WindowAppearance.CornerRadius = (int)Math.Round(drapeo.CardRadius);
+            preview.Wallpaper.PrimaryColor = Hex(drapeo.OuterBg);
+            preview.Wallpaper.SecondaryColor = Hex(drapeo.CardBg);
+            preview.Wallpaper.AccentGlowColor = Hex(drapeo.Accent);
+            ActiveThemeTitleText.Text = drapeo.Name;
+            ActiveThemeCategoryText.Text = "STUDIO LOOK";
+        }
+        else
+        {
+            preview.Name = minPal.Name;
+            preview.Category = minPal.IsLight ? "Minimal Light" : "Minimal";
+            preview.PreferredMode = minPal.IsLight ? ThemeModePreference.Light : ThemeModePreference.Dark;
+            preview.Colors.Background = Hex(minPal.BottomBg);
+            preview.Colors.Surface = Hex(minPal.TopBg);
+            preview.Colors.Primary = Hex(minPal.CardBg);
+            preview.Colors.Secondary = Hex(minPal.CardBg);
+            preview.Colors.Accent = Hex(minPal.Accent);
+            preview.Colors.Text = Hex(minPal.TextPrimary);
+            preview.WindowAppearance.BorderColor = Hex(minPal.CardBg);
+            preview.WindowAppearance.CornerRadius = 12;
+            preview.Wallpaper.PrimaryColor = Hex(minPal.BottomBg);
+            preview.Wallpaper.SecondaryColor = Hex(minPal.TopBg);
+            preview.Wallpaper.AccentGlowColor = Hex(minPal.Accent);
+            ActiveThemeTitleText.Text = minPal.Name;
+            ActiveThemeCategoryText.Text = minPal.IsLight ? "MINIMAL LIGHT" : "MINIMAL";
+        }
 
         HomePreviewControl.ShowCapabilityBadges = false;
-        HomePreviewControl.PreviewTheme = _viewModel.ActiveTheme;
+        HomePreviewControl.PreviewTheme = preview;
         HomePreviewControl.RefreshVisuals();
     }
 
