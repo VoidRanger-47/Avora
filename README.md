@@ -66,7 +66,7 @@ Every Studio Look carries its own corner geometry, typography, accent palette, a
 
 | Fluid Funnel Minimize | Avora Hub (`Arcade`) |
 | :---: | :---: |
-| ![Fluid Funnel Minimize Animation](website/assets/part-genie.jpg) | ![Avora Hub Arcade](website/assets/store-03-avora-hub.jpg) |
+| ![Fluid Funnel Minimize Animation](website/assets/fluid-funnel-v2.jpg) | ![Avora Hub Arcade](website/assets/store-03-avora-hub.jpg) |
 
 | Avora Studio — Home (`Arcade Pop`) | Avora Studio — `Minecraft Daylight` |
 | :---: | :---: |

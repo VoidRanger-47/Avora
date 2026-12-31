@@ -62,22 +62,22 @@
   ];
 
   const taskbars = [
-    { name: 'DockLike', color: '#334155', desc: 'Clean floating dock spacing with crisp icon alignment and subtle border depth.' },
-    { name: 'Translucent', color: '#64748b', desc: 'Light see-through bar that lets your desktop wallpaper softly tint through.' },
-    { name: 'Liquid Glass', color: '#38bdf8', desc: 'Refractive frosted capsule styling with bright specular edge sheen.' },
-    { name: 'Ros\u00E9 Pine', color: '#ebbcba', desc: 'Warm low-contrast dusk tones inspired by the classic Ros\u00E9 Pine palette.' },
-    { name: 'Matter', color: '#0f766e', desc: 'Balanced soft-surface bar designed for minimal distraction across monitors.' },
-    { name: 'macOS', color: '#94a3b8', desc: 'Centered floating dock tray paired with smooth icon hover magnification.' },
-    { name: 'Bubbles', color: '#818cf8', desc: 'Playful individual circular icon capsules with generous spacing.' },
-    { name: 'Pills', color: '#14b8a6', desc: 'Grouped horizontal pill segments keeping pinned apps cleanly organized.' },
-    { name: 'Squircle', color: '#475569', desc: 'Soft continuous-curve rounded squares for modern cohesive geometry.' },
-    { name: 'WinXP', color: '#2563eb', desc: 'Nostalgic cobalt-and-green classic desktop bar reimagined cleanly.' },
-    { name: 'WinVista', color: '#0ea5e9', desc: 'Classic Aero glossy dark tint modernized for crisp HiDPI panels.' },
-    { name: 'CleanSlate', color: '#1e293b', desc: 'Flat minimal slate strip with zero clutter or visual noise.' },
-    { name: 'Plasma', color: '#6366f1', desc: 'Crisp bottom-edge active indicator inspired by KDE Plasma panels.' },
-    { name: 'Frosted Acrylic', color: '#cbd5e1', desc: 'Soft satin translucent panel blending seamlessly with bright wallpapers.' },
-    { name: 'WindowGlass', color: '#7dd3fc', desc: 'Transparent glass tray framed with ultra-fine luminous edges.' },
-    { name: 'Minecraft', color: '#5ea83a', desc: 'Blocky hotbar dock styled with stone bevels and a creeper badge.' }
+    { id: 'docklike', bg: './assets/bg-mica.jpg', name: 'DockLike', color: '#334155', desc: 'Clean floating dock spacing with crisp icon alignment and subtle border depth.' },
+    { id: 'translucent', bg: './assets/bg-aurora.jpg', name: 'Translucent', color: '#64748b', desc: 'Light see-through bar that lets your desktop wallpaper softly tint through.' },
+    { id: 'liquid-glass', bg: './assets/bg-glass.jpg', name: 'Liquid Glass', color: '#38bdf8', desc: 'Refractive frosted capsule styling with bright specular edge sheen.' },
+    { id: 'rose-pine', bg: './assets/bg-silk.jpg', name: 'Ros\u00E9 Pine', color: '#ebbcba', desc: 'Warm low-contrast dusk tones inspired by the classic Ros\u00E9 Pine palette.' },
+    { id: 'matter', bg: './assets/bg-material.jpg', name: 'Matter', color: '#0f766e', desc: 'Balanced soft-surface bar designed for minimal distraction across monitors.' },
+    { id: 'macos', bg: './assets/bg-topo.jpg', name: 'macOS', color: '#94a3b8', desc: 'Centered floating dock tray paired with smooth icon hover magnification.' },
+    { id: 'bubbles', bg: './assets/bg-neo.jpg', name: 'Bubbles', color: '#818cf8', desc: 'Playful individual circular icon capsules with generous spacing.' },
+    { id: 'pills', bg: './assets/bg-arcade.jpg', name: 'Pills', color: '#14b8a6', desc: 'Grouped horizontal pill segments keeping pinned apps cleanly organized.' },
+    { id: 'squircle', bg: './assets/bg-mica.jpg', name: 'Squircle', color: '#475569', desc: 'Soft continuous-curve rounded squares for modern cohesive geometry.' },
+    { id: 'winxp', bg: './assets/bg-amber.jpg', name: 'WinXP', color: '#2563eb', desc: 'Nostalgic cobalt-and-green classic desktop bar reimagined cleanly.' },
+    { id: 'winvista', bg: './assets/bg-glass.jpg', name: 'WinVista', color: '#0ea5e9', desc: 'Classic Aero glossy dark tint modernized for crisp HiDPI panels.' },
+    { id: 'cleanslate', bg: './assets/bg-mono.jpg', name: 'CleanSlate', color: '#1e293b', desc: 'Flat minimal slate strip with zero clutter or visual noise.' },
+    { id: 'plasma', bg: './assets/bg-matte.jpg', name: 'Plasma', color: '#6366f1', desc: 'Crisp bottom-edge active indicator inspired by KDE Plasma panels.' },
+    { id: 'frosted-acrylic', bg: './assets/bg-silk.jpg', name: 'Frosted Acrylic', color: '#cbd5e1', desc: 'Soft satin translucent panel blending seamlessly with bright wallpapers.' },
+    { id: 'windowglass', bg: './assets/bg-aurora.jpg', name: 'WindowGlass', color: '#7dd3fc', desc: 'Transparent glass tray framed with ultra-fine luminous edges.' },
+    { id: 'minecraft', bg: './assets/bg-minecraft.jpg', name: 'Minecraft', color: '#5ea83a', desc: 'Blocky hotbar dock styled with stone bevels and a creeper badge.' }
   ];
 
   const modules = [
@@ -96,7 +96,7 @@
     {
       tag: '03 \u00B7 Window Physics', title: 'Fluid Funnel',
       desc: 'Hardware V-Sync 144Hz+ S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and capture guards.',
-      img: './assets/part-genie.jpg', alt: 'Avora Studio warping smoothly into the floating Liquid Glass dock via Fluid Funnel',
+      img: './assets/fluid-funnel-v2.jpg', alt: 'Avora Studio warping smoothly into the floating Liquid Glass dock via Fluid Funnel',
       meta: ['144Hz+ V-Sync', 'Cross-DPI borderless']
     },
     {
@@ -143,9 +143,12 @@
     }
   ];
 
-  // Utility: crossfade image gently without layout shift
+  // Utility: crossfade image gently without layout shift (cancel prior timer on rapid clicks)
+  const swapTimers = new WeakMap();
   function swapImage(img, src, alt, w, h) {
     if (!img) return;
+    const prev = swapTimers.get(img);
+    if (prev) clearTimeout(prev);
     if (reduced) {
       img.src = src;
       img.alt = alt;
@@ -153,12 +156,14 @@
       return;
     }
     img.style.opacity = '0.25';
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       img.src = src;
       img.alt = alt;
       if (w && h) { img.width = w; img.height = h; }
       img.style.opacity = '1';
-    }, 110);
+      swapTimers.delete(img);
+    }, 90);
+    swapTimers.set(img, timer);
   }
 
   // Utility: keyboard arrow navigation for tablists
@@ -275,6 +280,9 @@
   bindArrowNav(stateBtns, () => stateIdx, setState);
 
   // 03 Taskbar Themes Interactive Strip (all 16 themes)
+  const tbPreview = document.getElementById('tb-preview');
+  const tbPreviewBg = document.getElementById('tb-preview-bg');
+  const tbPreviewLabel = document.getElementById('tb-preview-label');
   const tbChipsWrap = document.getElementById('tb-chips');
   const tbName = document.getElementById('tb-name');
   const tbDesc = document.getElementById('tb-desc');
@@ -285,6 +293,9 @@
   function setTaskbar(i) {
     tbIdx = (i + taskbars.length) % taskbars.length;
     const t = taskbars[tbIdx];
+    if (tbPreview) tbPreview.dataset.tb = t.id;
+    if (tbPreviewBg) tbPreviewBg.src = t.bg;
+    if (tbPreviewLabel) tbPreviewLabel.textContent = `${t.name} \u00B7 Taskbar Preview`;
     if (tbName) tbName.textContent = t.name;
     if (tbDesc) tbDesc.textContent = t.desc;
     if (tbIndex) tbIndex.textContent = `${String(tbIdx + 1).padStart(2, '0')} / ${taskbars.length}`;
