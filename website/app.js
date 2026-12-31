@@ -222,11 +222,96 @@
     spySections.forEach((sec) => spy.observe(sec));
   }
 
-  // Scroll reveal
-  const reveals = document.querySelectorAll('.reveal');
-  if (reduced || !('IntersectionObserver' in window)) {
-    reveals.forEach((el) => el.classList.add('in'));
-  } else {
+  // Scroll choreography: give each section its own entrance direction & stagger
+  if (!reduced && 'IntersectionObserver' in window) {
+    document.documentElement.classList.add('motion-ready');
+
+    const assignAnim = (selector, cls, delay = 0) => {
+      document.querySelectorAll(selector).forEach((el) => {
+        el.classList.remove('reveal');
+        el.classList.add('m-anim', cls);
+        if (delay) el.style.setProperty('--d', String(delay));
+      });
+    };
+
+    const assignStagger = (parentSel, childSel, { sx = '0px', sy = '18px', ss = '0.96', step = '46ms', altX = false } = {}) => {
+      document.querySelectorAll(parentSel).forEach((parent) => {
+        const items = parent.querySelectorAll(childSel);
+        items.forEach((child, idx) => {
+          child.classList.add('m-stagger');
+          child.style.setProperty('--i', String(idx));
+          child.style.setProperty('--sx', altX ? (idx % 2 === 0 ? '-18px' : '18px') : sx);
+          child.style.setProperty('--sy', sy);
+          child.style.setProperty('--ss', ss);
+          child.style.setProperty('--step', step);
+        });
+      });
+    };
+
+    // Section headers drop gently from top (echoing the Dynamic Island bezel)
+    assignAnim('.section-head', 'reveal-drop');
+
+    // 02 Showcase: stage slides from left, controls from right; 15 tabs ripple across
+    assignAnim('.showcase-wrap .showcase-stage', 'reveal-left');
+    assignAnim('.showcase-wrap .showcase-side', 'reveal-right', 1);
+    document.querySelector('.showcase-wrap')?.classList.remove('reveal');
+    assignStagger('.tabs-ribbon', '.tab-chip', { sx: '-16px', sy: '0px', ss: '0.95', step: '32ms' });
+
+    // 03 Features & 06 Studio: split-open from left & right in mirror order
+    document.querySelectorAll('.feat-row').forEach((row) => {
+      row.classList.remove('reveal');
+      const media = row.querySelector('.feat-media');
+      const copy = row.querySelector('.feat-copy');
+      const isRev = row.classList.contains('reverse');
+      if (media) media.classList.add('m-anim', isRev ? 'reveal-right' : 'reveal-left');
+      if (copy) {
+        copy.classList.add('m-anim', isRev ? 'reveal-left' : 'reveal-right');
+        copy.style.setProperty('--d', '1');
+      }
+    });
+
+    // Minecraft Spotlight: calm zoom settle + inner preview drift
+    assignAnim('.mc-card', 'reveal-zoom');
+
+    // 04 Studio Looks: stage from left, 8 look tiles cascade from right
+    document.querySelector('.looks-layout')?.classList.remove('reveal');
+    assignAnim('.look-stage', 'reveal-left');
+    assignAnim('#look-grid', 'reveal-right', 1);
+    assignStagger('#look-grid', '.look-tile', { sx: '24px', sy: '10px', ss: '0.94', step: '48ms' });
+
+    // Minimal Themes: soft blur-to-sharp + 8 swatch domino wave
+    assignAnim('.minimal-box', 'reveal-blur');
+    assignStagger('.swatch-grid', '.swatch', { sx: '0px', sy: '16px', ss: '0.92', step: '44ms' });
+
+    // 05 Module Explorer: tab strip drops down, panel tilts smoothly upright
+    assignAnim('.mod-tabs', 'reveal-drop');
+    assignAnim('.mod-panel', 'reveal-tilt', 1);
+
+    // 06 Studio capabilities: subtle upward wave
+    assignStagger('.studio-caps', '.cap-item', { sx: '0px', sy: '22px', ss: '0.95', step: '65ms' });
+
+    // 07 Wallpapers: cards fan in diagonally + full studio screenshot tilts in
+    assignAnim('.wp-filters', 'reveal-left');
+    assignStagger('#wp-grid', '.wp-card', { sy: '24px', ss: '0.94', step: '55ms', altX: true });
+    assignAnim('#wallpapers .media-flush', 'reveal-tilt');
+
+    // 08 Shortcuts: left/right cards + alternating keycap rows
+    document.querySelector('.keys-grid')?.classList.remove('reveal');
+    document.querySelectorAll('.keys-grid > *').forEach((card, idx) => {
+      card.classList.add('m-anim', idx === 0 ? 'reveal-left' : 'reveal-right');
+      card.style.setProperty('--d', String(idx));
+    });
+    assignStagger('.keys-grid', '.key-row', { sy: '0px', ss: '0.98', step: '42ms', altX: true });
+
+    // 09 Privacy & Performance: calm alternating cards
+    assignStagger('.trust-grid', '.trust-item', { sy: '20px', ss: '0.95', step: '52ms', altX: true });
+
+    // 10 Download: panel zooms softly in; 3 steps march in from right
+    assignAnim('.dl-panel', 'reveal-zoom');
+    assignStagger('.dl-steps', '.dl-step', { sx: '36px', sy: '0px', ss: '0.96', step: '85ms' });
+
+    // Observe all animated targets (including elements inside wrappers that dropped .reveal)
+    const targets = document.querySelectorAll('.reveal, .m-anim');
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (e.isIntersecting) {
@@ -234,11 +319,34 @@
           io.unobserve(e.target);
         }
       }
-    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
-    reveals.forEach((el) => {
-      if (el.getBoundingClientRect().top < innerHeight * 0.96) el.classList.add('in');
+    }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+
+    targets.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < innerHeight * 0.96 || rect.bottom < 0) el.classList.add('in');
       else io.observe(el);
     });
+
+    // Subtle scroll progress bar + restrained hero parallax (rAF-throttled)
+    const progressEl = document.getElementById('scroll-progress');
+    const rootStyle = document.documentElement.style;
+    let ticking = false;
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = scrollY || 0;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+        if (progressEl) progressEl.style.setProperty('--scroll-p', String(Math.min(1, y / maxScroll)));
+        rootStyle.setProperty('--aura-y', `${Math.min(28, y * 0.045).toFixed(1)}px`);
+        rootStyle.setProperty('--hero-y', `${Math.min(18, y * 0.025).toFixed(1)}px`);
+        ticking = false;
+      });
+    }
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  } else {
+    document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
   }
 
   // 01 Hero Look Switcher
