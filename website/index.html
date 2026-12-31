@@ -30,6 +30,7 @@
       </a>
 
       <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
         <a href="#features">Features</a>
         <a href="#looks">Looks</a>
         <a href="#modules">Modules</a>
@@ -56,12 +57,12 @@
     <section class="hero" id="top">
       <div class="aura" aria-hidden="true"></div>
       <div class="container">
-        <div class="hero-copy reveal in">
-          <span class="badge badge-accent"><i class="badge-dot" aria-hidden="true"></i> Windows 10 &amp; 11 (x64) &middot; Single Avora.exe</span>
-          <h1>Windows, reshaped into focus.</h1>
-          <p class="lead">Your desktop. Your aesthetic. Your experience. Avora brings Dynamic Island, fluid animations, intelligent desktop utilities and deep visual customization into one lightweight Windows application.</p>
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="https://avora.voidranger.workers.dev/downloads/1.0.1/AvoraSetup-1.0.1.exe" download="AvoraSetup-1.0.1.exe">Download Avora v1.0.1 <span aria-hidden="true">&darr;</span></a>
+        <div class="hero-copy hero-intro">
+          <span class="badge badge-accent hero-mask hero-m0"><i class="badge-dot" aria-hidden="true"></i> Windows 10 &amp; 11 (x64) &middot; Single Avora.exe</span>
+          <h1 class="hero-title"><span class="hero-line"><span>Windows,</span></span> <span class="hero-line"><span>reshaped</span></span> <span class="hero-line"><span>into focus.</span></span></h1>
+          <p class="lead hero-mask hero-m2">Your desktop. Your aesthetic. Your experience. Avora brings Dynamic Island, fluid animations, intelligent desktop utilities and deep visual customization into one lightweight Windows application.</p>
+          <div class="hero-cta hero-mask hero-m3">
+            <a class="btn btn-primary magnetic" href="https://avora.voidranger.workers.dev/downloads/1.0.1/AvoraSetup-1.0.1.exe" download="AvoraSetup-1.0.1.exe">Download Avora v1.0.1 <span aria-hidden="true">&darr;</span></a>
             <a class="btn btn-secondary" href="#features">Explore Features</a>
             <a class="btn btn-ghost" href="https://github.com/VoidRanger-47/Avora/releases/tag/v1.0.1" target="_blank" rel="noopener noreferrer">Release Notes</a>
             <span class="store-soon">
@@ -76,11 +77,14 @@
           </div>
         </div>
 
-        <div class="hero-stage reveal in" style="--d:1">
+        <div class="hero-stage tilt-stage hero-m4" id="hero-stage">
           <img class="hero-bg" id="hero-bg" src="./assets/bg-material.jpg" alt="" aria-hidden="true">
           <div class="hero-canvas">
-            <img class="hero-compact" src="./assets/part-compact.png" width="696" height="120" alt="Avora collapsed Dynamic Island pill flanked by frame-synced companion orbs" fetchpriority="high" decoding="async">
-            <div class="hero-shot-wrap">
+            <button type="button" class="hero-pill-btn" id="hero-island-toggle" aria-expanded="true" aria-controls="hero-shot-wrap" title="Click to expand or collapse the Dynamic Island preview">
+              <img class="hero-compact" src="./assets/part-compact.png" width="696" height="120" alt="Avora collapsed Dynamic Island pill flanked by frame-synced companion orbs" fetchpriority="high" decoding="async">
+              <span class="hero-pill-hint" id="hero-pill-hint">Click pill to collapse</span>
+            </button>
+            <div class="hero-shot-wrap" id="hero-shot-wrap">
               <img class="hero-shot" id="hero-shot" src="./assets/look-material.png" width="1216" height="604" alt="Avora Material Studio Look expanded Dashboard" fetchpriority="high" decoding="async">
             </div>
           </div>
@@ -116,8 +120,14 @@
         </div>
 
         <div class="showcase-wrap reveal">
-          <div class="showcase-stage">
-            <img id="showcase-img" src="./assets/part-compact.png" width="696" height="120" alt="Avora collapsed pill with frame-synced left and right companion orbs" decoding="async">
+          <div class="showcase-stage tilt-stage" id="showcase-stage">
+            <div class="showcase-chrome">
+              <span class="showcase-status"><i class="orb-dot orb-l" aria-hidden="true"></i><span id="showcase-mode-label">Collapsed pill &amp; orbs</span><i class="orb-dot orb-r" aria-hidden="true"></i></span>
+              <button type="button" class="showcase-toggle" id="showcase-toggle" aria-pressed="false">Expand Dashboard</button>
+            </div>
+            <div class="showcase-img-slot">
+              <img id="showcase-img" class="is-compact" src="./assets/part-compact.png" width="696" height="120" alt="Avora collapsed pill with frame-synced left and right companion orbs" decoding="async">
+            </div>
           </div>
 
           <div class="showcase-side">
@@ -180,14 +190,33 @@
           <p>Modular by default. Keep just the Dynamic Island, enable the custom taskbar, or pair every animation and Studio Look together.</p>
         </div>
 
-        <div class="feat-stack">
-          <!-- Feature 1: Dynamic Island -->
-          <article class="feat-row reveal">
-            <div class="feat-media media-flush">
-              <img src="./assets/store-10-compact-and-nord.jpg" width="1920" height="1080" alt="Avora compact companion orbs and expanded Dynamic Island Dash view in classic Nord theme" loading="lazy" decoding="async">
+        <!-- Scroll-Driven Sticky Storytelling Stage (4 Core Chapters) -->
+        <div class="story-shell" id="story-shell">
+          <div class="story-visual">
+            <div class="story-sticky">
+              <div class="story-frame tilt-stage" id="story-frame">
+                <img class="story-img is-active" data-story-img="0" src="./assets/store-10-compact-and-nord.jpg" width="1920" height="1080" alt="Avora compact companion orbs and expanded Dynamic Island Dash view in classic Nord theme" loading="lazy" decoding="async">
+                <img class="story-img" data-story-img="1" src="./assets/fluid-funnel-v2.jpg" width="1920" height="1080" alt="Avora Studio window warping smoothly into the floating Liquid Glass dock through Avora Fluid Funnel" loading="lazy" decoding="async">
+                <img class="story-img" data-story-img="2" src="./assets/store-07-kinetic-lyrics.jpg" width="1920" height="1080" alt="Avora full-screen Kinetic lyrics overlay with progress scrubber and visualizer" loading="lazy" decoding="async">
+                <img class="story-img" data-story-img="3" src="./assets/store-03-avora-hub.jpg" width="1920" height="1080" alt="Avora Hub control center styled in the Arcade look" loading="lazy" decoding="async">
+              </div>
+              <div class="story-rail" aria-label="Story chapters">
+                <span class="story-counter" id="story-counter">01 / 04</span>
+                <div class="story-track"><i id="story-progress"></i></div>
+                <div class="story-dots" role="tablist" aria-label="Jump to feature chapter">
+                  <button type="button" role="tab" aria-selected="true" class="story-dot on" data-story-jump="0" aria-label="Dynamic Island chapter"></button>
+                  <button type="button" role="tab" aria-selected="false" class="story-dot" data-story-jump="1" aria-label="Fluid Funnel chapter"></button>
+                  <button type="button" role="tab" aria-selected="false" class="story-dot" data-story-jump="2" aria-label="Kinetic Lyrics chapter"></button>
+                  <button type="button" role="tab" aria-selected="false" class="story-dot" data-story-jump="3" aria-label="Avora Hub chapter"></button>
+                </div>
+              </div>
             </div>
-            <div class="feat-copy">
-              <span class="eyebrow">Dynamic Island &amp; Companion Orbs</span>
+          </div>
+
+          <div class="story-chapters">
+            <article class="story-chapter is-active" data-story-chapter="0">
+              <div class="story-inline-media"><img src="./assets/store-10-compact-and-nord.jpg" width="1920" height="1080" alt="Avora compact companion orbs and expanded Dynamic Island Dash view" loading="lazy" decoding="async"></div>
+              <span class="eyebrow">01 &middot; Dynamic Island &amp; Companion Orbs</span>
               <h3>Always within reach. Out of the way when you work.</h3>
               <p>Click the pill to expand its 15 live tabs; click anywhere outside to retract cleanly. Frame-synchronized left and right orbs track every animation tick in lockstep.</p>
               <ul class="feat-list">
@@ -195,10 +224,48 @@
                 <li>Closing Studio hides Avora to Windows Hidden Icons like Discord</li>
                 <li>Stays anchored on top even during Alt+Tab switching</li>
               </ul>
-            </div>
-          </article>
+            </article>
 
-          <!-- Feature 2: 16 Taskbar Themes -->
+            <article class="story-chapter" data-story-chapter="1">
+              <div class="story-inline-media"><img src="./assets/fluid-funnel-v2.jpg" width="1920" height="1080" alt="Avora Studio warping smoothly into the floating Liquid Glass dock via Fluid Funnel" loading="lazy" decoding="async"></div>
+              <span class="eyebrow">02 &middot; Fluid Funnel</span>
+              <h3>Butter-smooth 144Hz+ minimize &amp; maximize.</h3>
+              <p>Hardware V-Sync transitions bring tactile physical flow to everyday window management without modifying Windows system binaries.</p>
+              <ul class="feat-list">
+                <li>S-curve minimize and restore paired with EaseOutCubic maximize</li>
+                <li>Cross-DPI border trimming for crisp edges on mixed monitors</li>
+                <li>Empty-shell capture guards prevent blank flash frames</li>
+              </ul>
+            </article>
+
+            <article class="story-chapter" data-story-chapter="2">
+              <div class="story-inline-media"><img src="./assets/store-07-kinetic-lyrics.jpg" width="1920" height="1080" alt="Avora full-screen Kinetic lyrics overlay with progress scrubber and visualizer" loading="lazy" decoding="async"></div>
+              <span class="eyebrow">03 &middot; Kinetic Lyrics</span>
+              <h3>Turn any track into a living stage.</h3>
+              <p>Full-screen synchronized typography powered by LRCLIB, complete with a live frequency visualizer and subtle ambient glow tinted dynamically to what is playing.</p>
+              <ul class="feat-list">
+                <li>Interactive music progress scrubber &amp; lyrics sync offset</li>
+                <li>Local disk cache — clearable in one click anytime</li>
+                <li>Instant toggle from Studio or the Island right-click menu</li>
+              </ul>
+            </article>
+
+            <article class="story-chapter" data-story-chapter="3">
+              <div class="story-inline-media"><img src="./assets/store-03-avora-hub.jpg" width="1920" height="1080" alt="Avora Hub control center styled in the Arcade look" loading="lazy" decoding="async"></div>
+              <span class="eyebrow">04 &middot; Avora Hub</span>
+              <h3>A floating control center shaped by your theme.</h3>
+              <p>Every Studio Look and Minimal theme transforms Avora Hub's actual layout, density, controls, and visual material — never a generic reskin.</p>
+              <ul class="feat-list">
+                <li>Media, volume, brightness, system vitals, workspace launchers &amp; tasks</li>
+                <li>Stays open while you interact, even with Auto-hide Top enabled</li>
+                <li>Optical Liquid Glass depth across Hub and Dynamic Island</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <div class="feat-stack feat-after-story">
+          <!-- Custom Taskbar (16 interactive themes) -->
           <article class="feat-row reverse reveal">
             <div class="feat-media">
               <div class="tb-panel">
@@ -242,40 +309,6 @@
                 <li>Dock hover zoom &amp; top/bottom edge support</li>
                 <li>Built-in Quick Settings trigger (Wi-Fi, Bluetooth, Win+A)</li>
                 <li>Guaranteed automatic restoration on close or crash</li>
-              </ul>
-            </div>
-          </article>
-
-          <!-- Feature 3: Fluid Funnel -->
-          <article class="feat-row reveal">
-            <div class="feat-media media-flush">
-              <img src="./assets/fluid-funnel-v2.jpg" width="1920" height="1080" alt="Avora Studio window warping smoothly into the floating Liquid Glass dock through Avora Fluid Funnel" loading="lazy" decoding="async">
-            </div>
-            <div class="feat-copy">
-              <span class="eyebrow">Fluid Funnel</span>
-              <h3>Butter-smooth 144Hz+ minimize &amp; maximize.</h3>
-              <p>Hardware V-Sync transitions bring tactile physical flow to everyday window management without modifying Windows system binaries.</p>
-              <ul class="feat-list">
-                <li>S-curve minimize and restore paired with EaseOutCubic maximize</li>
-                <li>Cross-DPI border trimming for crisp edges on mixed monitors</li>
-                <li>Empty-shell capture guards prevent blank flash frames</li>
-              </ul>
-            </div>
-          </article>
-
-          <!-- Feature 4: Kinetic Lyrics -->
-          <article class="feat-row reverse reveal">
-            <div class="feat-media media-flush">
-              <img src="./assets/store-07-kinetic-lyrics.jpg" width="1920" height="1080" alt="Avora full-screen Kinetic lyrics overlay with progress scrubber and visualizer" loading="lazy" decoding="async">
-            </div>
-            <div class="feat-copy">
-              <span class="eyebrow">Kinetic Lyrics</span>
-              <h3>Turn any track into a living stage.</h3>
-              <p>Full-screen synchronized typography powered by LRCLIB, complete with a live frequency visualizer and subtle ambient glow tinted dynamically to what is playing.</p>
-              <ul class="feat-list">
-                <li>Interactive music progress scrubber &amp; lyrics sync offset</li>
-                <li>Local disk cache — clearable in one click anytime</li>
-                <li>Instant toggle from Studio or the Island right-click menu</li>
               </ul>
             </div>
           </article>
@@ -411,7 +444,7 @@
           <button type="button" role="tab" aria-selected="false" class="mod-tab" data-mod="9">Minecraft Daylight</button>
         </div>
 
-        <div class="mod-panel reveal">
+        <div class="mod-panel reveal" id="mod-panel">
           <div class="mod-screen">
             <img id="mod-img" src="./assets/store-07-kinetic-lyrics.jpg" width="1920" height="1080" alt="Avora full-screen Kinetic lyrics overlay" decoding="async">
           </div>
@@ -425,6 +458,8 @@
             </div>
           </div>
         </div>
+
+        <div class="bento-grid reveal" id="mod-bento" aria-label="Browse all Avora modules"></div>
       </div>
     </section>
 
@@ -454,6 +489,23 @@
             </div>
           </div>
 
+          <div class="hub-deck reveal" id="hub-deck">
+            <div class="hub-deck-copy">
+              <span class="eyebrow">Avora Hub Spotlight</span>
+              <h3>Control center depth tailored to every look.</h3>
+              <p>Hover to bring Avora Hub into focus. Switch your Dynamic Island theme and watch the Hub's layout, widgets, and material finish transform alongside it.</p>
+              <div class="hub-chips">
+                <span class="badge">Per-Look UI/UX</span>
+                <span class="badge">Auto-hide Hold</span>
+                <span class="badge">Media &amp; Quick Actions</span>
+              </div>
+            </div>
+            <div class="hub-deck-stage tilt-stage" id="hub-stage">
+              <img class="hub-layer-back" src="./assets/store-01-liquid-glass.jpg" width="1920" height="1080" alt="" aria-hidden="true" loading="lazy" decoding="async">
+              <img class="hub-layer-front" src="./assets/store-03-avora-hub.jpg" width="1920" height="1080" alt="Avora Hub control center styled in the Arcade look" loading="lazy" decoding="async">
+            </div>
+          </div>
+
           <div class="studio-caps reveal">
             <div class="cap-item"><b>Full Right-Click Parity</b><p>Every toggle, scale, style, and focus timer from the Island menu lives inside Island Studio.</p></div>
             <div class="cap-item"><b>Theme &amp; Look Switching</b><p>Jump between 8 Studio Looks, 8 Minimal themes, and 16 custom taskbar presets instantaneously.</p></div>
@@ -473,16 +525,22 @@
           <p>Curated offline-first imagery in crisp 3840 &times; 2160 resolution plus every matching theme wallpaper — apply in one click or schedule rotation playlists.</p>
         </div>
 
-        <div class="wp-filters reveal" id="wp-filters" role="tablist" aria-label="Filter wallpaper genres">
-          <button type="button" role="tab" aria-selected="true" class="wp-filter on" data-wp="All">All</button>
-          <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Abstract Silk">Abstract Silk</button>
-          <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Alpine &amp; Nature">Alpine &amp; Nature</button>
-          <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Architectural">Architectural</button>
-          <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Minimal Dark">Minimal Dark</button>
-          <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Minimal Light">Minimal Light</button>
+        <div class="wp-bar reveal">
+          <div class="wp-filters" id="wp-filters" role="tablist" aria-label="Filter wallpaper genres">
+            <button type="button" role="tab" aria-selected="true" class="wp-filter on" data-wp="All">All</button>
+            <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Abstract Silk">Abstract Silk</button>
+            <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Alpine &amp; Nature">Alpine &amp; Nature</button>
+            <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Architectural">Architectural</button>
+            <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Minimal Dark">Minimal Dark</button>
+            <button type="button" role="tab" aria-selected="false" class="wp-filter" data-wp="Minimal Light">Minimal Light</button>
+          </div>
+          <div class="wp-nav">
+            <button class="icon-btn" type="button" id="wp-prev" aria-label="Scroll wallpapers left">&larr;</button>
+            <button class="icon-btn" type="button" id="wp-next" aria-label="Scroll wallpapers right">&rarr;</button>
+          </div>
         </div>
 
-        <div class="wp-grid reveal" id="wp-grid">
+        <div class="wp-track reveal" id="wp-grid">
           <article class="wp-card" data-genre="Abstract Silk">
             <div class="wp-thumb"><img src="./assets/wp-nordic-azure.jpg" width="960" height="540" alt="Nordic Azure 4K classic wallpaper preview" loading="lazy" decoding="async"></div>
             <div class="wp-meta"><b>Nordic Azure</b><span>Abstract Silk</span></div>
@@ -583,7 +641,7 @@
             <h2>Your desktop. Your rules.</h2>
             <p class="dl-sub">Windows 10 &amp; 11 (x64) &middot; v1.0.1 standalone installer (48.7 MB) &middot; Single <code>Avora.exe</code> &middot; SHA-256 verified on GitHub Releases.</p>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="https://avora.voidranger.workers.dev/downloads/1.0.1/AvoraSetup-1.0.1.exe" download="AvoraSetup-1.0.1.exe">
+              <a class="btn btn-primary magnetic" href="https://avora.voidranger.workers.dev/downloads/1.0.1/AvoraSetup-1.0.1.exe" download="AvoraSetup-1.0.1.exe">
                 Direct Download v1.0.1 (.exe) <span aria-hidden="true">&darr;</span>
               </a>
               <a class="btn btn-secondary" href="https://github.com/VoidRanger-47/Avora/releases/tag/v1.0.1" target="_blank" rel="noopener noreferrer">

@@ -1,51 +1,52 @@
 (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   const looks = [
     {
-      name: 'Material', code: 'Look 01 / 08',
+      name: 'Material', code: 'Look 01 / 08', glow: 'rgba(134, 239, 172, 0.36)',
       desc: 'Soft sage palettes and rounded Avora Hub surfaces built for calm all-day focus.',
       bg: './assets/bg-material.jpg', img: './assets/look-material.png',
       k1: 'Corners', v1: 'Soft & round', k2: 'Visualizer', v2: 'Wavy line'
     },
     {
-      name: 'Arcade', code: 'Look 02 / 08',
+      name: 'Arcade', code: 'Look 02 / 08', glow: 'rgba(244, 114, 182, 0.38)',
       desc: 'Monospace typography, crisp offset shadows, and segmented pixel meters.',
       bg: './assets/bg-arcade.jpg', img: './assets/look-arcade.png',
       k1: 'Best for', v1: 'Playful desks', k2: 'Meters', v2: 'Segmented'
     },
     {
-      name: 'Mica Quiet', code: 'Look 03 / 08',
+      name: 'Mica Quiet', code: 'Look 03 / 08', glow: 'rgba(147, 197, 253, 0.38)',
       desc: 'Muted slate surfaces designed to blend seamlessly next to Windows 11 chrome.',
       bg: './assets/bg-mica.jpg', img: './assets/look-mica.png',
       k1: 'Best for', v1: 'Daily work', k2: 'Finish', v2: 'Muted slate'
     },
     {
-      name: 'Neo', code: 'Look 04 / 08',
+      name: 'Neo', code: 'Look 04 / 08', glow: 'rgba(251, 191, 36, 0.36)',
       desc: 'Bold dark outlines and punchy flat color blocks with electric accents.',
       bg: './assets/bg-neo.jpg', img: './assets/look-neo.png',
       k1: 'Best for', v1: 'Bold setups', k2: 'Type', v2: 'Monospace'
     },
     {
-      name: 'Monochrome', code: 'Look 05 / 08',
+      name: 'Monochrome', code: 'Look 05 / 08', glow: 'rgba(239, 68, 68, 0.32)',
       desc: 'Pure OLED black, stark white typography, and one sharp signal accent.',
       bg: './assets/bg-mono.jpg', img: './assets/look-mono.png',
       k1: 'Best for', v1: 'OLED panels', k2: 'Finish', v2: 'True black'
     },
     {
-      name: 'Matte', code: 'Look 06 / 08',
+      name: 'Matte', code: 'Look 06 / 08', glow: 'rgba(148, 163, 184, 0.36)',
       desc: 'Deep flat charcoal with calm blue and amber highlights and zero glare.',
       bg: './assets/bg-matte.jpg', img: './assets/look-matte.png',
       k1: 'Best for', v1: 'Dark setups', k2: 'Finish', v2: 'Flat matte'
     },
     {
-      name: 'Liquid Glass', code: 'Look 07 / 08',
+      name: 'Liquid Glass', code: 'Look 07 / 08', glow: 'rgba(103, 232, 249, 0.42)',
       desc: 'Translucent frosted capsules with subtle specular sheen over your desktop.',
       bg: './assets/bg-glass.jpg', img: './assets/look-glass.png',
       k1: 'Finish', v1: 'Frosted glass', k2: 'Depth', v2: 'Translucent'
     },
     {
-      name: 'Minecraft', code: 'Look 08 / 08',
+      name: 'Minecraft', code: 'Look 08 / 08', glow: 'rgba(74, 222, 128, 0.4)',
       desc: 'Overworld night grass-block cap, lime XP accents, and a Daylight Studio mode.',
       bg: './assets/bg-minecraft.jpg', img: './assets/look-minecraft.png',
       k1: 'Corners', v1: 'Pixel bevel', k2: 'Visualizer', v2: 'Lime XP bar'
@@ -53,12 +54,12 @@
   ];
 
   const states = [
-    { src: './assets/part-compact.png', w: 696, h: 120, alt: 'Avora collapsed pill with frame-synced left and right companion orbs' },
-    { src: './assets/part-island.png', w: 1216, h: 604, alt: 'Avora expanded Dashboard in classic Nord Minimal theme' },
-    { src: './assets/part-aqi.png', w: 1216, h: 604, alt: 'Avora Air Quality tab showing live 24-hour PM2.5 bar chart' },
-    { src: './assets/part-tasks.png', w: 1216, h: 604, alt: 'Avora Tasks tab with clipboard capture and 25-minute Pomodoro timer' },
-    { src: './assets/part-mixer.png', w: 1216, h: 604, alt: 'Avora Volume and Display Brightness interactive mixer sliders' },
-    { src: './assets/part-files.png', w: 1216, h: 604, alt: 'Avora zero-copy File Tray drop zone' }
+    { label: 'Collapsed pill & orbs', compact: true, src: './assets/part-compact.png', w: 696, h: 120, alt: 'Avora collapsed pill with frame-synced left and right companion orbs' },
+    { label: 'Expanded Dashboard', compact: false, src: './assets/part-island.png', w: 1216, h: 604, alt: 'Avora expanded Dashboard in classic Nord Minimal theme' },
+    { label: 'Air Quality & Sky', compact: false, src: './assets/part-aqi.png', w: 1216, h: 604, alt: 'Avora Air Quality tab showing live 24-hour PM2.5 bar chart' },
+    { label: 'Tasks & 25m Focus', compact: false, src: './assets/part-tasks.png', w: 1216, h: 604, alt: 'Avora Tasks tab with clipboard capture and 25-minute Pomodoro timer' },
+    { label: 'Volume & Brightness Mixer', compact: false, src: './assets/part-mixer.png', w: 1216, h: 604, alt: 'Avora Volume and Display Brightness interactive mixer sliders' },
+    { label: 'Zero-Copy File Tray', compact: false, src: './assets/part-files.png', w: 1216, h: 604, alt: 'Avora zero-copy File Tray drop zone' }
   ];
 
   const taskbars = [
@@ -205,8 +206,18 @@
     menuBtn?.setAttribute('aria-expanded', 'false');
   }));
 
-  // Active nav scroll-spy
+  // Active nav scroll-spy + sliding shared-element pill indicator
+  const navIndicator = document.getElementById('nav-indicator');
   const navAnchors = [...document.querySelectorAll('.nav-links a[href^="#"]')];
+  function moveNavIndicator(target) {
+    if (!navIndicator || !target || !navLinks || getComputedStyle(navIndicator).display === 'none') return;
+    const pRect = navLinks.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    if (!tRect.width) return;
+    navIndicator.style.opacity = '1';
+    navIndicator.style.width = `${tRect.width}px`;
+    navIndicator.style.transform = `translate3d(${(tRect.left - pRect.left).toFixed(1)}px, 0, 0)`;
+  }
   const spySections = navAnchors
     .map((a) => document.querySelector(a.getAttribute('href')))
     .filter(Boolean);
@@ -215,11 +226,19 @@
       for (const entry of entries) {
         if (entry.isIntersecting) {
           const id = '#' + entry.target.id;
-          navAnchors.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === id));
+          navAnchors.forEach((a) => {
+            const on = a.getAttribute('href') === id;
+            a.classList.toggle('active', on);
+            if (on) moveNavIndicator(a);
+          });
         }
       }
     }, { rootMargin: '-38% 0px -54% 0px' });
     spySections.forEach((sec) => spy.observe(sec));
+    addEventListener('resize', () => {
+      const active = navAnchors.find((a) => a.classList.contains('active'));
+      if (active) moveNavIndicator(active);
+    }, { passive: true });
   }
 
   // Scroll choreography: give each section its own entrance direction & stagger
@@ -327,9 +346,43 @@
       else io.observe(el);
     });
 
-    // Subtle scroll progress bar + restrained hero parallax (rAF-throttled)
+    // Subtle scroll progress bar + layered hero parallax + sticky storytelling + swatch drift (single rAF loop)
     const progressEl = document.getElementById('scroll-progress');
     const rootStyle = document.documentElement.style;
+    const storyShell = document.getElementById('story-shell');
+    const storyImgs = [...document.querySelectorAll('.story-img')];
+    const storyChapters = [...document.querySelectorAll('.story-chapter')];
+    const storyDots = [...document.querySelectorAll('.story-dot')];
+    const storyCounter = document.getElementById('story-counter');
+    const storyProgBar = document.getElementById('story-progress');
+    const swatchGrid = document.querySelector('.swatch-grid');
+    let activeStoryIdx = 0;
+
+    function setStoryChapter(idx) {
+      const clamped = Math.max(0, Math.min(storyChapters.length - 1, idx));
+      if (clamped === activeStoryIdx && storyCounter?.textContent?.startsWith(String(clamped + 1).padStart(2, '0'))) return;
+      activeStoryIdx = clamped;
+      storyImgs.forEach((im, i) => im.classList.toggle('is-active', i === clamped));
+      storyChapters.forEach((ch, i) => ch.classList.toggle('is-active', i === clamped));
+      storyDots.forEach((dt, i) => {
+        const on = i === clamped;
+        dt.classList.toggle('on', on);
+        dt.setAttribute('aria-selected', String(on));
+      });
+      if (storyCounter) storyCounter.textContent = `${String(clamped + 1).padStart(2, '0')} / ${String(storyChapters.length).padStart(2, '0')}`;
+    }
+
+    storyDots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        const idx = Number(dot.dataset.storyJump);
+        const ch = storyChapters[idx];
+        if (ch) {
+          ch.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+          setStoryChapter(idx);
+        }
+      });
+    });
+
     let ticking = false;
     function onScroll() {
       if (ticking) return;
@@ -338,16 +391,86 @@
         const y = scrollY || 0;
         const maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
         if (progressEl) progressEl.style.setProperty('--scroll-p', String(Math.min(1, y / maxScroll)));
-        rootStyle.setProperty('--aura-y', `${Math.min(28, y * 0.045).toFixed(1)}px`);
-        rootStyle.setProperty('--hero-y', `${Math.min(18, y * 0.025).toFixed(1)}px`);
+
+        // Hero layered parallax depth
+        rootStyle.setProperty('--aura-y', `${Math.min(44, y * 0.08).toFixed(1)}px`);
+        rootStyle.setProperty('--hero-y', `${Math.min(26, y * 0.045).toFixed(1)}px`);
+        rootStyle.setProperty('--pill-y', `${Math.max(-18, -y * 0.04).toFixed(1)}px`);
+        rootStyle.setProperty('--hero-scale', (1 - Math.min(0.045, y / 9000)).toFixed(4));
+
+        // Sticky Storytelling chapter & rail scrubbing
+        if (storyShell && storyChapters.length && innerWidth > 1024) {
+          const sRect = storyShell.getBoundingClientRect();
+          const travel = Math.max(1, sRect.height - innerHeight * 0.65);
+          const p = Math.max(0, Math.min(1, (-sRect.top + innerHeight * 0.18) / travel));
+          if (storyProgBar) storyProgBar.style.setProperty('--story-p', Math.max(0.14, p).toFixed(3));
+          const focusY = innerHeight * 0.48;
+          let best = 0;
+          let bestDist = Infinity;
+          storyChapters.forEach((ch, i) => {
+            const cr = ch.getBoundingClientRect();
+            const d = Math.abs(cr.top + cr.height * 0.5 - focusY);
+            if (d < bestDist) { bestDist = d; best = i; }
+          });
+          setStoryChapter(best);
+        }
+
+        // Minimal themes subtle horizontal scroll drift
+        if (swatchGrid) {
+          const mr = swatchGrid.getBoundingClientRect();
+          const mp = Math.max(-1, Math.min(1, (innerHeight * 0.5 - (mr.top + mr.height * 0.5)) / innerHeight));
+          swatchGrid.style.setProperty('--swatch-x', `${(mp * 14).toFixed(1)}px`);
+        }
         ticking = false;
       });
     }
     addEventListener('scroll', onScroll, { passive: true });
     onScroll();
+
+    // Subtle 3D tilt & magnetic CTA micro-interactions (fine pointers only)
+    if (finePointer) {
+      document.querySelectorAll('.tilt-stage').forEach((stage) => {
+        stage.addEventListener('pointermove', (e) => {
+          const r = stage.getBoundingClientRect();
+          const px = (e.clientX - r.left) / r.width - 0.5;
+          const py = (e.clientY - r.top) / r.height - 0.5;
+          stage.style.setProperty('--rx', `${(-py * 3.8).toFixed(2)}deg`);
+          stage.style.setProperty('--ry', `${(px * 4.4).toFixed(2)}deg`);
+        });
+        stage.addEventListener('pointerleave', () => {
+          stage.style.setProperty('--rx', '0deg');
+          stage.style.setProperty('--ry', '0deg');
+        });
+      });
+
+      document.querySelectorAll('.magnetic').forEach((btn) => {
+        btn.addEventListener('pointermove', (e) => {
+          const r = btn.getBoundingClientRect();
+          const dx = (e.clientX - (r.left + r.width * 0.5)) * 0.14;
+          const dy = (e.clientY - (r.top + r.height * 0.5)) * 0.18;
+          btn.style.setProperty('--mx', `${Math.max(-6, Math.min(6, dx)).toFixed(1)}px`);
+          btn.style.setProperty('--my', `${Math.max(-4, Math.min(4, dy)).toFixed(1)}px`);
+        });
+        btn.addEventListener('pointerleave', () => {
+          btn.style.setProperty('--mx', '0px');
+          btn.style.setProperty('--my', '0px');
+        });
+      });
+    }
   } else {
     document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
   }
+
+  // Hero controlled Dynamic Island expand/collapse demo
+  const heroStage = document.getElementById('hero-stage');
+  heroStage?.addEventListener('animationend', () => heroStage.classList.remove('hero-m4'), { once: true });
+  const heroPillBtn = document.getElementById('hero-island-toggle');
+  const heroPillHint = document.getElementById('hero-pill-hint');
+  heroPillBtn?.addEventListener('click', () => {
+    const collapsed = heroStage?.classList.toggle('is-collapsed');
+    heroPillBtn.setAttribute('aria-expanded', String(!collapsed));
+    if (heroPillHint) heroPillHint.textContent = collapsed ? 'Click pill to expand' : 'Click pill to collapse';
+  });
 
   // 01 Hero Look Switcher
   const heroBg = document.getElementById('hero-bg');
@@ -369,15 +492,23 @@
   heroTabs.forEach((btn) => btn.addEventListener('click', () => setHeroLook(Number(btn.dataset.look))));
   bindArrowNav(heroTabs, () => heroIdx, setHeroLook);
 
-  // 02 Product Showcase State Switcher
+  // 02 Product Showcase State Switcher + Expand/Collapse toggle
   const stateBtns = [...document.querySelectorAll('.state-btn')];
   const showcaseImg = document.getElementById('showcase-img');
+  const showcaseModeLabel = document.getElementById('showcase-mode-label');
+  const showcaseToggle = document.getElementById('showcase-toggle');
   let stateIdx = 0;
 
   function setState(i) {
     stateIdx = (i + states.length) % states.length;
     const st = states[stateIdx];
     swapImage(showcaseImg, st.src, st.alt, st.w, st.h);
+    if (showcaseImg) showcaseImg.classList.toggle('is-compact', st.compact);
+    if (showcaseModeLabel) showcaseModeLabel.textContent = st.label;
+    if (showcaseToggle) {
+      showcaseToggle.setAttribute('aria-pressed', String(!st.compact));
+      showcaseToggle.textContent = st.compact ? 'Expand Dashboard' : 'Collapse to Pill';
+    }
     stateBtns.forEach((b, idx) => {
       const on = idx === stateIdx;
       b.classList.toggle('on', on);
@@ -385,6 +516,7 @@
     });
   }
   stateBtns.forEach((btn) => btn.addEventListener('click', () => setState(Number(btn.dataset.state))));
+  showcaseToggle?.addEventListener('click', () => setState(stateIdx === 0 ? 1 : 0));
   bindArrowNav(stateBtns, () => stateIdx, setState);
 
   // 03 Taskbar Themes Interactive Strip (all 16 themes)
@@ -432,6 +564,7 @@
   }
 
   // 04 Studio Looks Inspector
+  const lookStage = document.getElementById('look-stage');
   const lookBg = document.getElementById('look-bg');
   const lookImg = document.getElementById('look-img');
   const lookCode = document.getElementById('look-code');
@@ -448,6 +581,7 @@
     activeLook = (i + looks.length) % looks.length;
     const lk = looks[activeLook];
     if (lookBg) lookBg.src = lk.bg;
+    if (lookStage && lk.glow) lookStage.style.setProperty('--look-glow', lk.glow);
     swapImage(lookImg, lk.img, `${lk.name} Studio Look preview`);
     if (lookCode) lookCode.textContent = lk.code;
     if (lookTitle) lookTitle.textContent = lk.name;
@@ -467,16 +601,21 @@
   document.getElementById('look-prev')?.addEventListener('click', () => setInspectorLook(activeLook - 1));
   document.getElementById('look-next')?.addEventListener('click', () => setInspectorLook(activeLook + 1));
 
-  // 05 Module Explorer
+  // 05 Module Explorer + Interactive Bento Gallery
+  const modPanel = document.getElementById('mod-panel');
+  const modBento = document.getElementById('mod-bento');
   const modTabs = [...document.querySelectorAll('.mod-tab')];
   const modImg = document.getElementById('mod-img');
   const modTag = document.getElementById('mod-tag');
   const modTitle = document.getElementById('mod-title');
   const modDesc = document.getElementById('mod-desc');
   const modMeta = document.getElementById('mod-meta');
+  const bentoBtns = [];
+  const wideMods = new Set([0, 2, 3, 8]); // Kinetic, Fluid Funnel, Avora Hub, 4K Wallpapers
+  const containMods = new Set([4, 5, 7]); // Transparent PNG module cutouts
   let modIdx = 0;
 
-  function setModule(i) {
+  function setModule(i, scrollToPanel = false) {
     modIdx = (i + modules.length) % modules.length;
     const m = modules[modIdx];
     swapImage(modImg, m.img, m.alt);
@@ -497,13 +636,58 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
+    bentoBtns.forEach((b, idx) => {
+      const on = idx === modIdx;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    if (scrollToPanel && modPanel) {
+      modPanel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+    }
   }
   modTabs.forEach((b) => b.addEventListener('click', () => setModule(Number(b.dataset.mod))));
   bindArrowNav(modTabs, () => modIdx, setModule);
 
-  // 07 Wallpaper Genre Filter
+  if (modBento) {
+    modules.forEach((m, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `bento-card${wideMods.has(idx) ? ' is-wide' : ''}${idx === 0 ? ' on' : ''}`;
+      if (!reduced && 'IntersectionObserver' in window) {
+        card.classList.add('m-stagger');
+        card.style.setProperty('--i', String(idx));
+        card.style.setProperty('--sy', '20px');
+        card.style.setProperty('--ss', '0.94');
+        card.style.setProperty('--step', '42ms');
+      }
+      card.setAttribute('aria-pressed', String(idx === 0));
+      const thumb = document.createElement('div');
+      thumb.className = `bento-thumb${containMods.has(idx) ? ' is-contain' : ''}`;
+      const img = document.createElement('img');
+      img.src = m.img;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      thumb.appendChild(img);
+      const meta = document.createElement('div');
+      meta.className = 'bento-meta';
+      const title = document.createElement('b');
+      title.textContent = m.title;
+      const num = document.createElement('span');
+      num.textContent = String(idx + 1).padStart(2, '0');
+      meta.append(title, num);
+      card.append(thumb, meta);
+      card.addEventListener('click', () => setModule(idx, true));
+      modBento.appendChild(card);
+      bentoBtns.push(card);
+    });
+  }
+
+  // 07 Wallpaper Genre Filter + Horizontal Cinema Controls & Parallax
+  const wpTrack = document.getElementById('wp-grid');
   const wpFilters = [...document.querySelectorAll('.wp-filter')];
   const wpCards = [...document.querySelectorAll('.wp-card')];
+  const wpImgs = wpCards.map((c) => c.querySelector('img')).filter(Boolean);
   let wpIdx = 0;
 
   function setWpFilter(i) {
@@ -517,9 +701,26 @@
     wpCards.forEach((card) => {
       card.hidden = genre !== 'All' && card.dataset.genre !== genre;
     });
+    if (wpTrack) wpTrack.scrollTo({ left: 0, behavior: reduced ? 'auto' : 'smooth' });
   }
   wpFilters.forEach((b, idx) => b.addEventListener('click', () => setWpFilter(idx)));
   bindArrowNav(wpFilters, () => wpIdx, setWpFilter);
+  document.getElementById('wp-prev')?.addEventListener('click', () => wpTrack?.scrollBy({ left: -440, behavior: reduced ? 'auto' : 'smooth' }));
+  document.getElementById('wp-next')?.addEventListener('click', () => wpTrack?.scrollBy({ left: 440, behavior: reduced ? 'auto' : 'smooth' }));
+
+  if (wpTrack && !reduced) {
+    let wpTick = false;
+    wpTrack.addEventListener('scroll', () => {
+      if (wpTick) return;
+      wpTick = true;
+      requestAnimationFrame(() => {
+        const max = Math.max(1, wpTrack.scrollWidth - wpTrack.clientWidth);
+        const shift = ((wpTrack.scrollLeft / max) - 0.5) * 26;
+        wpImgs.forEach((im) => im.style.setProperty('--wp-px', `${shift.toFixed(1)}px`));
+        wpTick = false;
+      });
+    }, { passive: true });
+  }
 
   // Copy clone command buttons
   function bindCopy(btnId, statusId) {
