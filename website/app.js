@@ -615,7 +615,7 @@
   const modDesc = document.getElementById('mod-desc');
   const modMeta = document.getElementById('mod-meta');
   const bentoBtns = [];
-  const wideMods = new Set([0, 2, 3, 8]); // Kinetic, Fluid Funnel, Avora Hub, 4K Wallpapers
+  const wideMods = new Set([0, 1, 2, 3, 8, 9]); // 4+4+4+4 = 4 perfectly balanced rows, zero gaps or stretched cards
   const containMods = new Set([4, 5, 7]); // Transparent PNG module cutouts
   let modIdx = 0;
 

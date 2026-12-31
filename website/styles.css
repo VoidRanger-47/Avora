@@ -1653,6 +1653,7 @@
   .bento-card.is-wide { grid-column: span 2; }
   .bento-thumb {
     width: 100%;
+    flex: 1 1 auto;
     aspect-ratio: 16 / 9;
     overflow: hidden;
     background: linear-gradient(155deg, #f3f7fb, #e5eef5);
@@ -1668,6 +1669,7 @@
   .bento-thumb.is-contain img { object-fit: contain; padding: 10px; }
   .bento-card:hover .bento-thumb img { transform: scale(1.055); }
   .bento-meta {
+    margin-top: auto;
     padding: 12px 14px;
     display: flex;
     align-items: center;
