@@ -91,7 +91,7 @@
       tag: '02 \u00B7 Core Surface', title: 'Dynamic Island & Orbs',
       desc: 'Frame-synced side orbs hug every expand and collapse frame. Click anywhere outside to retract cleanly without clutter.',
       img: './assets/store-10-compact-and-nord.jpg', alt: 'Avora compact companion orbs and expanded Nord Minimal Dash view',
-      meta: ['< 20 MB idle RAM', 'Auto-hide Top']
+      meta: ['< 60 MB idle RAM', 'Auto-hide Top']
     },
     {
       tag: '03 \u00B7 Window Physics', title: 'Fluid Funnel',

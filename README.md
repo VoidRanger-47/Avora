@@ -7,7 +7,7 @@
   <p>
     <img src="https://img.shields.io/badge/Windows-10%20%26%2011%20(x64)-0f766e?style=flat-square" alt="Windows 10 & 11 x64">
     <img src="https://img.shields.io/badge/.NET-8%20%2F%20WinUI%203-4f46e5?style=flat-square" alt=".NET 8 / WinUI 3">
-    <img src="https://img.shields.io/badge/Idle%20Island%20RAM-%3C%2020%20MB-0f766e?style=flat-square" alt="Under 20 MB Idle RAM">
+    <img src="https://img.shields.io/badge/Idle%20Island%20RAM-%3C%2060%20MB-0f766e?style=flat-square" alt="Under 60 MB Idle RAM">
     <img src="https://img.shields.io/badge/Privacy-Local--First-0f172a?style=flat-square" alt="Local-First Privacy">
   </p>
 
