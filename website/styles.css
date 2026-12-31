@@ -268,6 +268,22 @@
     border-color: var(--accent-border);
     color: var(--accent);
   }
+  .store-soon {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: var(--radius-sm);
+    font: 500 13.5px/1 var(--sans);
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px dashed var(--line-strong);
+    white-space: nowrap;
+    cursor: default;
+    user-select: none;
+  }
+  .store-soon svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--accent); opacity: 0.9; }
   .badge-dot {
     width: 6px;
     height: 6px;
