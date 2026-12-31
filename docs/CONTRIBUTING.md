@@ -1,6 +1,6 @@
 # Contributing Guidelines
 
-Thank you for contributing to **Personalization Studio [Placeholder]**. Every change must preserve the project's architecture, API honesty, offline-first privacy, and zero-code-execution guarantees.
+Thank you for contributing to **Personalization Studio AVORA**. Every change must preserve the project's architecture, API honesty, offline-first privacy, and zero-code-execution guarantees.
 
 ---
 
