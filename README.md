@@ -50,27 +50,31 @@ Every Studio Look carries its own corner geometry, typography, accent palette, a
 
 ### Core Modules & Desktop Surfaces
 
-| Classic Minimal (`Nord`) — Dash | Air Quality (24h PM2.5) |
+| Compact Orbs & Minimal (`Nord`) — Dash | Liquid Glass Look — Dynamic Island |
 | :---: | :---: |
-| ![Avora Nord Minimal Dash](website/assets/part-island.png) | ![Avora Air Quality Tab](website/assets/part-aqi.png) |
+| ![Avora Compact Orbs and Nord Dash](website/assets/store-10-compact-and-nord.jpg) | ![Avora Liquid Glass Look](website/assets/store-01-liquid-glass.jpg) |
 
-| Volume & Display Brightness Mixer | Tasks & 25m Focus Timer |
+| Volume & Display Brightness Mixer | Air Quality (24h PM2.5) |
 | :---: | :---: |
-| ![Avora Mixer Tab](website/assets/part-mixer.png) | ![Avora Tasks Tab](website/assets/part-tasks.png) |
+| ![Avora Mixer Tab](website/assets/store-09-mixer.jpg) | ![Avora Air Quality Tab](website/assets/part-aqi.png) |
 
-| Zero-Copy File Tray | Full-Screen Kinetic Lyrics |
+| Tasks & 25m Focus Timer | Full-Screen Kinetic Lyrics |
 | :---: | :---: |
-| ![Avora File Tray](website/assets/part-files.png) | ![Avora Kinetic Lyrics Overlay](website/assets/part-kinetic.jpg) |
+| ![Avora Tasks Tab](website/assets/part-tasks.png) | ![Avora Kinetic Lyrics Overlay](website/assets/store-07-kinetic-lyrics.jpg) |
 
-### Fluid Funnel Window Physics & Avora Studio
+### Fluid Funnel, Avora Hub & Avora Studio
 
-| Fluid Funnel Minimize | Avora Studio — Home (`Arcade Pop`) |
+| Fluid Funnel Minimize | Avora Hub (`Arcade`) |
 | :---: | :---: |
-| ![Fluid Funnel Minimize Animation](website/assets/part-genie.jpg) | ![Avora Studio Home](website/assets/part-studio.jpg) |
+| ![Fluid Funnel Minimize Animation](website/assets/part-genie.jpg) | ![Avora Hub Arcade](website/assets/store-03-avora-hub.jpg) |
 
-| Avora Studio — `Minecraft Daylight` | Wallpaper Studio — 12 Classic 4K + 15 Theme Wallpapers |
+| Avora Studio — Home (`Arcade Pop`) | Avora Studio — `Minecraft Daylight` |
 | :---: | :---: |
-| ![Avora Studio Minecraft Daylight](website/assets/part-minecraft-light.jpg) | ![Avora 4K Wallpaper Studio](website/assets/part-wallpapers.jpg) |
+| ![Avora Studio Home](website/assets/store-02-studio-home.jpg) | ![Avora Studio Minecraft Daylight](website/assets/store-06-minecraft-daylight.jpg) |
+
+| Wallpaper Studio — 12 Classic 4K + 15 Theme Wallpapers | Minecraft Look — Voxel Dynamic Island |
+| :---: | :---: |
+| ![Avora 4K Wallpaper Studio](website/assets/store-04-wallpapers.jpg) | ![Avora Minecraft Look](website/assets/store-05-minecraft-look.jpg) |
 
 ---
 

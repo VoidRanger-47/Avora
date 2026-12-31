@@ -84,55 +84,61 @@
     {
       tag: '01 \u00B7 Media Overlay', title: 'Kinetic Lyrics',
       desc: 'Full-screen animated lyrics synced via LRCLIB with a live frequency visualizer tinted automatically to your playing track.',
-      img: './assets/part-kinetic.jpg', alt: 'Avora full-screen Kinetic lyrics overlay with progress scrubber',
+      img: './assets/store-07-kinetic-lyrics.jpg', alt: 'Avora full-screen Kinetic lyrics overlay with progress scrubber',
       meta: ['Local cache', 'Live track tint']
     },
     {
       tag: '02 \u00B7 Core Surface', title: 'Dynamic Island & Orbs',
       desc: 'Frame-synced side orbs hug every expand and collapse frame. Click anywhere outside to retract cleanly without clutter.',
-      img: './assets/part-island.png', alt: 'Expanded Avora Dynamic Island Dash view in classic Nord Minimal theme',
+      img: './assets/store-10-compact-and-nord.jpg', alt: 'Avora compact companion orbs and expanded Nord Minimal Dash view',
       meta: ['< 20 MB idle RAM', 'Auto-hide Top']
     },
     {
       tag: '03 \u00B7 Window Physics', title: 'Fluid Funnel',
       desc: 'Hardware V-Sync 144Hz+ S-curve minimize, restore, and EaseOutCubic maximize with cross-DPI border trimming and capture guards.',
-      img: './assets/part-genie.jpg', alt: 'Real desktop window warping smoothly into the dock via Fluid Funnel',
+      img: './assets/part-genie.jpg', alt: 'Avora Studio warping smoothly into the floating Liquid Glass dock via Fluid Funnel',
       meta: ['144Hz+ V-Sync', 'Cross-DPI borderless']
     },
     {
-      tag: '04 \u00B7 Environment', title: 'Air Quality & Sky',
+      tag: '04 \u00B7 Control Center', title: 'Avora Hub',
+      desc: 'Unique theme-matched control center layout for every Studio Look and Minimal theme — media, quick actions, vitals, and tasks in one floating hub.',
+      img: './assets/store-03-avora-hub.jpg', alt: 'Avora Hub running in the Arcade theme layout',
+      meta: ['Per-look UI/UX', 'Synced themes']
+    },
+    {
+      tag: '05 \u00B7 Environment', title: 'Air Quality & Sky',
       desc: 'Live 24-hour PM2.5 bar chart from Open-Meteo (US, EU, or Indian scale) alongside sunrise, sunset, moon phase, and forecasts.',
       img: './assets/part-aqi.png', alt: 'Avora Air Quality tab showing AQI index and 24-hour PM2.5 chart',
       meta: ['Open-Meteo API', 'US / EU / IN scales']
     },
     {
-      tag: '05 \u00B7 Productivity', title: 'Tasks & Focus',
+      tag: '06 \u00B7 Productivity', title: 'Tasks & Focus',
       desc: 'Capture tasks straight from your clipboard and run a distraction-free 25-minute Pomodoro timer directly inside the Island.',
       img: './assets/part-tasks.png', alt: 'Avora Tasks tab with clipboard import and 25-minute Pomodoro timer',
       meta: ['Clipboard import', 'Local-only storage']
     },
     {
-      tag: '06 \u00B7 Hardware Controls', title: 'Mixer & Brightness',
+      tag: '07 \u00B7 Hardware Controls', title: 'Mixer & Brightness',
       desc: 'Interactive master audio output and display brightness sliders (CoreAudio + DDC/CI / WMI) without opening Windows Settings.',
-      img: './assets/part-mixer.png', alt: 'Avora Mixer tab with Master Output and Display Brightness sliders',
+      img: './assets/store-09-mixer.jpg', alt: 'Avora Mixer tab with Master Output and Display Brightness sliders',
       meta: ['DDC/CI & WMI', 'Quick mute']
     },
     {
-      tag: '07 \u00B7 File Shelf', title: 'Zero-Copy File Tray',
+      tag: '08 \u00B7 File Shelf', title: 'Zero-Copy File Tray',
       desc: 'Drag any file onto the Island to keep it within reach. Paths are referenced only — Avora never duplicates or moves your files.',
       img: './assets/part-files.png', alt: 'Avora File Tray drop zone noting paths are referenced only',
       meta: ['Zero disk copies', 'Drag in & out']
     },
     {
-      tag: '08 \u00B7 Visuals', title: '4K & Theme Wallpapers',
-      desc: 'Apply 12 classic 3840\u00D72160 PNG wallpapers locally across 5 calm genres plus all 15 built-in matching theme wallpapers.',
-      img: './assets/part-wallpapers.jpg', alt: 'Avora 4K Wallpaper Studio gallery with 12 classic minimal wallpapers',
-      meta: ['12 classic 4K PNG', '15 theme wallpapers']
+      tag: '09 \u00B7 Visuals', title: '4K & Theme Wallpapers',
+      desc: 'Apply 12 classic 3840\u00D72160 wallpapers locally across 5 calm genres plus all 15 built-in matching theme wallpapers.',
+      img: './assets/store-04-wallpapers.jpg', alt: 'Avora 4K Wallpaper Studio gallery with 12 classic minimal wallpapers',
+      meta: ['12 classic 4K', '15 theme wallpapers']
     },
     {
-      tag: '09 \u00B7 Special Edition', title: 'Minecraft Daylight',
+      tag: '10 \u00B7 Special Edition', title: 'Minecraft Daylight',
       desc: 'Voxel-beveled dark Overworld grass-block Island paired with the bright Daylight Studio theme and creeper-badge hotbar taskbar.',
-      img: './assets/part-minecraft-light.jpg', alt: 'Avora Studio in Minecraft Daylight theme',
+      img: './assets/store-06-minecraft-daylight.jpg', alt: 'Avora Studio in Minecraft Daylight theme',
       meta: ['16th taskbar theme', 'Dark + Daylight']
     }
   ];
