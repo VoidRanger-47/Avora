@@ -392,11 +392,13 @@
         const maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
         if (progressEl) progressEl.style.setProperty('--scroll-p', String(Math.min(1, y / maxScroll)));
 
-        // Hero layered parallax depth
-        rootStyle.setProperty('--aura-y', `${Math.min(44, y * 0.08).toFixed(1)}px`);
-        rootStyle.setProperty('--hero-y', `${Math.min(26, y * 0.045).toFixed(1)}px`);
-        rootStyle.setProperty('--pill-y', `${Math.max(-18, -y * 0.04).toFixed(1)}px`);
-        rootStyle.setProperty('--hero-scale', (1 - Math.min(0.045, y / 9000)).toFixed(4));
+        // Hero layered parallax depth (desktop only for rock-solid mobile scroll)
+        if (innerWidth > 1024) {
+          rootStyle.setProperty('--aura-y', `${Math.min(44, y * 0.08).toFixed(1)}px`);
+          rootStyle.setProperty('--hero-y', `${Math.min(26, y * 0.045).toFixed(1)}px`);
+          rootStyle.setProperty('--pill-y', `${Math.max(-18, -y * 0.04).toFixed(1)}px`);
+          rootStyle.setProperty('--hero-scale', (1 - Math.min(0.045, y / 9000)).toFixed(4));
+        }
 
         // Sticky Storytelling chapter & rail scrubbing
         if (storyShell && storyChapters.length && innerWidth > 1024) {
@@ -415,8 +417,8 @@
           setStoryChapter(best);
         }
 
-        // Minimal themes subtle horizontal scroll drift
-        if (swatchGrid) {
+        // Minimal themes subtle horizontal scroll drift (desktop/tablet only)
+        if (swatchGrid && innerWidth > 760) {
           const mr = swatchGrid.getBoundingClientRect();
           const mp = Math.max(-1, Math.min(1, (innerHeight * 0.5 - (mr.top + mr.height * 0.5)) / innerHeight));
           swatchGrid.style.setProperty('--swatch-x', `${(mp * 14).toFixed(1)}px`);
@@ -427,10 +429,11 @@
     addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    // Subtle 3D tilt & magnetic CTA micro-interactions (fine pointers only)
+    // Subtle 3D tilt & magnetic CTA micro-interactions (fine desktop pointers only)
     if (finePointer) {
       document.querySelectorAll('.tilt-stage').forEach((stage) => {
         stage.addEventListener('pointermove', (e) => {
+          if (innerWidth <= 1024) return;
           const r = stage.getBoundingClientRect();
           const px = (e.clientX - r.left) / r.width - 0.5;
           const py = (e.clientY - r.top) / r.height - 0.5;
@@ -445,6 +448,7 @@
 
       document.querySelectorAll('.magnetic').forEach((btn) => {
         btn.addEventListener('pointermove', (e) => {
+          if (innerWidth <= 1024) return;
           const r = btn.getBoundingClientRect();
           const dx = (e.clientX - (r.left + r.width * 0.5)) * 0.14;
           const dy = (e.clientY - (r.top + r.height * 0.5)) * 0.18;
